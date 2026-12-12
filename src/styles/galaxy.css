@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+:root {
+  --galaxy-bg: #050611;
+  --galaxy-surface: rgba(12, 14, 30, 0.56);
+  --galaxy-surface-strong: rgba(10, 12, 26, 0.82);
+  --galaxy-border: rgba(167, 139, 250, 0.22);
+  --galaxy-border-subtle: rgba(255, 255, 255, 0.1);
+  --galaxy-accent: #8b5cf6;
+  --galaxy-accent-2: #38bdf8;
+  --galaxy-text: #f8fafc;
+  --galaxy-text-muted: rgba(226, 232, 240, 0.68);
+  --galaxy-glow: 0 0 36px rgba(139, 92, 246, 0.35);
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--galaxy-bg);
+  color: var(--galaxy-text);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+
+.galaxy-glass {
+  background: var(--galaxy-surface);
+  border: 1px solid var(--galaxy-border-subtle);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.galaxy-glass-strong {
+  background: var(--galaxy-surface-strong);
+  border: 1px solid var(--galaxy-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.galaxy-scrollbar::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.galaxy-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.galaxy-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.32);
+  border-radius: 999px;
+}
+
+@keyframes nebulaFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-nebula-float {
+  animation: nebulaFloat 5s ease-in-out infinite;
+}

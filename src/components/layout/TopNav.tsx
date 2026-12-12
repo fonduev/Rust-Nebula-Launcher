@@ -1,0 +1,187 @@
+import React from "react";
+import {
+  Bell,
+  Compass,
+  FolderGit2,
+  Home,
+  Minus,
+  Server,
+  Settings,
+  Shirt,
+  Sparkles,
+  Square,
+  Users,
+  X,
+} from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauriRuntime } from "../../lib/tauri";
+
+export type NavTab =
+  | "home"
+  | "instances"
+  | "discover"
+  | "wardrobe"
+  | "social"
+  | "servers"
+  | "settings";
+
+interface TopNavProps {
+  activeTab: NavTab;
+  onSelectTab: (tab: NavTab) => void;
+  activeWallpaper: string;
+  onCycleWallpaper: () => void;
+  buildMode: string;
+  offlineDevUnlocked: boolean;
+}
+
+const NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
+  { id: "home", label: "Inicio", icon: <Home className="h-3.5 w-3.5" /> },
+  { id: "instances", label: "Instancias", icon: <FolderGit2 className="h-3.5 w-3.5" /> },
+  { id: "discover", label: "Explorar", icon: <Compass className="h-3.5 w-3.5" /> },
+  { id: "wardrobe", label: "Armario 3D", icon: <Shirt className="h-3.5 w-3.5" /> },
+  { id: "social", label: "Social", icon: <Users className="h-3.5 w-3.5" /> },
+  { id: "servers", label: "Servidores", icon: <Server className="h-3.5 w-3.5" /> },
+  { id: "settings", label: "Ajustes", icon: <Settings className="h-3.5 w-3.5" /> },
+];
+
+export const TopNav: React.FC<TopNavProps> = ({
+  activeTab,
+  onSelectTab,
+  activeWallpaper,
+  onCycleWallpaper,
+  buildMode,
+  offlineDevUnlocked,
+}) => {
+  const handleMinimize = () => {
+    if (isTauriRuntime()) void getCurrentWindow().minimize();
+  };
+
+  const handleToggleMaximize = () => {
+    if (isTauriRuntime()) void getCurrentWindow().toggleMaximize();
+  };
+
+  const handleClose = () => {
+    if (isTauriRuntime()) void getCurrentWindow().close();
+  };
+
+  return (
+    <header
+      data-tauri-drag-region
+      className="relative z-20 flex h-16 shrink-0 items-center justify-between px-6"
+    >
+      {/* Marca izquierda */}
+      <div
+        data-tauri-drag-region
+        className="flex items-center gap-3"
+      >
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/15 shadow-[0_0_20px_rgba(139,92,246,0.3)]">
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5 text-violet-300"
+            fill="currentColor"
+          >
+            <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
+          </svg>
+        </div>
+        <div data-tauri-drag-region className="leading-tight">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-bold tracking-[0.18em] text-white">
+              NEBULA LAUNCHER
+            </span>
+            <span className="rounded-md border border-sky-400/30 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+              Rust · {buildMode}
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Tema Galaxia · Fase 0
+          </p>
+        </div>
+      </div>
+
+      {/* Navegación central */}
+      <nav className="galaxy-glass flex items-center gap-1 rounded-2xl p-1 shadow-lg">
+        {NAV_ITEMS.map((item) => {
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectTab(item.id)}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
+                active
+                  ? "bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
+                  : "text-slate-300/80 hover:bg-white/8 hover:text-white"
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Acciones derechas y controles de ventana */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onCycleWallpaper}
+          title={`Cambiar fondo de galaxia actual (${activeWallpaper})`}
+          className="galaxy-glass flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs text-violet-200 transition hover:border-violet-400/45 hover:bg-violet-500/15"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-violet-300" />
+          <span className="hidden xl:inline">{activeWallpaper.replace(".jpg", "")}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTab("settings")}
+          title={
+            offlineDevUnlocked
+              ? "Cuenta pendiente (Offline habilitado solo en dev hasta verificar licencia MC)"
+              : "Requiere sesión Microsoft con licencia Minecraft"
+          }
+          className="galaxy-glass flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1 text-xs text-slate-200 transition hover:border-white/25"
+        >
+          <span className="h-2 w-2 rounded-full bg-amber-400" />
+          <span>{offlineDevUnlocked ? "Cuenta Dev" : "Sin sesión"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTab("settings")}
+          aria-label="Notificaciones y actualizaciones"
+          className="galaxy-glass flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-slate-300 transition hover:text-white"
+        >
+          <Bell className="h-3.5 w-3.5" />
+        </button>
+
+        <div className="ml-1 flex items-center gap-1 rounded-xl border border-white/10 bg-black/25 p-0.5">
+          <button
+            type="button"
+            onClick={handleMinimize}
+            aria-label="Minimizar"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleMaximize}
+            aria-label="Maximizar"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            <Square className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Cerrar"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-rose-500/80 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+};

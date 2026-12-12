@@ -1,0 +1,39 @@
+# Dependencies & frontend build artifacts
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri build outputs & bundled installers/tools
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Local Minecraft sandbox & game data (never commit game files or player data)
+.minecraft/
+Nebula-Minecraft-Sandbox/
+instances/
+saves/
+logs/
+crash-reports/
+
+# Secrets, credentials, tokens & runtime settings
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.p8
+settings.json
+stats.json
+auth*.json
+accounts*.json
+*refresh_token*
+*secret*
+
+# OS / Editor / Logs
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+npm-debug.log*
