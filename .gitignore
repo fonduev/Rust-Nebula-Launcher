@@ -9,12 +9,12 @@ src-tauri/target/
 src-tauri/gen/schemas/
 
 # Local Minecraft sandbox & game data (never commit game files or player data)
-.minecraft/
-Nebula-Minecraft-Sandbox/
-instances/
-saves/
-logs/
-crash-reports/
+/.minecraft/
+/Nebula-Minecraft-Sandbox/
+/instances/
+/saves/
+/logs/
+/crash-reports/
 
 # Secrets, credentials, tokens & runtime settings
 .env

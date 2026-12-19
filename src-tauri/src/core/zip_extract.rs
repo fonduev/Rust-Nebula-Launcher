@@ -1,0 +1,264 @@
+use flate2::read::DeflateDecoder;
+use std::fs;
+use std::io::Read;
+use std::path::{Component, Path, PathBuf};
+
+fn read_u16_le(buf: &[u8], offset: usize) -> Result<u16, String> {
+    let slice = buf
+        .get(offset..offset + 2)
+        .ok_or_else(|| "Archivo ZIP truncado (u16)".to_string())?;
+    Ok(u16::from_le_bytes([slice[0], slice[1]]))
+}
+
+fn read_u32_le(buf: &[u8], offset: usize) -> Result<u32, String> {
+    let slice = buf
+        .get(offset..offset + 4)
+        .ok_or_else(|| "Archivo ZIP truncado (u32)".to_string())?;
+    Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
+}
+
+fn sanitize_relative_path(entry_name: &str) -> Option<PathBuf> {
+    if entry_name.is_empty() || entry_name.ends_with('/') || entry_name.ends_with('\\') {
+        return None;
+    }
+    let normalized = entry_name.replace('\\', "/");
+    let rel = Path::new(&normalized);
+    let mut clean = PathBuf::new();
+    for comp in rel.components() {
+        match comp {
+            Component::Normal(part) => clean.push(part),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    if clean.as_os_str().is_empty() {
+        None
+    } else {
+        Some(clean)
+    }
+}
+
+/// Extrae librerías nativas desde un JAR/ZIP (métodos Stored=0 y Deflate=8),
+/// validando contra Zip-Slip y omitiendo rutas en `excludes` (p. ej. `META-INF/`).
+pub fn extract_zip_natives(
+    archive_path: &Path,
+    dest_dir: &Path,
+    excludes: &[String],
+) -> Result<usize, String> {
+    let data = fs::read(archive_path)
+        .map_err(|e| format!("No se pudo leer JAR nativo {}: {e}", archive_path.display()))?;
+
+    extract_zip_bytes(&data, dest_dir, excludes)
+}
+
+pub fn extract_zip_bytes(
+    data: &[u8],
+    dest_dir: &Path,
+    excludes: &[String],
+) -> Result<usize, String> {
+    if data.len() < 22 {
+        return Err("Archivo ZIP inválido (menor a 22 bytes)".to_string());
+    }
+
+    let search_start = data.len().saturating_sub(22 + 65_535);
+    let mut eocd_offset = None;
+    for i in (search_start..=data.len() - 22).rev() {
+        if &data[i..i + 4] == b"PK\x05\x06" {
+            let comment_len = read_u16_le(data, i + 20)? as usize;
+            if i + 22 + comment_len == data.len() {
+                eocd_offset = Some(i);
+                break;
+            }
+        }
+    }
+    let eocd = eocd_offset.ok_or_else(|| "No se encontró End of Central Directory ZIP".to_string())?;
+    let entry_count = read_u16_le(data, eocd + 10)? as usize;
+    let cd_offset = read_u32_le(data, eocd + 16)? as usize;
+
+    fs::create_dir_all(dest_dir)
+        .map_err(|e| format!("No se pudo crear directorio natives {}: {e}", dest_dir.display()))?;
+
+    let mut cursor = cd_offset;
+    let mut extracted = 0usize;
+
+    for _ in 0..entry_count {
+        if data.get(cursor..cursor + 4) != Some(b"PK\x01\x02") {
+            return Err("Cabecera Central Directory ZIP inválida".to_string());
+        }
+
+        let compression_method = read_u16_le(data, cursor + 10)?;
+        let compressed_size = read_u32_le(data, cursor + 20)? as usize;
+        let uncompressed_size = read_u32_le(data, cursor + 24)? as usize;
+        let name_len = read_u16_le(data, cursor + 28)? as usize;
+        let extra_len = read_u16_le(data, cursor + 30)? as usize;
+        let comment_len = read_u16_le(data, cursor + 32)? as usize;
+        let local_header_offset = read_u32_le(data, cursor + 42)? as usize;
+
+        let name_start = cursor + 46;
+        let name_end = name_start + name_len;
+        let entry_name_bytes = data
+            .get(name_start..name_end)
+            .ok_or_else(|| "Nombre de entrada ZIP truncado".to_string())?;
+        let entry_name = String::from_utf8_lossy(entry_name_bytes).to_string();
+
+        cursor = name_end + extra_len + comment_len;
+
+        let should_exclude = excludes.iter().any(|ex| {
+            let ex_norm = ex.replace('\\', "/");
+            entry_name.starts_with(&ex_norm)
+        });
+        if should_exclude {
+            continue;
+        }
+
+        let Some(rel_path) = sanitize_relative_path(&entry_name) else {
+            continue;
+        };
+
+        if data.get(local_header_offset..local_header_offset + 4) != Some(b"PK\x03\x04") {
+            return Err("Cabecera local ZIP inválida".to_string());
+        }
+        let local_name_len = read_u16_le(data, local_header_offset + 26)? as usize;
+        let local_extra_len = read_u16_le(data, local_header_offset + 28)? as usize;
+        let data_start = local_header_offset + 30 + local_name_len + local_extra_len;
+        let data_end = data_start
+            .checked_add(compressed_size)
+            .ok_or_else(|| "Overflow en tamaño comprimido ZIP".to_string())?;
+        let raw_payload = data
+            .get(data_start..data_end)
+            .ok_or_else(|| "Contenido comprimido ZIP truncado".to_string())?;
+
+        let out_bytes: Vec<u8> = match compression_method {
+            0 => raw_payload.to_vec(),
+            8 => {
+                let mut decoder = DeflateDecoder::new(raw_payload);
+                let mut buf = Vec::with_capacity(uncompressed_size);
+                decoder
+                    .read_to_end(&mut buf)
+                    .map_err(|e| format!("Error descomprimiendo entrada ZIP {entry_name}: {e}"))?;
+                buf
+            }
+            other => {
+                return Err(format!(
+                    "Método de compresión ZIP no soportado ({other}) en {entry_name}"
+                ))
+            }
+        };
+
+        let out_path = dest_dir.join(rel_path);
+        if let Some(parent) = out_path.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("Error creando subcarpeta: {e}"))?;
+        }
+        fs::write(&out_path, out_bytes)
+            .map_err(|e| format!("Error escribiendo {}: {e}", out_path.display()))?;
+        extracted += 1;
+    }
+
+    Ok(extracted)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flate2::write::DeflateEncoder;
+    use flate2::Compression;
+    use std::io::Write;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn build_test_zip(entries: &[(&str, &[u8], u16)]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut central = Vec::new();
+
+        for &(name, content, method) in entries {
+            let compressed = if method == 8 {
+                let mut enc = DeflateEncoder::new(Vec::new(), Compression::default());
+                enc.write_all(content).unwrap();
+                enc.finish().unwrap()
+            } else {
+                content.to_vec()
+            };
+
+            let local_offset = out.len() as u32;
+            let name_bytes = name.as_bytes();
+
+            // Local file header
+            out.extend_from_slice(b"PK\x03\x04");
+            out.extend_from_slice(&20u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&method.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(&0u32.to_le_bytes());
+            out.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(content.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(name_bytes);
+            out.extend_from_slice(&compressed);
+
+            // Central directory header
+            central.extend_from_slice(b"PK\x01\x02");
+            central.extend_from_slice(&20u16.to_le_bytes());
+            central.extend_from_slice(&20u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&method.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u32.to_le_bytes());
+            central.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+            central.extend_from_slice(&(content.len() as u32).to_le_bytes());
+            central.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u16.to_le_bytes());
+            central.extend_from_slice(&0u32.to_le_bytes());
+            central.extend_from_slice(&local_offset.to_le_bytes());
+            central.extend_from_slice(name_bytes);
+        }
+
+        let cd_offset = out.len() as u32;
+        let cd_size = central.len() as u32;
+        out.extend_from_slice(&central);
+
+        // EOCD
+        out.extend_from_slice(b"PK\x05\x06");
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        out.extend_from_slice(&cd_size.to_le_bytes());
+        out.extend_from_slice(&cd_offset.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+
+        out
+    }
+
+    #[test]
+    fn extracts_stored_and_deflated_and_blocks_zip_slip() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dest = std::env::temp_dir().join(format!("nebula_zip_test_{nanos}"));
+
+        let zip = build_test_zip(&[
+            ("META-INF/MANIFEST.MF", b"ignored", 0),
+            ("lwjgl.dll", b"stored-dll", 0),
+            ("sub/openal.dll", b"deflated-dll-content", 8),
+            ("../escape.dll", b"malicious", 0),
+        ]);
+
+        let count = extract_zip_bytes(&zip, &dest, &["META-INF/".to_string()]).unwrap();
+        assert_eq!(count, 2);
+        assert_eq!(fs::read(dest.join("lwjgl.dll")).unwrap(), b"stored-dll");
+        assert_eq!(
+            fs::read(dest.join("sub").join("openal.dll")).unwrap(),
+            b"deflated-dll-content"
+        );
+        assert!(!dest.join("META-INF").exists());
+        assert!(!dest.parent().unwrap().join("escape.dll").exists());
+
+        let _ = fs::remove_dir_all(&dest);
+    }
+}

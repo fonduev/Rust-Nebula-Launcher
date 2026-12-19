@@ -1,9 +1,22 @@
-import { useEffect, useState } from "react";
-import { getAppBootstrap, type AppBootstrap } from "./lib/tauri";
+import { useCallback, useEffect, useState } from "react";
+import {
+  getAppBootstrap,
+  launchVanilla,
+  listenGameLog,
+  listenGameState,
+  listenLaunchProgress,
+  stopGame,
+  type AppBootstrap,
+  type GameLogEvent,
+  type GameStateEvent,
+  type LaunchProgressEvent,
+} from "./lib/tauri";
 import { BackgroundStage } from "./components/layout/BackgroundStage";
 import { TopNav, type NavTab } from "./components/layout/TopNav";
 import { PhasePlaceholderView } from "./components/layout/PhasePlaceholderView";
+import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
 import { HomeView } from "./features/home/HomeView";
+import { InstancesView } from "./features/instances/InstancesView";
 
 const INITIAL_BOOTSTRAP: AppBootstrap = {
   appVersion: "0.1.0",
@@ -14,36 +27,153 @@ const INITIAL_BOOTSTRAP: AppBootstrap = {
   sandboxExists: false,
   galaxyWallpapers: ["nebula.jpg", "galaxy.jpg", "cosmos.jpg", "starry_night.jpg"],
   instances: [],
+  localVersions: [],
+  detectedJavas: [],
 };
+
+const MAX_LOG_LINES = 1500;
 
 export function App() {
   const [bootstrap, setBootstrap] = useState<AppBootstrap>(INITIAL_BOOTSTRAP);
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [wallpaperIndex, setWallpaperIndex] = useState<number>(0);
   const [selectedInstanceFolder, setSelectedInstanceFolder] = useState<string | null>(null);
+  const [selectedVanillaVersion, setSelectedVanillaVersion] = useState<string>("1.21.1");
+  const [offlineUsername, setOfflineUsername] = useState<string>("NebulaPlayer");
+  const [ramMb, setRamMb] = useState<number>(4096);
+
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [launchError, setLaunchError] = useState<string | null>(null);
+  const [consoleOpen, setConsoleOpen] = useState<boolean>(false);
+  const [logs, setLogs] = useState<GameLogEvent[]>([]);
+  const [progress, setProgress] = useState<LaunchProgressEvent | null>(null);
+  const [gameState, setGameState] = useState<GameStateEvent | null>(null);
+  const [isStopping, setIsStopping] = useState<boolean>(false);
+
+  const refreshBootstrap = useCallback(async () => {
+    try {
+      const data = await getAppBootstrap();
+      setBootstrap(data);
+      if (data.instances.length > 0) {
+        setSelectedInstanceFolder((prev) => prev ?? data.instances[0].folderName);
+      }
+      if (!data.localVersions.some((v) => v.id === selectedVanillaVersion && v.isVanilla)) {
+        const firstVanilla = data.localVersions.find((v) => v.isVanilla);
+        if (firstVanilla) {
+          setSelectedVanillaVersion(firstVanilla.id);
+        }
+      }
+      setBootstrapError(null);
+    } catch (err) {
+      setBootstrapError(
+        err instanceof Error ? err.message : "No se pudo leer el estado inicial desde Rust."
+      );
+    }
+  }, [selectedVanillaVersion]);
 
   useEffect(() => {
-    let mounted = true;
-    getAppBootstrap()
-      .then((data) => {
-        if (!mounted) return;
-        setBootstrap(data);
-        if (data.instances.length > 0) {
-          setSelectedInstanceFolder((prev) => prev ?? data.instances[0].folderName);
+    void refreshBootstrap();
+  }, [refreshBootstrap]);
+
+  useEffect(() => {
+    let disposed = false;
+    const unlisteners: (() => void)[] = [];
+
+    const bind = async () => {
+      const u1 = await listenLaunchProgress((payload) => {
+        if (disposed) return;
+        setProgress(payload);
+      });
+      const u2 = await listenGameLog((payload) => {
+        if (disposed) return;
+        setLogs((prev) => {
+          const next = [...prev, payload];
+          return next.length > MAX_LOG_LINES ? next.slice(next.length - MAX_LOG_LINES) : next;
+        });
+      });
+      const u3 = await listenGameState((payload) => {
+        if (disposed) return;
+        setGameState(payload);
+        if (payload.status !== "preparing") {
+          setIsStopping(false);
         }
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setBootstrapError(
-          err instanceof Error ? err.message : "No se pudo leer el estado inicial desde Rust."
-        );
+        if (payload.status === "stopped" || payload.status === "exited") {
+          setProgress(null);
+        }
+        if (payload.status === "error") {
+          setLaunchError(payload.message);
+          setProgress(null);
+        }
       });
 
+      if (disposed) {
+        u1();
+        u2();
+        u3();
+      } else {
+        unlisteners.push(u1, u2, u3);
+      }
+    };
+
+    void bind();
+
     return () => {
-      mounted = false;
+      disposed = true;
+      for (const fn of unlisteners) fn();
     };
   }, []);
+
+  const handleLaunchVanilla = async (versionId: string, instanceFolder: string | null) => {
+    setLaunchError(null);
+    setProgress({
+      runId: "pending",
+      versionId,
+      stage: "manifest",
+      message: `Iniciando verificación SHA-1 de Minecraft ${versionId}...`,
+      completed: 0,
+      total: 1,
+      bytesDownloaded: 0,
+      totalBytes: 0,
+      percent: 2,
+    });
+    setGameState({
+      runId: "pending",
+      versionId,
+      status: "preparing",
+      message: `Preparando Vanilla ${versionId}...`,
+    });
+    setConsoleOpen(true);
+
+    try {
+      const res = await launchVanilla({
+        versionId,
+        instanceFolder,
+        account: { mode: "offline", username: offlineUsername },
+        ramMb,
+      });
+      setSelectedInstanceFolder(res.instanceFolder);
+      await refreshBootstrap();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setLaunchError(msg);
+      setProgress(null);
+      setGameState((prev) =>
+        prev?.status === "preparing"
+          ? { runId: prev.runId, versionId, status: "error", message: msg }
+          : prev
+      );
+    }
+  };
+
+  const handleStopGame = async () => {
+    setIsStopping(true);
+    try {
+      await stopGame(gameState?.runId ?? null);
+    } catch (err) {
+      setLaunchError(err instanceof Error ? err.message : String(err));
+      setIsStopping(false);
+    }
+  };
 
   const wallpapers =
     bootstrap.galaxyWallpapers.length > 0
@@ -51,10 +181,8 @@ export function App() {
       : INITIAL_BOOTSTRAP.galaxyWallpapers;
 
   const activeWallpaper = wallpapers[wallpaperIndex % wallpapers.length];
-
-  const handleCycleWallpaper = () => {
-    setWallpaperIndex((prev) => (prev + 1) % wallpapers.length);
-  };
+  const isGameRunning = gameState?.status === "running";
+  const isPreparing = gameState?.status === "preparing";
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#050611] text-slate-100">
@@ -64,9 +192,12 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         activeWallpaper={activeWallpaper}
-        onCycleWallpaper={handleCycleWallpaper}
+        onCycleWallpaper={() => setWallpaperIndex((prev) => (prev + 1) % wallpapers.length)}
         buildMode={bootstrap.buildMode}
         offlineDevUnlocked={bootstrap.offlineDevUnlocked}
+        isGameRunning={isGameRunning}
+        onOpenConsole={() => setConsoleOpen(true)}
+        logCount={logs.length}
       />
 
       {bootstrapError && (
@@ -80,7 +211,31 @@ export function App() {
           bootstrap={bootstrap}
           selectedInstanceFolder={selectedInstanceFolder}
           onSelectInstance={setSelectedInstanceFolder}
+          selectedVanillaVersion={selectedVanillaVersion}
+          onSelectVanillaVersion={setSelectedVanillaVersion}
+          offlineUsername={offlineUsername}
+          onChangeOfflineUsername={setOfflineUsername}
+          ramMb={ramMb}
+          onChangeRamMb={setRamMb}
+          onLaunchVanilla={handleLaunchVanilla}
+          onStopGame={handleStopGame}
+          onOpenConsole={() => setConsoleOpen(true)}
           onNavigate={setActiveTab}
+          gameState={gameState}
+          progress={progress}
+          launchError={launchError}
+          isStopping={isStopping}
+        />
+      ) : activeTab === "instances" ? (
+        <InstancesView
+          bootstrap={bootstrap}
+          selectedInstanceFolder={selectedInstanceFolder}
+          onSelectInstance={setSelectedInstanceFolder}
+          onRefreshBootstrap={refreshBootstrap}
+          onLaunchVanilla={handleLaunchVanilla}
+          onStopGame={handleStopGame}
+          isGameRunning={isGameRunning}
+          isPreparing={isPreparing}
         />
       ) : (
         <PhasePlaceholderView
@@ -89,6 +244,17 @@ export function App() {
           onBackHome={() => setActiveTab("home")}
         />
       )}
+
+      <ConsoleDrawer
+        open={consoleOpen}
+        onClose={() => setConsoleOpen(false)}
+        logs={logs}
+        onClearLogs={() => setLogs([])}
+        gameState={gameState}
+        progress={progress}
+        onStopGame={() => void handleStopGame()}
+        isStopping={isStopping}
+      />
     </div>
   );
 }

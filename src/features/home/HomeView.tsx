@@ -1,16 +1,23 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Clock,
-  Compass,
+  Cpu,
   FolderCheck,
   LayoutGrid,
   Play,
   Shield,
-  Shirt,
   SlidersHorizontal,
   Sparkles,
+  Square,
+  Terminal,
+  User,
 } from "lucide-react";
-import type { AppBootstrap, SandboxInstance } from "../../lib/tauri";
+import type {
+  AppBootstrap,
+  GameStateEvent,
+  LaunchProgressEvent,
+  SandboxInstance,
+} from "../../lib/tauri";
 import type { NavTab } from "../../components/layout/TopNav";
 import { HeroSkinCanvas, type SkinPose } from "../../components/skin/HeroSkinCanvas";
 
@@ -18,7 +25,20 @@ interface HomeViewProps {
   bootstrap: AppBootstrap;
   selectedInstanceFolder: string | null;
   onSelectInstance: (folderName: string) => void;
+  selectedVanillaVersion: string;
+  onSelectVanillaVersion: (versionId: string) => void;
+  offlineUsername: string;
+  onChangeOfflineUsername: (name: string) => void;
+  ramMb: number;
+  onChangeRamMb: (ram: number) => void;
+  onLaunchVanilla: (versionId: string, instanceFolder: string | null) => Promise<void>;
+  onStopGame: () => Promise<void>;
+  onOpenConsole: () => void;
   onNavigate: (tab: NavTab) => void;
+  gameState: GameStateEvent | null;
+  progress: LaunchProgressEvent | null;
+  launchError: string | null;
+  isStopping: boolean;
 }
 
 function formatPlaytime(minutes: number): string {
@@ -35,134 +55,230 @@ function formatLoaderLabel(loader: string, loaderVersion: string): string {
   return loaderVersion ? `${cleanLoader} ${loaderVersion}` : cleanLoader;
 }
 
+function formatBytesShort(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 B";
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export const HomeView: React.FC<HomeViewProps> = ({
   bootstrap,
   selectedInstanceFolder,
   onSelectInstance,
+  selectedVanillaVersion,
+  onSelectVanillaVersion,
+  offlineUsername,
+  onChangeOfflineUsername,
+  ramMb,
+  onChangeRamMb,
+  onLaunchVanilla,
+  onStopGame,
+  onOpenConsole,
   onNavigate,
+  gameState,
+  progress,
+  launchError,
+  isStopping,
 }) => {
   const [pose, setPose] = useState<SkinPose>("idle");
-  const [phaseNotice, setPhaseNotice] = useState<string | null>(null);
 
   const instances = bootstrap.instances;
   const activeInstance: SandboxInstance | undefined =
     instances.find((item) => item.folderName === selectedInstanceFolder) ?? instances[0];
 
-  const accountStatus = bootstrap.offlineDevUnlocked
-    ? "Sin vincular · Offline dev"
-    : "Requiere Microsoft OAuth (Fase 1)";
+  const isRunning = gameState?.status === "running";
+  const isPreparing = gameState?.status === "preparing";
 
-  const handlePlayPlaceholder = () => {
-    setPhaseNotice(
-      activeInstance
-        ? `Instancia "${activeInstance.name}" lista en el sandbox. El motor de lanzamiento en Rust se implementa en Fase 1.`
-        : "El motor de lanzamiento en Rust y OAuth PKCE se implementan en Fase 1."
-    );
-  };
+  const vanillaVersions = useMemo(() => {
+    const local = bootstrap.localVersions.filter((v) => v.isVanilla).map((v) => v.id);
+    if (local.length > 0) return local;
+    return ["1.21.1", "1.20.1", "1.21.11"];
+  }, [bootstrap.localVersions]);
+
+  const effectiveIsVanilla = activeInstance ? activeInstance.isVanilla : true;
+  const targetVersion = effectiveIsVanilla
+    ? activeInstance?.mcVersion || selectedVanillaVersion
+    : selectedVanillaVersion;
+  const targetFolder = effectiveIsVanilla && activeInstance ? activeInstance.folderName : null;
+
+  const primaryJava = bootstrap.detectedJavas[0];
+  const accountStatus = bootstrap.offlineDevUnlocked
+    ? "Offline dev · Solo desarrollo"
+    : "Bloqueado en release · OAuth req.";
 
   return (
     <div className="relative z-10 flex flex-1 flex-col justify-between overflow-hidden px-6 pb-5 pt-3">
-      {/* Zona Hero central: izquierda instancia, centro skin 3D, derecha estado sandbox */}
+      {/* Zona Hero central */}
       <div className="grid min-h-0 flex-1 grid-cols-12 items-center gap-4">
-        {/* Columna izquierda: instancia activa + acciones */}
+        {/* Columna izquierda: instancia/versión activa + controles */}
         <div className="col-span-4 flex flex-col justify-center gap-3 pr-2">
           <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-[11px] font-medium text-violet-200 backdrop-blur-md">
             <Sparkles className="h-3 w-3 text-violet-300" />
-            <span>Tema Galaxia · Fase 0</span>
+            <span>Tema Galaxia · Fase 1A Vanilla</span>
           </div>
 
-          {activeInstance ? (
-            <>
-              <div className="space-y-1">
-                <h1 className="line-clamp-2 text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
-                  {activeInstance.name}
-                </h1>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200/85">
-                  <span className="rounded-md bg-white/10 px-2 py-0.5 font-semibold text-white">
-                    {activeInstance.mcVersion}
-                  </span>
-                  <span className="text-violet-200">
-                    {formatLoaderLabel(activeInstance.loader, activeInstance.loaderVersion)}
-                  </span>
-                  <span className="text-slate-400">·</span>
-                  <span className="inline-flex items-center gap-1 text-slate-300">
-                    <Clock className="h-3.5 w-3.5 text-sky-300" />
-                    {formatPlaytime(activeInstance.playtimeMinutes)}
-                  </span>
-                </div>
-              </div>
-            </>
-          ) : (
+          {activeInstance && activeInstance.isVanilla ? (
             <div className="space-y-1">
-              <h1 className="text-3xl font-bold tracking-tight text-white">
-                Nebula Launcher
+              <h1 className="line-clamp-2 text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
+                {activeInstance.name}
               </h1>
-              <p className="text-xs text-slate-300/80">
-                No se detectaron instancias todavía en la copia sandbox de .minecraft.
-              </p>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200/85">
+                <span className="rounded-md bg-white/10 px-2 py-0.5 font-semibold text-white">
+                  {activeInstance.mcVersion}
+                </span>
+                <span className="text-emerald-300">Vanilla</span>
+                <span className="text-slate-400">·</span>
+                <span className="inline-flex items-center gap-1 text-slate-300">
+                  <Clock className="h-3.5 w-3.5 text-sky-300" />
+                  {formatPlaytime(activeInstance.playtimeMinutes)}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
+                Minecraft {selectedVanillaVersion}
+              </h1>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200/85">
+                <select
+                  value={selectedVanillaVersion}
+                  onChange={(e) => onSelectVanillaVersion(e.target.value)}
+                  className="cursor-pointer rounded-lg border border-white/15 bg-black/50 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur focus:border-violet-400 focus:outline-none"
+                >
+                  {vanillaVersions.map((ver) => (
+                    <option key={ver} value={ver} className="bg-[#0b0d1d] text-white">
+                      Vanilla {ver}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-emerald-300">Vanilla · Sandbox</span>
+                {activeInstance && !activeInstance.isVanilla && (
+                  <span className="rounded-md border border-amber-400/25 bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200">
+                    {activeInstance.name} ({activeInstance.loader}) entra en Fase 1B
+                  </span>
+                )}
+              </div>
             </div>
           )}
 
-          {/* Fila CTA principal */}
-          <div className="mt-1 flex flex-wrap items-center gap-2.5">
+          {/* Controles rápidos Offline Dev + RAM */}
+          <div className="galaxy-glass flex flex-wrap items-center gap-2 rounded-2xl p-2.5 text-xs">
+            <div className="flex min-w-[145px] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-2.5 py-1.5">
+              <User className="h-3.5 w-3.5 shrink-0 text-violet-300" />
+              <input
+                type="text"
+                maxLength={16}
+                value={offlineUsername}
+                disabled={!bootstrap.offlineDevUnlocked || isPreparing || isRunning}
+                onChange={(e) => onChangeOfflineUsername(e.target.value)}
+                placeholder={bootstrap.offlineDevUnlocked ? "Jugador offline" : "Bloqueado (release)"}
+                className="w-full bg-transparent text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-400"
+              />
+            </div>
+
+            <select
+              value={ramMb}
+              disabled={isPreparing || isRunning}
+              onChange={(e) => onChangeRamMb(Number(e.target.value))}
+              title="Memoria máxima JVM (-Xmx)"
+              className="cursor-pointer rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:border-violet-400 focus:outline-none disabled:opacity-60"
+            >
+              <option value={2048} className="bg-[#0b0d1d]">2 GB RAM</option>
+              <option value={3072} className="bg-[#0b0d1d]">3 GB RAM</option>
+              <option value={4096} className="bg-[#0b0d1d]">4 GB RAM</option>
+              <option value={6144} className="bg-[#0b0d1d]">6 GB RAM</option>
+              <option value={8192} className="bg-[#0b0d1d]">8 GB RAM</option>
+            </select>
+          </div>
+
+          {/* Botones CTA */}
+          <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
+            {isRunning ? (
+              <button
+                type="button"
+                onClick={() => void onStopGame()}
+                disabled={isStopping}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(225,29,72,0.45)] transition hover:brightness-110 disabled:opacity-60"
+              >
+                <Square className="h-4 w-4 fill-white" />
+                <span>{isStopping ? "Deteniendo..." : "Detener Minecraft"}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!bootstrap.offlineDevUnlocked || isPreparing}
+                onClick={() => void onLaunchVanilla(targetVersion, targetFolder)}
+                className="group inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(124,58,237,0.45)] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Play className="h-4 w-4 fill-white transition-transform group-hover:translate-x-0.5" />
+                <span>
+                  {isPreparing
+                    ? "Descargando / Verificando..."
+                    : bootstrap.offlineDevUnlocked
+                      ? `Jugar Vanilla ${targetVersion}`
+                      : "Offline Bloqueado"}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={handlePlayPlaceholder}
-              className="group inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(124,58,237,0.45)] transition hover:brightness-110 active:scale-[0.99]"
+              onClick={onOpenConsole}
+              title="Abrir consola en vivo"
+              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition hover:border-violet-400/40 hover:bg-white/15 hover:text-white"
             >
-              <Play className="h-4 w-4 fill-white transition-transform group-hover:translate-x-0.5" />
-              <span>Jugar · Fase 1</span>
+              <Terminal className="h-4 w-4" />
             </button>
 
             <button
               type="button"
-              onClick={() => onNavigate("settings")}
-              title="Ajustes y Auth"
+              onClick={() => onNavigate("instances")}
+              title="Explorar instancias y versiones Vanilla"
               className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition hover:border-violet-400/40 hover:bg-white/15 hover:text-white"
             >
               <SlidersHorizontal className="h-4 w-4" />
             </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate("wardrobe")}
-              title="Abrir Armario 3D"
-              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition hover:border-violet-400/40 hover:bg-white/15 hover:text-white"
-            >
-              <Shirt className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate("discover")}
-              title="Explorar mods y modpacks"
-              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition hover:border-violet-400/40 hover:bg-white/15 hover:text-white"
-            >
-              <Compass className="h-4 w-4" />
-            </button>
           </div>
 
-          {phaseNotice && (
-            <div className="galaxy-glass-strong max-w-md rounded-xl px-3.5 py-2 text-xs text-violet-100">
-              {phaseNotice}
+          {launchError && (
+            <div className="galaxy-glass-strong max-w-md rounded-xl border border-rose-400/40 bg-rose-950/40 px-3.5 py-2 text-xs text-rose-100">
+              {launchError}
+            </div>
+          )}
+
+          {progress && (
+            <div className="galaxy-glass-strong max-w-md rounded-xl px-3.5 py-2.5 text-xs">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <span className="truncate font-medium text-violet-100">{progress.message}</span>
+                <span className="shrink-0 font-mono text-[10px] text-slate-300">
+                  {Math.round(progress.percent)}%
+                  {progress.totalBytes > 0 ? ` · ${formatBytesShort(progress.bytesDownloaded)}` : ""}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-violet-500 to-sky-400 transition-all duration-200"
+                  style={{ width: `${Math.max(2, Math.min(100, progress.percent))}%` }}
+                />
+              </div>
             </div>
           )}
         </div>
 
-        {/* Columna central: Skin 3D interactiva centrada */}
+        {/* Columna central: Skin 3D centrada */}
         <div className="col-span-5 flex h-full min-h-0 items-center justify-center">
           <HeroSkinCanvas
             skinUrl="/textures/default_skin.png"
-            playerName="Steve"
+            playerName={offlineUsername.trim() || "Steve"}
             accountStatus={accountStatus}
             pose={pose}
             onChangePose={setPose}
           />
         </div>
 
-        {/* Columna derecha: tarjeta compacta de entorno sandbox */}
+        {/* Columna derecha: Sandbox + Java detectado */}
         <div className="col-span-3 flex flex-col items-end justify-center gap-2.5">
-          <div className="galaxy-glass w-full max-w-[260px] rounded-2xl p-3.5 text-xs shadow-xl">
+          <div className="galaxy-glass w-full max-w-[270px] rounded-2xl p-3.5 text-xs shadow-xl">
             <div className="mb-2 flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 font-semibold text-white">
                 <FolderCheck className="h-3.5 w-3.5 text-emerald-400" />
@@ -181,14 +297,27 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <p className="truncate font-mono text-[11px] text-slate-300/85" title={bootstrap.sandboxMcDir}>
               {bootstrap.sandboxMcDir}
             </p>
-            <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[11px] text-slate-300/80">
-              <span className="inline-flex items-center gap-1">
-                <Shield className="h-3 w-3 text-sky-300" />
-                Modo {bootstrap.buildMode === "development" ? "Dev" : "Release"}
-              </span>
-              <span className="text-violet-300">
-                {instances.length} {instances.length === 1 ? "instancia" : "instancias"}
-              </span>
+            <div className="mt-2.5 space-y-1.5 border-t border-white/10 pt-2 text-[11px] text-slate-300/85">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1">
+                  <Cpu className="h-3 w-3 text-sky-300" />
+                  Java
+                </span>
+                <span className="font-medium text-white">
+                  {primaryJava
+                    ? `Java ${primaryJava.majorVersion} (${primaryJava.versionString})`
+                    : "No detectado"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1">
+                  <Shield className="h-3 w-3 text-violet-300" />
+                  Modo {bootstrap.buildMode === "development" ? "Dev" : "Release"}
+                </span>
+                <span className={bootstrap.offlineDevUnlocked ? "text-amber-300" : "text-rose-300"}>
+                  {bootstrap.offlineDevUnlocked ? "Offline dev OK" : "Offline bloqueado"}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -203,10 +332,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 key={instance.folderName}
                 type="button"
-                onClick={() => {
-                  onSelectInstance(instance.folderName);
-                  setPhaseNotice(null);
-                }}
+                onClick={() => onSelectInstance(instance.folderName)}
                 className={`group relative h-[112px] w-[224px] shrink-0 cursor-pointer overflow-hidden rounded-2xl text-left transition-all ${
                   isSelected
                     ? "border-2 border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.42)]"
@@ -229,8 +355,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                 <div className="relative flex h-full flex-col justify-between p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-md bg-black/50 px-2 py-0.5 text-[10px] font-medium text-violet-200 backdrop-blur-sm">
-                      {formatLoaderLabel(instance.loader, "")}
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-medium backdrop-blur-sm ${
+                        instance.isVanilla
+                          ? "bg-emerald-500/30 text-emerald-200"
+                          : "bg-black/50 text-amber-200"
+                      }`}
+                    >
+                      {instance.isVanilla
+                        ? "Vanilla"
+                        : `${formatLoaderLabel(instance.loader, "")} · 1B`}
                     </span>
                     <span className="text-[10px] text-slate-300/90">
                       {instance.mcVersion}
@@ -255,7 +389,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate("instances")}
-          title="Ver todas las instancias"
+          title="Ver todas las instancias y versiones Vanilla"
           className="galaxy-glass flex h-[112px] w-[76px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl text-slate-200 transition hover:border-violet-400/45 hover:bg-white/12 hover:text-white"
         >
           <LayoutGrid className="h-6 w-6 text-violet-300" />

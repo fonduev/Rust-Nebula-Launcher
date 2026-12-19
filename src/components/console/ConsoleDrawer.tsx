@@ -1,0 +1,228 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDownToLine, Search, Square, Terminal, Trash2, X } from "lucide-react";
+import type { GameLogEvent, GameStateEvent, LaunchProgressEvent } from "../../lib/tauri";
+
+interface ConsoleDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  logs: GameLogEvent[];
+  onClearLogs: () => void;
+  gameState: GameStateEvent | null;
+  progress: LaunchProgressEvent | null;
+  onStopGame: () => void;
+  isStopping: boolean;
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
+  open,
+  onClose,
+  logs,
+  onClearLogs,
+  gameState,
+  progress,
+  onStopGame,
+  isStopping,
+}) => {
+  const [filterText, setFilterText] = useState("");
+  const [streamFilter, setStreamFilter] = useState<"all" | "stdout" | "stderr" | "system">("all");
+  const [autoScroll, setAutoScroll] = useState(true);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const filteredLogs = useMemo(() => {
+    const q = filterText.trim().toLowerCase();
+    return logs.filter((item) => {
+      if (streamFilter !== "all" && item.stream !== streamFilter) return false;
+      if (q && !item.line.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [logs, filterText, streamFilter]);
+
+  useEffect(() => {
+    if (!open || !autoScroll) return;
+    const el = scrollRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [filteredLogs.length, open, autoScroll]);
+
+  if (!open) return null;
+
+  const isRunning = gameState?.status === "running";
+  const isPreparing = gameState?.status === "preparing";
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+      <div className="galaxy-glass-strong flex h-[80vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl shadow-[0_24px_80px_rgba(0,0,0,0.72)]">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/20">
+              <Terminal className="h-4 w-4 text-violet-200" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-white">Consola en Vivo · Minecraft</h2>
+                {gameState && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      isRunning
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                        : isPreparing
+                          ? "bg-sky-500/20 text-sky-300 border border-sky-400/30"
+                          : gameState.status === "error"
+                            ? "bg-rose-500/20 text-rose-200 border border-rose-400/30"
+                            : "bg-white/10 text-slate-300 border border-white/15"
+                    }`}
+                  >
+                    {gameState.status}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-400">
+                {gameState?.message || "Esperando lanzamiento de Minecraft en el sandbox"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isRunning && (
+              <button
+                type="button"
+                onClick={onStopGame}
+                disabled={isStopping}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-rose-600/90 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-60"
+              >
+                <Square className="h-3.5 w-3.5 fill-white" />
+                <span>{isStopping ? "Deteniendo..." : "Detener juego"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar consola"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/15 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Barra de progreso de descarga y verificación SHA-1 */}
+        {progress && progress.stage !== "ready" && (
+          <div className="border-b border-white/10 bg-violet-950/25 px-5 py-3">
+            <div className="mb-1.5 flex items-center justify-between text-xs">
+              <span className="font-medium text-violet-200">{progress.message}</span>
+              <span className="font-mono text-[11px] text-slate-300">
+                {progress.completed}/{progress.total}
+                {progress.totalBytes > 0
+                  ? ` · ${formatBytes(progress.bytesDownloaded)} / ${formatBytes(progress.totalBytes)}`
+                  : ""}
+                {" · "}
+                {Math.round(progress.percent)}%
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-sky-400 transition-all duration-200"
+                style={{ width: `${Math.max(2, Math.min(100, progress.percent))}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Controles y filtros */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/25 px-5 py-2.5 text-xs">
+          <div className="flex items-center gap-1.5">
+            {(["all", "stdout", "stderr", "system"] as const).map((stream) => (
+              <button
+                key={stream}
+                type="button"
+                onClick={() => setStreamFilter(stream)}
+                className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                  streamFilter === stream
+                    ? "bg-violet-500/30 text-white border border-violet-400/40"
+                    : "text-slate-400 hover:bg-white/10 hover:text-slate-200 border border-transparent"
+                }`}
+              >
+                {stream === "all" ? `Todos (${logs.length})` : stream}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder="Filtrar logs..."
+                className="w-48 rounded-lg border border-white/10 bg-black/35 py-1 pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-400/50 focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAutoScroll((v) => !v)}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
+                autoScroll
+                  ? "border-sky-400/40 bg-sky-500/15 text-sky-200"
+                  : "border-white/10 bg-white/5 text-slate-400"
+              }`}
+            >
+              <ArrowDownToLine className="h-3 w-3" />
+              Auto-scroll
+            </button>
+
+            <button
+              type="button"
+              onClick={onClearLogs}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 transition hover:bg-white/10 hover:text-white"
+            >
+              <Trash2 className="h-3 w-3" />
+              Limpiar
+            </button>
+          </div>
+        </div>
+
+        {/* Salida de consola */}
+        <div
+          ref={scrollRef}
+          className="galaxy-scrollbar flex-1 overflow-y-auto bg-[#04050e]/85 p-4 font-mono text-[11.5px] leading-relaxed select-text"
+        >
+          {filteredLogs.length === 0 ? (
+            <div className="flex h-full items-center justify-center text-slate-500">
+              No hay líneas registradas todavía. Lanza Minecraft Vanilla para ver stdout/stderr en tiempo real.
+            </div>
+          ) : (
+            filteredLogs.map((entry, idx) => {
+              const colorClass =
+                entry.stream === "stderr"
+                  ? "text-rose-300"
+                  : entry.stream === "system"
+                    ? "text-violet-300"
+                    : "text-slate-200";
+              return (
+                <div key={`${entry.timestampMs}-${idx}`} className="flex gap-2 py-0.5">
+                  <span className="shrink-0 text-[10px] uppercase text-slate-500">
+                    [{entry.stream}]
+                  </span>
+                  <span className={`break-all whitespace-pre-wrap ${colorClass}`}>
+                    {entry.line}
+                  </span>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Bell,
   Compass,
   FolderGit2,
   Home,
@@ -10,6 +9,7 @@ import {
   Shirt,
   Sparkles,
   Square,
+  Terminal,
   Users,
   X,
 } from "lucide-react";
@@ -32,6 +32,9 @@ interface TopNavProps {
   onCycleWallpaper: () => void;
   buildMode: string;
   offlineDevUnlocked: boolean;
+  isGameRunning: boolean;
+  onOpenConsole: () => void;
+  logCount: number;
 }
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
@@ -51,6 +54,9 @@ export const TopNav: React.FC<TopNavProps> = ({
   onCycleWallpaper,
   buildMode,
   offlineDevUnlocked,
+  isGameRunning,
+  onOpenConsole,
+  logCount,
 }) => {
   const handleMinimize = () => {
     if (isTauriRuntime()) void getCurrentWindow().minimize();
@@ -70,16 +76,9 @@ export const TopNav: React.FC<TopNavProps> = ({
       className="relative z-20 flex h-16 shrink-0 items-center justify-between px-6"
     >
       {/* Marca izquierda */}
-      <div
-        data-tauri-drag-region
-        className="flex items-center gap-3"
-      >
+      <div data-tauri-drag-region className="flex items-center gap-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/15 shadow-[0_0_20px_rgba(139,92,246,0.3)]">
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5 text-violet-300"
-            fill="currentColor"
-          >
+          <svg viewBox="0 0 24 24" className="h-5 w-5 text-violet-300" fill="currentColor">
             <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
           </svg>
         </div>
@@ -92,9 +91,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               Rust · {buildMode}
             </span>
           </div>
-          <p className="text-[11px] text-slate-400">
-            Tema Galaxia · Fase 0
-          </p>
+          <p className="text-[11px] text-slate-400">Tema Galaxia · Fase 1A (Vanilla)</p>
         </div>
       </div>
 
@@ -124,6 +121,25 @@ export const TopNav: React.FC<TopNavProps> = ({
       <div className="flex items-center gap-2">
         <button
           type="button"
+          onClick={onOpenConsole}
+          title="Abrir consola en vivo de Minecraft"
+          className={`galaxy-glass flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs transition ${
+            isGameRunning
+              ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
+              : "text-slate-200 hover:border-violet-400/45 hover:text-white"
+          }`}
+        >
+          <span
+            className={`h-2 w-2 rounded-full ${
+              isGameRunning ? "animate-pulse bg-emerald-400" : "bg-slate-400"
+            }`}
+          />
+          <Terminal className="h-3.5 w-3.5" />
+          <span className="hidden xl:inline">Consola{logCount > 0 ? ` (${logCount})` : ""}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={onCycleWallpaper}
           title={`Cambiar fondo de galaxia actual (${activeWallpaper})`}
           className="galaxy-glass flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs text-violet-200 transition hover:border-violet-400/45 hover:bg-violet-500/15"
@@ -137,22 +153,17 @@ export const TopNav: React.FC<TopNavProps> = ({
           onClick={() => onSelectTab("settings")}
           title={
             offlineDevUnlocked
-              ? "Cuenta pendiente (Offline habilitado solo en dev hasta verificar licencia MC)"
-              : "Requiere sesión Microsoft con licencia Minecraft"
+              ? "Offline dev desbloqueado temporalmente hasta Fase 1B (Microsoft OAuth)"
+              : "Modo offline bloqueado en release hasta verificar licencia Microsoft"
           }
           className="galaxy-glass flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1 text-xs text-slate-200 transition hover:border-white/25"
         >
-          <span className="h-2 w-2 rounded-full bg-amber-400" />
-          <span>{offlineDevUnlocked ? "Cuenta Dev" : "Sin sesión"}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectTab("settings")}
-          aria-label="Notificaciones y actualizaciones"
-          className="galaxy-glass flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-slate-300 transition hover:text-white"
-        >
-          <Bell className="h-3.5 w-3.5" />
+          <span
+            className={`h-2 w-2 rounded-full ${
+              offlineDevUnlocked ? "bg-amber-400" : "bg-rose-400"
+            }`}
+          />
+          <span>{offlineDevUnlocked ? "Offline Dev" : "OAuth Req."}</span>
         </button>
 
         <div className="ml-1 flex items-center gap-1 rounded-xl border border-white/10 bg-black/25 p-0.5">
