@@ -12,6 +12,7 @@ import {
   type GameLogEvent,
   type GameStateEvent,
   type LaunchProgressEvent,
+  type SandboxInstance,
 } from "./lib/tauri";
 import { BackgroundStage } from "./components/layout/BackgroundStage";
 import { TopNav, type NavTab } from "./components/layout/TopNav";
@@ -19,6 +20,10 @@ import { PhasePlaceholderView } from "./components/layout/PhasePlaceholderView";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
 import { HomeView } from "./features/home/HomeView";
 import { InstancesView } from "./features/instances/InstancesView";
+import {
+  WorldsOptionsModal,
+  type InstanceModalTab,
+} from "./features/instances/WorldsOptionsModal";
 import { DiscoverView } from "./features/discover/DiscoverView";
 import { SettingsView } from "./features/settings/SettingsView";
 
@@ -92,6 +97,10 @@ export function App() {
   const [gameState, setGameState] = useState<GameStateEvent | null>(null);
   const [authProgress, setAuthProgress] = useState<AuthProgressEvent | null>(null);
   const [isStopping, setIsStopping] = useState<boolean>(false);
+  const [homeModalState, setHomeModalState] = useState<{
+    instance: SandboxInstance;
+    tab: InstanceModalTab;
+  } | null>(null);
 
   const refreshBootstrap = useCallback(async () => {
     try {
@@ -251,6 +260,11 @@ export function App() {
   const isGameRunning = gameState?.status === "running";
   const isPreparing = gameState?.status === "preparing";
 
+  const activeInstanceForServers =
+    bootstrap.instances.find((i) => i.folderName === selectedInstanceFolder) ??
+    bootstrap.instances[0] ??
+    null;
+
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#050611] text-slate-100">
       <BackgroundStage wallpaper={activeWallpaper} />
@@ -289,6 +303,7 @@ export function App() {
           onLaunchGame={handleLaunchGame}
           onStopGame={handleStopGame}
           onOpenConsole={() => setConsoleOpen(true)}
+          onOpenInstanceUtility={(inst, tab) => setHomeModalState({ instance: inst, tab })}
           onNavigate={setActiveTab}
           gameState={gameState}
           progress={progress}
@@ -315,6 +330,38 @@ export function App() {
           onRefreshBootstrap={refreshBootstrap}
           onNavigateInstances={() => setActiveTab("instances")}
         />
+      ) : activeTab === "servers" ? (
+        activeInstanceForServers ? (
+          <div className="flex flex-1 flex-col overflow-hidden">
+            {bootstrap.instances.length > 1 && (
+              <div className="relative z-10 flex items-center justify-end gap-2 px-6 pt-2 text-xs">
+                <span className="text-slate-400">Instancia para servers.dat:</span>
+                <select
+                  value={activeInstanceForServers.folderName}
+                  onChange={(e) => setSelectedInstanceFolder(e.target.value)}
+                  className="cursor-pointer rounded-xl border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white focus:border-violet-400 focus:outline-none"
+                >
+                  {bootstrap.instances.map((inst) => (
+                    <option key={inst.folderName} value={inst.folderName} className="bg-[#0b0d1d]">
+                      {inst.name} ({inst.mcVersion})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <WorldsOptionsModal
+              instance={activeInstanceForServers}
+              initialTab="servers"
+              embedded
+            />
+          </div>
+        ) : (
+          <PhasePlaceholderView
+            tab="wardrobe"
+            sandboxDir={bootstrap.sandboxMcDir}
+            onBackHome={() => setActiveTab("home")}
+          />
+        )
       ) : activeTab === "settings" ? (
         <SettingsView
           bootstrap={bootstrap}
@@ -339,6 +386,14 @@ export function App() {
         onStopGame={() => void handleStopGame()}
         isStopping={isStopping}
       />
+
+      {homeModalState && (
+        <WorldsOptionsModal
+          instance={homeModalState.instance}
+          initialTab={homeModalState.tab}
+          onClose={() => setHomeModalState(null)}
+        />
+      )}
     </div>
   );
 }

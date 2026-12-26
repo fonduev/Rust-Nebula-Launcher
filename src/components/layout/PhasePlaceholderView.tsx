@@ -9,7 +9,7 @@ interface PhasePlaceholderViewProps {
 }
 
 const TAB_DETAILS: Record<
-  Exclude<NavTab, "home" | "instances" | "discover" | "settings">,
+  Exclude<NavTab, "home" | "instances" | "discover" | "servers" | "settings">,
   { title: string; phase: string; summary: string }
 > = {
   wardrobe: {
@@ -24,12 +24,6 @@ const TAB_DETAILS: Record<
     summary:
       "Se construirá únicamente la interfaz de amigos, chat y solicitudes junto al contrato de API desacoplado, sin backend en esta etapa.",
   },
-  servers: {
-    title: "Servidores y Ping SLP en Vivo",
-    phase: "Fase 3",
-    summary:
-      "Listado de servidores favoritos y patrocinados con ping TCP SLP nativo en Rust en paralelo.",
-  },
 };
 
 export const PhasePlaceholderView: React.FC<PhasePlaceholderViewProps> = ({
@@ -37,7 +31,15 @@ export const PhasePlaceholderView: React.FC<PhasePlaceholderViewProps> = ({
   sandboxDir,
   onBackHome,
 }) => {
-  if (tab === "home" || tab === "instances" || tab === "discover" || tab === "settings") return null;
+  if (
+    tab === "home" ||
+    tab === "instances" ||
+    tab === "discover" ||
+    tab === "servers" ||
+    tab === "settings"
+  ) {
+    return null;
+  }
   const info = TAB_DETAILS[tab];
 
   return (

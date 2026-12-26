@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from "react";
 import {
+  Camera,
   Clock,
   Cpu,
   FolderCheck,
   Gamepad2,
+  Globe,
   LayoutGrid,
   Play,
   Shield,
@@ -13,6 +15,7 @@ import {
   Terminal,
   User,
 } from "lucide-react";
+import type { InstanceModalTab } from "../instances/WorldsOptionsModal";
 import type {
   AppBootstrap,
   GameStateEvent,
@@ -37,6 +40,7 @@ interface HomeViewProps {
   onLaunchGame: (versionId: string, instanceFolder: string | null) => Promise<void>;
   onStopGame: () => Promise<void>;
   onOpenConsole: () => void;
+  onOpenInstanceUtility: (instance: SandboxInstance, tab: InstanceModalTab) => void;
   onNavigate: (tab: NavTab) => void;
   gameState: GameStateEvent | null;
   progress: LaunchProgressEvent | null;
@@ -78,6 +82,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onLaunchGame,
   onStopGame,
   onOpenConsole,
+  onOpenInstanceUtility,
   onNavigate,
   gameState,
   progress,
@@ -127,7 +132,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="col-span-4 flex flex-col justify-center gap-3 pr-2">
           <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-[11px] font-medium text-violet-200 backdrop-blur-md">
             <Sparkles className="h-3 w-3 text-violet-300" />
-            <span>Tema Galaxia · Fase 2</span>
+            <span>Tema Galaxia · Fase 3B</span>
           </div>
 
           {activeInstance && activeInstance.isSupportedPhase1 ? (
@@ -275,6 +280,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <SlidersHorizontal className="h-4 w-4" />
             </button>
           </div>
+
+          {activeInstance && (
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => onOpenInstanceUtility(activeInstance, "worlds")}
+                className="galaxy-glass inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:border-sky-400/45 hover:bg-sky-500/15"
+              >
+                <Globe className="h-3.5 w-3.5 text-sky-300" />
+                <span>Mundos</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenInstanceUtility(activeInstance, "screenshots")}
+                className="galaxy-glass inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:border-violet-400/45 hover:bg-violet-500/15"
+              >
+                <Camera className="h-3.5 w-3.5 text-violet-300" />
+                <span>Capturas</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenInstanceUtility(activeInstance, "options")}
+                className="galaxy-glass inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:border-amber-400/45 hover:bg-amber-500/15"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-300" />
+                <span>Opciones</span>
+              </button>
+            </div>
+          )}
 
           {launchError && (
             <div className="galaxy-glass-strong max-w-md rounded-xl border border-rose-400/40 bg-rose-950/40 px-3.5 py-2 text-xs text-rose-100">

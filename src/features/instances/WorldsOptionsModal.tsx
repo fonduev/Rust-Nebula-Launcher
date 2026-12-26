@@ -33,9 +33,13 @@ import {
   type ServerPingResult,
 } from "../../lib/tauri";
 
+export type InstanceModalTab = "worlds" | "options" | "screenshots" | "servers";
+
 interface WorldsOptionsModalProps {
   instance: SandboxInstance;
-  onClose: () => void;
+  initialTab?: InstanceModalTab;
+  onClose?: () => void;
+  embedded?: boolean;
 }
 
 function formatLastPlayed(ms: number): string {
@@ -51,9 +55,15 @@ function formatLastPlayed(ms: number): string {
 
 export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   instance,
+  initialTab = "worlds",
   onClose,
+  embedded = false,
 }) => {
-  const [tab, setTab] = useState<"worlds" | "options" | "screenshots" | "servers">("worlds");
+  const [tab, setTab] = useState<InstanceModalTab>(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   const [worlds, setWorlds] = useState<SavedWorldSummary[]>([]);
   const [loadingWorlds, setLoadingWorlds] = useState(false);
   const [options, setOptions] = useState<GameOptions | null>(null);
@@ -197,8 +207,20 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="galaxy-glass-strong flex max-h-[84vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl shadow-2xl">
+    <div
+      className={
+        embedded
+          ? "relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3"
+          : "fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      }
+    >
+      <div
+        className={
+          embedded
+            ? "galaxy-glass flex flex-1 flex-col overflow-hidden rounded-3xl shadow-2xl"
+            : "galaxy-glass-strong flex max-h-[84vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl shadow-2xl"
+        }
+      >
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
           <div>
             <h2 className="text-sm font-bold text-white">
@@ -251,14 +273,16 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                 Servidores ({servers.length})
               </button>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Cerrar"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
 
