@@ -27,6 +27,65 @@ interface WardrobeViewProps {
 
 const EXAMPLE_UUID = "069a79f444e94726a5befca90e38aaf5";
 
+function copyFlippedX(
+  ctx: CanvasRenderingContext2D,
+  src: HTMLImageElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  dx: number,
+  dy: number,
+) {
+  ctx.save();
+  ctx.translate(dx + sw, dy);
+  ctx.scale(-1, 1);
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
+  ctx.restore();
+}
+
+function mirrorClassicLimbToModern(
+  ctx: CanvasRenderingContext2D,
+  src: HTMLImageElement,
+  su: number,
+  sv: number,
+  du: number,
+  dv: number,
+) {
+  // Caras de extremidad clásica 4×12×4 (conversión estándar 64×32 → 64×64)
+  copyFlippedX(ctx, src, su + 4, sv, 4, 4, du + 4, dv); // top
+  copyFlippedX(ctx, src, su + 8, sv, 4, 4, du + 8, dv); // bottom
+  copyFlippedX(ctx, src, su, sv + 4, 4, 12, du + 8, dv + 4); // outer -> left
+  copyFlippedX(ctx, src, su + 4, sv + 4, 4, 12, du + 4, dv + 4); // front
+  copyFlippedX(ctx, src, su + 8, sv + 4, 4, 12, du, dv + 4); // inner -> right
+  copyFlippedX(ctx, src, su + 12, sv + 4, 4, 12, du + 12, dv + 4); // back
+}
+
+function hasTransparencyInRegion(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  w: number,
+  h: number,
+): boolean {
+  const { data } = ctx.getImageData(x0, y0, w, h);
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] !== 0xff) return true;
+  }
+  return false;
+}
+
+function clearOpaqueClassicHelm(ctx: CanvasRenderingContext2D) {
+  if (hasTransparencyInRegion(ctx, 0, 0, 64, 32)) return;
+  // Las skins clásicas 64×32 sin canal alfa (p. ej. Notch) rellenan la capa de casco con negro opaco.
+  ctx.clearRect(40, 0, 8, 8);
+  ctx.clearRect(48, 0, 8, 8);
+  ctx.clearRect(32, 8, 8, 8);
+  ctx.clearRect(40, 8, 8, 8);
+  ctx.clearRect(48, 8, 8, 8);
+  ctx.clearRect(56, 8, 8, 8);
+}
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -104,13 +163,18 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
         const canvas = document.createElement("canvas");
         canvas.width = 64;
         canvas.height = 64;
-        const ctx = canvas.getContext("2d");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
         if (!ctx) return;
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, 64, 64);
 
-        // Si la skin es clásica 64×32, se dibuja en la mitad superior del canvas 64×64
+        // Si la skin es clásica 64×32, se dibuja en la mitad superior y se espejan extremidades al formato 64×64
         ctx.drawImage(baseImg, 0, 0, baseImg.width, Math.min(baseImg.height, 64));
+        if (baseImg.width === 64 && baseImg.height === 32) {
+          clearOpaqueClassicHelm(ctx);
+          mirrorClassicLimbToModern(ctx, baseImg, 0, 16, 16, 48); // pierna derecha -> izquierda
+          mirrorClassicLimbToModern(ctx, baseImg, 40, 16, 32, 48); // brazo derecho -> izquierdo
+        }
 
         if (selectedClothingId) {
           const item = catalog.find((c) => c.id === selectedClothingId);

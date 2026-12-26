@@ -416,4 +416,28 @@ mod tests {
         let parsed = parse_clothing_catalog_json(real_json).unwrap();
         assert_eq!(parsed.len(), 12);
     }
+
+    #[tokio::test]
+    #[ignore = "Prueba real de red contra sessionserver.mojang.com (API publica sin login)"]
+    async fn fetch_mojang_skin_live_example_uuid() {
+        let res = fetch_player_skin_from_mojang("").await.expect("Mojang public fetch failed");
+        println!(
+            "MOJANG_LIVE_OK username={} uuid={} model={} dims={}x{} used_example_uuid={} data_url_len={}",
+            res.username,
+            res.uuid,
+            res.model,
+            res.width,
+            res.height,
+            res.used_example_uuid,
+            res.data_url.len()
+        );
+        assert!(res.used_example_uuid);
+        assert_eq!(res.uuid, EXAMPLE_OFFLINE_MOJANG_UUID);
+        assert!((res.width == 64 && res.height == 64) || (res.width == 64 && res.height == 32));
+        assert!(res.data_url.starts_with("data:image/png;base64,"));
+        let b64 = res.data_url.strip_prefix("data:image/png;base64,").unwrap();
+        let bytes = BASE64_STD.decode(b64).unwrap();
+        assert_eq!(validate_skin_png_bytes(&bytes).unwrap(), (res.width, res.height));
+        println!("MOJANG_LIVE_PNG_BYTES={}", bytes.len());
+    }
 }
