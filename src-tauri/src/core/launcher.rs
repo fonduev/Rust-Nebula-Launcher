@@ -388,7 +388,7 @@ pub async fn launch_game_flow(
     let launcher_cfg = load_launcher_config(&data_dir);
     let _accounts_store = load_accounts_store(&data_dir);
 
-    let mut nebula_agent_profile: Option<(String, String, Option<String>)> = None;
+    let mut nebula_agent_profile: Option<(String, String, Option<String>, String)> = None;
 
     let auth_params = match &req.account {
         LaunchAccount::Offline { username } => {
@@ -418,6 +418,7 @@ pub async fn launch_game_flow(
                 profile.username.clone(),
                 format_uuid_with_dashes(&stable_hex),
                 profile.active_skin_url.clone(),
+                profile.skin_model.clone(),
             ));
             ResolvedAuthParams {
                 uuid_hex: stable_hex,
@@ -588,7 +589,7 @@ pub async fn launch_game_flow(
     }
 
     // Inyectar nebula-skin-agent.jar SOLO cuando la cuenta activa es Nebula Account.
-    if let Some((neb_user, neb_uuid, neb_skin_url)) = nebula_agent_profile {
+    if let Some((neb_user, neb_uuid, neb_skin_url, neb_skin_model)) = nebula_agent_profile {
         let res_dir = app.path().resource_dir().ok();
         match ensure_skin_agent_jar(&data_dir, res_dir.as_deref()) {
             Ok(agent_jar) => {
@@ -597,7 +598,7 @@ pub async fn launch_game_flow(
                     &neb_user,
                     &neb_uuid,
                     neb_skin_url.as_deref(),
-                    "classic",
+                    &neb_skin_model,
                 );
                 extra_jvm_flags.extend(agent_args);
                 emit_log(
@@ -606,7 +607,7 @@ pub async fn launch_game_flow(
                     &effective_version_id,
                     "system",
                     format!(
-                        "nebula-skin-agent.jar inyectado para Nebula Account '{neb_user}' (skin: {}).",
+                        "nebula-skin-agent.jar inyectado para Nebula Account '{neb_user}' (modelo: {neb_skin_model}, skin: {}).",
                         neb_skin_url.as_deref().unwrap_or("sin skin aún")
                     ),
                 );

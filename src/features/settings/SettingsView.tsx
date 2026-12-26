@@ -196,31 +196,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
 
-          {/* Estado de Política Offline */}
-          <div
-            className={`flex items-start gap-2.5 rounded-2xl border p-3.5 text-xs ${
-              bootstrap.accounts.hasVerifiedMicrosoftOwnership
-                ? "border-emerald-400/35 bg-emerald-500/10 text-emerald-100"
-                : bootstrap.offlineDevUnlocked
-                  ? "border-amber-400/35 bg-amber-500/10 text-amber-100"
-                  : "border-rose-400/35 bg-rose-500/10 text-rose-100"
-            }`}
-          >
+          {/* Estado de los 3 modos de cuenta */}
+          <div className="flex items-start gap-2.5 rounded-2xl border border-violet-400/30 bg-violet-500/10 p-3.5 text-xs text-violet-100">
             {bootstrap.accounts.hasVerifiedMicrosoftOwnership ? (
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
             ) : (
-              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
             )}
             <div className="space-y-0.5">
               <div className="font-semibold">
                 {bootstrap.accounts.hasVerifiedMicrosoftOwnership
-                  ? "Cuenta Microsoft con licencia Minecraft verificada (Offline desbloqueado)"
-                  : bootstrap.offlineDevUnlocked
-                    ? "Modo Offline desbloqueado temporalmente solo por build de desarrollo"
-                    : "Modo Offline bloqueado (build release sin cuenta Microsoft verificada)"}
+                  ? "3 modos disponibles · cuenta Microsoft con licencia Minecraft verificada"
+                  : "Selector de 3 modos activo: Premium (Microsoft), Nebula Account y Sin Premium"}
               </div>
               <p className="text-[11px] opacity-85">
-                Los tokens <code className="font-mono">refresh_token</code> se cifran exclusivamente con Windows DPAPI (<code className="font-mono">CryptProtectData</code>) en{" "}
+                Los tokens de Microsoft (<code className="font-mono">refresh_token</code>) y de Nebula Account (<code className="font-mono">access_token</code>/<code className="font-mono">refresh_token</code>) se cifran exclusivamente con Windows DPAPI (<code className="font-mono">CryptProtectData</code>) en{" "}
                 <code className="font-mono">vault/*.dpapi</code> y jamás se escriben en JSON plano.
               </p>
             </div>

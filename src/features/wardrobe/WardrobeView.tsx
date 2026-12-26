@@ -291,7 +291,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
     setBusy(true);
     setStatus(null);
     try {
-      const updated = await uploadNebulaSkin(activeNebulaAccount.id, composedUrl);
+      const updated = await uploadNebulaSkin(activeNebulaAccount.id, composedUrl, variant);
       onApplySkinUrl(composedUrl);
       await onNebulaSkinSaved?.(updated);
       setStatus({

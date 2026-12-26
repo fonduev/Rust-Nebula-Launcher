@@ -8,6 +8,7 @@ use crate::core::vault::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -26,13 +27,64 @@ pub struct NebulaSessionSecret {
     pub email: String,
 }
 
+fn default_skin_model() -> String {
+    "classic".to_string()
+}
+
+pub fn normalize_skin_model(model: &str) -> String {
+    if model.trim().eq_ignore_ascii_case("slim") {
+        "slim".to_string()
+    } else {
+        "classic".to_string()
+    }
+}
+
+fn skin_models_cache_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("nebula-skin-models.json")
+}
+
+pub fn save_nebula_skin_model(data_dir: &Path, account_id: &str, model: &str) -> Result<(), String> {
+    fs::create_dir_all(data_dir)
+        .map_err(|e| format!("No se pudo crear directorio para cache skin_model: {e}"))?;
+    let path = skin_models_cache_path(data_dir);
+    let mut map: HashMap<String, String> = fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    map.insert(account_id.to_string(), normalize_skin_model(model));
+    let json = serde_json::to_string_pretty(&map)
+        .map_err(|e| format!("Error serializando nebula-skin-models.json: {e}"))?;
+    fs::write(&path, json)
+        .map_err(|e| format!("Error guardando nebula-skin-models.json: {e}"))
+}
+
+pub fn load_nebula_skin_model(data_dir: &Path, account_id: &str) -> String {
+    let path = skin_models_cache_path(data_dir);
+    fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<HashMap<String, String>>(&s).ok())
+        .and_then(|m| m.get(account_id).cloned())
+        .map(|m| normalize_skin_model(&m))
+        .unwrap_or_else(default_skin_model)
+}
+
+fn is_missing_skin_model_col_error(status: reqwest::StatusCode, body: &str) -> bool {
+    status == reqwest::StatusCode::BAD_REQUEST
+        && body.contains("skin_model")
+        && (body.contains("42703") || body.contains("PGRST204") || body.contains("does not exist"))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct NebulaProfileRow {
-    pub id: String,
+    #[serde(default)]
+    pub id: Option<String>,
+    pub user_id: String,
     pub username: String,
     pub offline_uuid: String,
     #[serde(default)]
     pub active_skin_url: Option<String>,
+    #[serde(default = "default_skin_model")]
+    pub skin_model: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -200,7 +252,7 @@ fn save_nebula_account_meta(
     vault_file: &str,
 ) -> Result<StoredAccountMeta, String> {
     let mut store = load_accounts_store(data_dir);
-    let id = account_id_for_user(&profile.id);
+    let id = account_id_for_user(&profile.user_id);
     store.accounts.retain(|a| a.id != id);
     let meta = StoredAccountMeta {
         id: id.clone(),
@@ -252,27 +304,42 @@ pub async fn ensure_nebula_profile_with_config(
     let key = validate_publishable_key(publishable_key)?;
     let client = build_http_client()?;
 
-    // 1. Intentar leer fila existente: si ya existe, conservar su offline_uuid intacto.
-    let get_url = format!(
-        "{base}/rest/v1/nebula_profiles?id=eq.{user_id}&select=id,username,offline_uuid,active_skin_url"
+    // 1. Intentar leer fila existente por user_id (incluyendo skin_model si la columna existe).
+    let get_url_with_model = format!(
+        "{base}/rest/v1/nebula_profiles?user_id=eq.{user_id}&select=id,user_id,username,offline_uuid,active_skin_url,skin_model"
     );
     let get_resp = client
-        .get(&get_url)
+        .get(&get_url_with_model)
         .header("apikey", &key)
         .bearer_auth(access_token)
         .send()
         .await
         .map_err(|e| format!("Error leyendo nebula_profiles: {e}"))?;
-    let get_status = get_resp.status();
-    let get_body = get_resp.text().await.unwrap_or_default();
+    let mut get_status = get_resp.status();
+    let mut get_body = get_resp.text().await.unwrap_or_default();
+    if is_missing_skin_model_col_error(get_status, &get_body) {
+        let fallback_url = format!(
+            "{base}/rest/v1/nebula_profiles?user_id=eq.{user_id}&select=id,user_id,username,offline_uuid,active_skin_url"
+        );
+        let fb_resp = client
+            .get(&fallback_url)
+            .header("apikey", &key)
+            .bearer_auth(access_token)
+            .send()
+            .await
+            .map_err(|e| format!("Error leyendo nebula_profiles: {e}"))?;
+        get_status = fb_resp.status();
+        get_body = fb_resp.text().await.unwrap_or_default();
+    }
     if !get_status.is_success() {
         return Err(parse_supabase_error(get_status, &get_body));
     }
 
     let rows: Vec<NebulaProfileRow> = serde_json::from_str(&get_body)
         .map_err(|e| format!("JSON inválido en nebula_profiles: {e}"))?;
-    if let Some(existing) = rows.into_iter().next() {
+    if let Some(mut existing) = rows.into_iter().next() {
         if !existing.offline_uuid.trim().is_empty() {
+            existing.skin_model = normalize_skin_model(&existing.skin_model);
             return Ok(existing);
         }
     }
@@ -281,11 +348,13 @@ pub async fn ensure_nebula_profile_with_config(
     let clean_name = validate_nebula_username(preferred_username)
         .unwrap_or_else(|_| "NebulaUser".to_string());
     let stable_uuid = compute_stable_offline_uuid_dashed(&clean_name);
-    let payload = json!({
+    let payload_with_model = json!({
         "id": user_id,
+        "user_id": user_id,
         "username": clean_name,
         "offline_uuid": stable_uuid,
         "active_skin_url": serde_json::Value::Null,
+        "skin_model": "classic",
     });
 
     let post_resp = client
@@ -294,12 +363,33 @@ pub async fn ensure_nebula_profile_with_config(
         .bearer_auth(access_token)
         .header("Content-Type", "application/json")
         .header("Prefer", "return=representation")
-        .json(&payload)
+        .json(&payload_with_model)
         .send()
         .await
         .map_err(|e| format!("Error creando perfil en nebula_profiles: {e}"))?;
-    let post_status = post_resp.status();
-    let post_body = post_resp.text().await.unwrap_or_default();
+    let mut post_status = post_resp.status();
+    let mut post_body = post_resp.text().await.unwrap_or_default();
+    if is_missing_skin_model_col_error(post_status, &post_body) {
+        let payload_legacy = json!({
+            "id": user_id,
+            "user_id": user_id,
+            "username": clean_name,
+            "offline_uuid": stable_uuid,
+            "active_skin_url": serde_json::Value::Null,
+        });
+        let fb_resp = client
+            .post(format!("{base}/rest/v1/nebula_profiles"))
+            .header("apikey", &key)
+            .bearer_auth(access_token)
+            .header("Content-Type", "application/json")
+            .header("Prefer", "return=representation")
+            .json(&payload_legacy)
+            .send()
+            .await
+            .map_err(|e| format!("Error creando perfil en nebula_profiles: {e}"))?;
+        post_status = fb_resp.status();
+        post_body = fb_resp.text().await.unwrap_or_default();
+    }
     if !post_status.is_success() {
         return Err(parse_supabase_error(post_status, &post_body));
     }
@@ -308,6 +398,10 @@ pub async fn ensure_nebula_profile_with_config(
     created
         .into_iter()
         .next()
+        .map(|mut row| {
+            row.skin_model = normalize_skin_model(&row.skin_model);
+            row
+        })
         .ok_or_else(|| "Supabase no devolvió la fila creada en nebula_profiles.".to_string())
 }
 
@@ -444,6 +538,7 @@ async fn finish_nebula_session(
         &derived_name,
     )
     .await?;
+    let _ = save_nebula_skin_model(data_dir, &account_id_for_user(&profile.user_id), &profile.skin_model);
 
     let secret = NebulaSessionSecret {
         access_token: session.access_token,
@@ -520,10 +615,12 @@ pub async fn upload_nebula_skin_with_config(
     data_dir: &Path,
     account_id: &str,
     png_bytes: &[u8],
+    skin_model: &str,
 ) -> Result<StoredAccountMeta, String> {
     let base = validate_supabase_url(base_url)?;
     let key = validate_publishable_key(publishable_key)?;
     validate_skin_png_bytes(png_bytes)?;
+    let normalized_model = normalize_skin_model(skin_model);
 
     let (secret, mut meta) =
         refresh_nebula_session_if_needed(&base, &key, data_dir, account_id).await?;
@@ -550,23 +647,38 @@ pub async fn upload_nebula_skin_with_config(
     }
 
     let skin_url = public_skin_url(&base, &secret.user_id);
-    let patch_url = format!("{base}/rest/v1/nebula_profiles?id=eq.{}", secret.user_id);
+    let patch_url = format!("{base}/rest/v1/nebula_profiles?user_id=eq.{}", secret.user_id);
     let patch_resp = client
         .patch(&patch_url)
         .header("apikey", &key)
         .bearer_auth(&secret.access_token)
         .header("Content-Type", "application/json")
         .header("Prefer", "return=representation")
-        .json(&json!({ "active_skin_url": skin_url }))
+        .json(&json!({ "active_skin_url": skin_url, "skin_model": normalized_model }))
         .send()
         .await
         .map_err(|e| format!("Error actualizando active_skin_url: {e}"))?;
-    let patch_status = patch_resp.status();
-    let patch_body = patch_resp.text().await.unwrap_or_default();
+    let mut patch_status = patch_resp.status();
+    let mut patch_body = patch_resp.text().await.unwrap_or_default();
+    if is_missing_skin_model_col_error(patch_status, &patch_body) {
+        let fb_resp = client
+            .patch(&patch_url)
+            .header("apikey", &key)
+            .bearer_auth(&secret.access_token)
+            .header("Content-Type", "application/json")
+            .header("Prefer", "return=representation")
+            .json(&json!({ "active_skin_url": skin_url }))
+            .send()
+            .await
+            .map_err(|e| format!("Error actualizando active_skin_url: {e}"))?;
+        patch_status = fb_resp.status();
+        patch_body = fb_resp.text().await.unwrap_or_default();
+    }
     if !patch_status.is_success() {
         return Err(parse_supabase_error(patch_status, &patch_body));
     }
 
+    save_nebula_skin_model(data_dir, &meta.id, &normalized_model)?;
     meta.skin_url = Some(skin_url);
     meta.updated_at_epoch_ms = now_ms();
     let mut store = load_accounts_store(data_dir);
@@ -587,12 +699,13 @@ pub async fn resolve_nebula_launch_profile(
         .find(|a| a.id == account_id && a.account_type == SavedAccountType::Nebula)
         .cloned()
         .ok_or_else(|| "La cuenta Nebula seleccionada ya no existe.".to_string())?;
+    let cached_model = load_nebula_skin_model(data_dir, account_id);
 
     if let Ok((secret, _)) =
         refresh_nebula_session_if_needed(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, data_dir, account_id)
             .await
     {
-        if let Ok(profile) = ensure_nebula_profile_with_config(
+        if let Ok(mut profile) = ensure_nebula_profile_with_config(
             SUPABASE_URL,
             SUPABASE_PUBLISHABLE_KEY,
             &secret.access_token,
@@ -601,6 +714,11 @@ pub async fn resolve_nebula_launch_profile(
         )
         .await
         {
+            if profile.skin_model == "classic" && cached_model == "slim" {
+                profile.skin_model = cached_model;
+            } else {
+                let _ = save_nebula_skin_model(data_dir, account_id, &profile.skin_model);
+            }
             if let Some(vf) = cached.vault_file.as_deref() {
                 let _ = save_nebula_account_meta(data_dir, &profile, vf);
             }
@@ -609,7 +727,8 @@ pub async fn resolve_nebula_launch_profile(
     }
 
     Ok(NebulaProfileRow {
-        id: cached
+        id: None,
+        user_id: cached
             .id
             .strip_prefix("nebula-")
             .unwrap_or(&cached.id)
@@ -617,6 +736,7 @@ pub async fn resolve_nebula_launch_profile(
         username: cached.username,
         offline_uuid: cached.uuid,
         active_skin_url: cached.skin_url,
+        skin_model: cached_model,
     })
 }
 
@@ -657,6 +777,7 @@ pub async fn upload_nebula_skin(
     data_dir: &Path,
     account_id: &str,
     png_bytes: &[u8],
+    skin_model: &str,
 ) -> Result<StoredAccountMeta, String> {
     upload_nebula_skin_with_config(
         SUPABASE_URL,
@@ -664,6 +785,7 @@ pub async fn upload_nebula_skin(
         data_dir,
         account_id,
         png_bytes,
+        skin_model,
     )
     .await
 }
@@ -786,6 +908,11 @@ mod tests {
         assert_eq!(uuid1, uuid2);
         assert_eq!(uuid1.len(), 36);
 
+        save_nebula_skin_model(&dir, "nebula-user-1234", "slim").unwrap();
+        assert_eq!(load_nebula_skin_model(&dir, "nebula-user-1234"), "slim");
+        save_nebula_skin_model(&dir, "nebula-user-1234", "invalid").unwrap();
+        assert_eq!(load_nebula_skin_model(&dir, "nebula-user-1234"), "classic");
+
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -819,7 +946,7 @@ mod tests {
         assert_eq!(acc1.uuid, acc2.uuid, "offline_uuid must stay identical across logins!");
 
         let png = make_64x64_png();
-        let uploaded = upload_nebula_skin(&dir, &acc2.id, &png)
+        let uploaded = upload_nebula_skin(&dir, &acc2.id, &png, "slim")
             .await
             .expect("skin upload failed");
         println!("SUPABASE_SKIN_URL={:?}", uploaded.skin_url);
@@ -828,6 +955,7 @@ mod tests {
             .as_deref()
             .unwrap_or("")
             .contains(&format!("/{NEBULA_SKINS_BUCKET}/")));
+        assert_eq!(load_nebula_skin_model(&dir, &acc2.id), "slim");
 
         let _ = fs::remove_dir_all(&dir);
     }

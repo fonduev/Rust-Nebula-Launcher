@@ -626,6 +626,7 @@ pub async fn nebula_login_cmd(
 pub async fn upload_nebula_skin_cmd(
     account_id: String,
     data_base64: String,
+    skin_model: Option<String>,
 ) -> Result<crate::core::vault::StoredAccountMeta, String> {
     use base64::engine::general_purpose::STANDARD as BASE64_STD;
     use base64::Engine;
@@ -639,5 +640,11 @@ pub async fn upload_nebula_skin_cmd(
         .map_err(|e| format!("Base64 inválido para skin Nebula: {e}"))?;
     let mc_dir = resolve_sandbox_mc_dir();
     let data_dir = resolve_launcher_data_dir(&mc_dir);
-    upload_nebula_skin(&data_dir, &account_id, &bytes).await
+    upload_nebula_skin(
+        &data_dir,
+        &account_id,
+        &bytes,
+        skin_model.as_deref().unwrap_or("classic"),
+    )
+    .await
 }

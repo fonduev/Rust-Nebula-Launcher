@@ -955,9 +955,14 @@ export async function nebulaLogin(
 
 export async function uploadNebulaSkin(
   accountId: string,
-  dataBase64: string
+  dataBase64: string,
+  skinModel: "classic" | "slim" = "classic"
 ): Promise<StoredAccountMeta> {
-  return invoke<StoredAccountMeta>("upload_nebula_skin_cmd", { accountId, dataBase64 });
+  return invoke<StoredAccountMeta>("upload_nebula_skin_cmd", {
+    accountId,
+    dataBase64,
+    skinModel,
+  });
 }
 
 export async function launchGame(req: LaunchGameRequest): Promise<LaunchStartedResponse> {
