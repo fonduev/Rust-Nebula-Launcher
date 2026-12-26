@@ -184,6 +184,46 @@ export interface InstalledModEntry {
   sha1: string;
 }
 
+export interface SavedWorldSummary {
+  folderName: string;
+  name: string;
+  gameType: number;
+  gameModeLabel: string;
+  hardcore: boolean;
+  lastPlayedMs: number;
+  versionName: string;
+  sizeBytes: number;
+  sizeMb: number;
+  iconDataUrl?: string | null;
+}
+
+export interface WorldArchiveResult {
+  worldFolder: string;
+  outputPath: string;
+  archiveName: string;
+  entriesCount: number;
+  sizeBytes: number;
+}
+
+export interface GameOptions {
+  gamma: number;
+  fov: number;
+  autoJump: boolean;
+  mouseSensitivity: number;
+  soundCategoryMaster: number;
+  renderDistance: number;
+  guiScale: number;
+  maxFps: number;
+  enableVsync: boolean;
+  mipmapLevels: number;
+  ao: boolean;
+  graphicsMode: number;
+  particles: number;
+  entityShadows: boolean;
+  simulationDistance: number;
+  totalLines: number;
+}
+
 export interface SandboxInstance {
   folderName: string;
   name: string;
@@ -548,6 +588,44 @@ export async function deleteInstanceMod(instanceFolder: string, filename: string
 
 export async function deleteInstance(instanceFolder: string): Promise<void> {
   return invoke<void>("delete_instance_cmd", { instanceFolder });
+}
+
+export async function listInstanceWorlds(instanceFolder: string): Promise<SavedWorldSummary[]> {
+  return invoke<SavedWorldSummary[]>("list_instance_worlds_cmd", { instanceFolder });
+}
+
+export async function backupWorld(
+  instanceFolder: string,
+  worldFolder: string
+): Promise<WorldArchiveResult> {
+  return invoke<WorldArchiveResult>("backup_world_cmd", { instanceFolder, worldFolder });
+}
+
+export async function exportWorld(
+  instanceFolder: string,
+  worldFolder: string,
+  destPath?: string | null
+): Promise<WorldArchiveResult> {
+  return invoke<WorldArchiveResult>("export_world_cmd", {
+    instanceFolder,
+    worldFolder,
+    destPath: destPath ?? null,
+  });
+}
+
+export async function getGameOptions(instanceFolder: string): Promise<GameOptions> {
+  return invoke<GameOptions>("get_game_options_cmd", { instanceFolder });
+}
+
+export async function saveGameOptions(
+  instanceFolder: string,
+  options: GameOptions
+): Promise<GameOptions> {
+  return invoke<GameOptions>("save_game_options_cmd", { instanceFolder, options });
+}
+
+export async function applyFpsPreset(instanceFolder: string): Promise<GameOptions> {
+  return invoke<GameOptions>("apply_fps_preset_cmd", { instanceFolder });
 }
 
 export async function launchGame(req: LaunchGameRequest): Promise<LaunchStartedResponse> {

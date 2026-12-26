@@ -6,6 +6,7 @@ import {
   Download,
   FileArchive,
   FolderPlus,
+  Globe,
   Layers,
   Package,
   Play,
@@ -17,6 +18,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { WorldsOptionsModal } from "./WorldsOptionsModal";
 import {
   checkVersionJava,
   createVanillaInstance,
@@ -85,6 +87,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [managedInstance, setManagedInstance] = useState<SandboxInstance | null>(null);
+  const [worldsInstance, setWorldsInstance] = useState<SandboxInstance | null>(null);
   const [modsList, setModsList] = useState<InstalledModEntry[]>([]);
   const [loadingMods, setLoadingMods] = useState(false);
   const [shareResult, setShareResult] = useState<ShareCodeResult | null>(null);
@@ -432,6 +435,17 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         {inst.playtimeMinutes} min jugados
                       </span>
                       <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setWorldsInstance(inst);
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-slate-100 hover:bg-white/15"
+                        >
+                          <Globe className="h-3 w-3 text-sky-300" />
+                          Mundos
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -924,6 +938,12 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {worldsInstance && (
+        <WorldsOptionsModal
+          instance={worldsInstance}
+          onClose={() => setWorldsInstance(null)}
+        />
       )}
     </div>
   );

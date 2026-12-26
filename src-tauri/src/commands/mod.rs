@@ -28,6 +28,13 @@ use crate::core::modrinth::{
     get_modrinth_project_versions, install_modrinth_project_to_instance, search_modrinth,
     ModrinthInstallResult, ModrinthProjectSummary, ModrinthSearchRequest, ModrinthVersionEntry,
 };
+use crate::core::options::{
+    apply_fps_preset, get_game_options, save_game_options, GameOptions,
+};
+use crate::core::worlds::{
+    backup_world_async, export_world_async, list_instance_worlds, SavedWorldSummary,
+    WorldArchiveResult,
+};
 use crate::core::{
     self, create_vanilla_instance_in_sandbox, resolve_launcher_data_dir, resolve_sandbox_mc_dir,
     AppBootstrap, SandboxInstance,
@@ -366,4 +373,52 @@ pub async fn delete_instance_mod_cmd(
 pub async fn delete_instance_cmd(instance_folder: String) -> Result<(), String> {
     let mc_dir = resolve_sandbox_mc_dir();
     delete_instance_in_sandbox(&mc_dir, &instance_folder).await
+}
+
+#[tauri::command]
+pub async fn list_instance_worlds_cmd(
+    instance_folder: String,
+) -> Result<Vec<SavedWorldSummary>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    list_instance_worlds(&mc_dir, &instance_folder).await
+}
+
+#[tauri::command]
+pub async fn backup_world_cmd(
+    instance_folder: String,
+    world_folder: String,
+) -> Result<WorldArchiveResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    backup_world_async(&mc_dir, &instance_folder, &world_folder).await
+}
+
+#[tauri::command]
+pub async fn export_world_cmd(
+    instance_folder: String,
+    world_folder: String,
+    dest_path: Option<String>,
+) -> Result<WorldArchiveResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    export_world_async(&mc_dir, &instance_folder, &world_folder, dest_path.as_deref()).await
+}
+
+#[tauri::command]
+pub fn get_game_options_cmd(instance_folder: String) -> Result<GameOptions, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    get_game_options(&mc_dir, &instance_folder)
+}
+
+#[tauri::command]
+pub fn save_game_options_cmd(
+    instance_folder: String,
+    options: GameOptions,
+) -> Result<GameOptions, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    save_game_options(&mc_dir, &instance_folder, &options)
+}
+
+#[tauri::command]
+pub fn apply_fps_preset_cmd(instance_folder: String) -> Result<GameOptions, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    apply_fps_preset(&mc_dir, &instance_folder)
 }

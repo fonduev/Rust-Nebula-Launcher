@@ -10,7 +10,10 @@ pub mod manifest;
 pub mod migration;
 pub mod modpacks;
 pub mod modrinth;
+pub mod nbt;
+pub mod options;
 pub mod vault;
+pub mod worlds;
 pub mod zip_extract;
 
 use crate::core::auth::{build_accounts_snapshot, AccountsSnapshot};
