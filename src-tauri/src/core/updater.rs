@@ -1,8 +1,10 @@
+use crate::core::http::build_http_client;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
 
-const MOCK_UPDATE_JSON: &str = include_str!("../../assets/update.mock.json");
+pub const GITHUB_LATEST_RELEASE_URL: &str =
+    "https://api.github.com/repos/fonduev/Rust-Nebula-Launcher/releases/latest";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -18,6 +20,29 @@ pub struct UpdateManifest {
     pub download_url: String,
     #[serde(default)]
     pub sha256: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct GithubAsset {
+    name: String,
+    browser_download_url: String,
+    #[serde(default)]
+    digest: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct GithubRelease {
+    tag_name: String,
+    #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
+    published_at: Option<String>,
+    #[serde(default)]
+    body: Option<String>,
+    #[serde(default)]
+    html_url: Option<String>,
+    #[serde(default)]
+    assets: Vec<GithubAsset>,
 }
 
 fn default_channel() -> String {
@@ -76,8 +101,8 @@ pub fn evaluate_update_manifest(
     is_mock_source: bool,
     source_label: String,
 ) -> Result<UpdateCheckResult, String> {
-    let manifest: UpdateManifest = serde_json::from_str(raw_json)
-        .map_err(|e| format!("update.json inválido: {e}"))?;
+    let manifest: UpdateManifest =
+        serde_json::from_str(raw_json).map_err(|e| format!("update.json inválido: {e}"))?;
     let update_available = is_newer_version(current_version, &manifest.version)?;
     if !manifest.download_url.is_empty() && !manifest.download_url.starts_with("https://") {
         return Err("La URL de actualización debe usar https://.".to_string());
@@ -96,9 +121,70 @@ pub fn evaluate_update_manifest(
     })
 }
 
-/// Comprueba actualizaciones contra `<data_dir>/update.json` si existe, o contra el
-/// `update.mock.json` embebido (no hay servidor real de actualizaciones aún).
-pub fn check_for_updates(data_dir: &Path, current_version: &str) -> Result<UpdateCheckResult, String> {
+pub fn parse_github_release_json(
+    current_version: &str,
+    raw_json: &str,
+) -> Result<UpdateCheckResult, String> {
+    let rel: GithubRelease = serde_json::from_str(raw_json)
+        .map_err(|e| format!("Respuesta inválida de GitHub Releases API: {e}"))?;
+    let latest_clean = rel
+        .tag_name
+        .trim()
+        .strip_prefix('v')
+        .or_else(|| rel.tag_name.trim().strip_prefix('V'))
+        .unwrap_or(rel.tag_name.trim())
+        .to_string();
+    let update_available = is_newer_version(current_version, &rel.tag_name)?;
+
+    let preferred_asset = rel
+        .assets
+        .iter()
+        .find(|a| a.name.to_ascii_lowercase().ends_with("-setup.exe"))
+        .or_else(|| {
+            rel.assets
+                .iter()
+                .find(|a| a.name.to_ascii_lowercase().ends_with(".exe"))
+        });
+
+    let download_url = preferred_asset
+        .map(|a| a.browser_download_url.clone())
+        .or_else(|| rel.html_url.clone())
+        .unwrap_or_default();
+    if !download_url.is_empty() && !download_url.starts_with("https://") {
+        return Err("La URL de descarga de GitHub Release debe usar https://.".to_string());
+    }
+
+    let sha256 = preferred_asset
+        .and_then(|a| a.digest.as_deref())
+        .map(|d| d.strip_prefix("sha256:").unwrap_or(d).to_string());
+
+    Ok(UpdateCheckResult {
+        current_version: current_version.to_string(),
+        latest_version: latest_clean,
+        update_available,
+        channel: if rel.prerelease {
+            "prerelease".to_string()
+        } else {
+            "stable".to_string()
+        },
+        published_at: rel.published_at.unwrap_or_default(),
+        notes: rel
+            .body
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "Release publicada en GitHub.".to_string()),
+        download_url,
+        sha256,
+        is_mock_source: false,
+        source_label: GITHUB_LATEST_RELEASE_URL.to_string(),
+    })
+}
+
+/// Comprueba actualizaciones contra `<data_dir>/update.json` (si existe como override local)
+/// o directamente contra GitHub Releases (`releases/latest`) con verificación TLS estricta.
+pub async fn check_for_updates(
+    data_dir: &Path,
+    current_version: &str,
+) -> Result<UpdateCheckResult, String> {
     let local_manifest = data_dir.join("update.json");
     if local_manifest.is_file() {
         let raw = fs::read_to_string(&local_manifest)
@@ -106,17 +192,36 @@ pub fn check_for_updates(data_dir: &Path, current_version: &str) -> Result<Updat
         return evaluate_update_manifest(
             current_version,
             &raw,
-            false,
+            true,
             local_manifest.to_string_lossy().replace('\\', "/"),
         );
     }
 
-    evaluate_update_manifest(
-        current_version,
-        MOCK_UPDATE_JSON,
-        true,
-        "embedded://assets/update.mock.json (mock local)".to_string(),
-    )
+    let client = build_http_client()?;
+    let resp = client
+        .get(GITHUB_LATEST_RELEASE_URL)
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .send()
+        .await
+        .map_err(|e| format!("Error consultando GitHub Releases: {e}"))?;
+
+    let status = resp.status();
+    if status.as_u16() == 404 {
+        return Err(
+            "No hay ninguna release publicada todavía en GitHub (HTTP 404).".to_string(),
+        );
+    }
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!("GitHub Releases API respondió HTTP {status}: {body}"));
+    }
+
+    let body = resp
+        .text()
+        .await
+        .map_err(|e| format!("Error leyendo cuerpo de GitHub Releases API: {e}"))?;
+    parse_github_release_json(current_version, &body)
 }
 
 #[cfg(test)]
@@ -145,34 +250,65 @@ mod tests {
     }
 
     #[test]
-    fn checks_local_update_json_and_mock_fallback() {
+    fn parses_github_latest_release_json() {
+        let sample = r#"{
+            "tag_name": "v0.2.0",
+            "prerelease": false,
+            "published_at": "2026-12-26T21:00:00Z",
+            "body": "Notas de release de prueba",
+            "html_url": "https://github.com/fonduev/Rust-Nebula-Launcher/releases/tag/v0.2.0",
+            "assets": [
+                {
+                    "name": "Nebula Launcher_0.2.0_x64-setup.exe",
+                    "browser_download_url": "https://github.com/fonduev/Rust-Nebula-Launcher/releases/download/v0.2.0/Nebula.Launcher_0.2.0_x64-setup.exe",
+                    "digest": "sha256:abcdef123456"
+                }
+            ]
+        }"#;
+        let res = parse_github_release_json("0.1.0", sample).unwrap();
+        assert_eq!(res.latest_version, "0.2.0");
+        assert!(res.update_available);
+        assert_eq!(res.channel, "stable");
+        assert_eq!(res.sha256.as_deref(), Some("abcdef123456"));
+        assert!(!res.is_mock_source);
+        assert!(res.download_url.ends_with("_x64-setup.exe"));
+
+        let same = parse_github_release_json("0.2.0", sample).unwrap();
+        assert!(!same.update_available);
+    }
+
+    #[tokio::test]
+    async fn local_update_json_override_and_https_check() {
         let dir = unique_tmp("manifest");
         fs::create_dir_all(&dir).unwrap();
 
-        // Fallback mock embebido (0.2.0 > 0.1.0)
-        let mock_res = check_for_updates(&dir, "0.1.0").unwrap();
-        assert!(mock_res.is_mock_source);
-        assert!(mock_res.update_available);
-        assert_eq!(mock_res.latest_version, "0.2.0");
-
-        // Local update.json igual a versión actual => no hay actualización
         fs::write(
             dir.join("update.json"),
             r#"{"version":"0.1.0","channel":"stable","publishedAt":"2026-12-26","notes":"Al día","downloadUrl":"https://updates.nebula-launcher.example/v0.1.0.exe"}"#,
         )
         .unwrap();
-        let same_res = check_for_updates(&dir, "0.1.0").unwrap();
-        assert!(!same_res.is_mock_source);
+        let same_res = check_for_updates(&dir, "0.1.0").await.unwrap();
+        assert!(same_res.is_mock_source);
         assert!(!same_res.update_available);
 
-        // Local update.json con URL insegura http:// => rechazado
         fs::write(
             dir.join("update.json"),
             r#"{"version":"0.3.0","downloadUrl":"http://evil.example/a.exe"}"#,
         )
         .unwrap();
-        assert!(check_for_updates(&dir, "0.1.0").is_err());
+        assert!(check_for_updates(&dir, "0.1.0").await.is_err());
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    #[ignore = "Prueba real de red contra GitHub Releases API"]
+    async fn check_github_latest_release_live() {
+        let dir = unique_tmp("gh_live");
+        fs::create_dir_all(&dir).unwrap();
+        let res = check_for_updates(&dir, env!("CARGO_PKG_VERSION")).await;
+        let _ = fs::remove_dir_all(&dir);
+        println!("GITHUB_UPDATER_LIVE={res:?}");
+        res.expect("GitHub latest release check failed");
     }
 }

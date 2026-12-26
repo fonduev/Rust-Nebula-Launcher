@@ -360,7 +360,7 @@ export function App() {
             Actualización disponible: <strong>v{updateInfo.currentVersion}</strong> →{" "}
             <strong>v{updateInfo.latestVersion}</strong>{" "}
             <span className="opacity-80">
-              ({updateInfo.isMockSource ? "manifest mock local, sin servidor real" : updateInfo.sourceLabel})
+              ({updateInfo.isMockSource ? "override local update.json" : "GitHub Releases"})
             </span>
           </span>
           <div className="flex items-center gap-2">

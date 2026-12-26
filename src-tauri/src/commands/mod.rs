@@ -592,8 +592,8 @@ pub async fn consume_pending_auto_launch_cmd(
 }
 
 #[tauri::command]
-pub fn check_for_updates_cmd() -> Result<UpdateCheckResult, String> {
+pub async fn check_for_updates_cmd() -> Result<UpdateCheckResult, String> {
     let mc_dir = resolve_sandbox_mc_dir();
     let data_dir = resolve_launcher_data_dir(&mc_dir);
-    check_for_updates(&data_dir, env!("CARGO_PKG_VERSION"))
+    check_for_updates(&data_dir, env!("CARGO_PKG_VERSION")).await
 }

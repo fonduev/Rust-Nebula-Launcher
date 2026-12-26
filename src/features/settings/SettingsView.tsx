@@ -482,7 +482,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }
                   className="h-3.5 w-3.5 accent-violet-500"
                 />
-                <span>Comprobar actualizaciones automáticamente al iniciar (mock local)</span>
+                <span>Comprobar actualizaciones automáticamente al iniciar (GitHub Releases)</span>
               </label>
 
               <div className="flex items-center justify-between pt-1">
@@ -519,7 +519,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div>
                   <h2 className="text-sm font-bold text-white">Actualizaciones</h2>
                   <p className="text-[11px] text-slate-400">
-                    Versión actual <strong>v{bootstrap.appVersion}</strong> · Comparación contra <code>update.json</code> local/mock
+                    Versión actual <strong>v{bootstrap.appVersion}</strong> · Consulta GitHub Releases API (<code>releases/latest</code>)
                   </p>
                 </div>
               </div>
@@ -559,7 +559,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             ) : (
               <p className="text-[11px] text-slate-400">
-                Pulsa &ldquo;Buscar&rdquo; para comparar contra <code>update.json</code> (sin servidor real todavía).
+                Pulsa &ldquo;Buscar&rdquo; para consultar la última release en GitHub.
               </p>
             )}
           </section>
