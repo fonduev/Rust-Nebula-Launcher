@@ -194,10 +194,13 @@ pub async fn copy_screenshot_to_clipboard(
 
 /// Construye un cuerpo `multipart/form-data` RFC 7578 sin depender del feature `multipart`.
 pub fn build_catbox_multipart(filename: &str, png_bytes: &[u8], boundary: &str) -> Vec<u8> {
-    let mut body = Vec::with_capacity(png_bytes.len() + 512);
+    let mut body = Vec::with_capacity(png_bytes.len() + 640);
     body.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
     body.extend_from_slice(b"Content-Disposition: form-data; name=\"reqtype\"\r\n\r\n");
     body.extend_from_slice(b"fileupload\r\n");
+    body.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
+    body.extend_from_slice(b"Content-Disposition: form-data; name=\"userhash\"\r\n\r\n");
+    body.extend_from_slice(b"\r\n");
     body.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
     body.extend_from_slice(
         format!(
@@ -234,6 +237,7 @@ pub async fn upload_screenshot_catbox(
     let client = build_http_client()?;
     let resp = client
         .post("https://catbox.moe/user/api.php")
+        .header("User-Agent", concat!("NebulaLauncher/", env!("CARGO_PKG_VERSION")))
         .header(
             "Content-Type",
             format!("multipart/form-data; boundary={boundary}"),
@@ -242,17 +246,18 @@ pub async fn upload_screenshot_catbox(
         .send()
         .await
         .map_err(|e| format!("Error subiendo a catbox.moe: {e}"))?;
-    if !resp.status().is_success() {
-        return Err(format!("catbox.moe respondió HTTP {}", resp.status()));
-    }
-    let url = resp
+    let status = resp.status();
+    let headers = format!("{:?}", resp.headers());
+    let text = resp
         .text()
         .await
-        .map_err(|e| format!("Error leyendo respuesta de catbox.moe: {e}"))?
-        .trim()
-        .to_string();
-    if !url.starts_with("https://") {
-        return Err(format!("Respuesta inesperada de catbox.moe: '{url}'"));
+        .map_err(|e| format!("Error leyendo respuesta de catbox.moe (status={status}, headers={headers}): {e}"))?;
+    let url = text.trim().to_string();
+    if !status.is_success() || !url.starts_with("https://") {
+        return Err(format!(
+            "catbox.moe fallo (status={status}, headers={headers}, body={:?})",
+            text
+        ));
     }
     Ok(url)
 }
@@ -302,8 +307,36 @@ mod tests {
         let body = build_catbox_multipart("shot.png", b"PNGDATA", "BND123");
         let text = String::from_utf8_lossy(&body);
         assert!(text.contains("name=\"reqtype\"\r\n\r\nfileupload"));
+        assert!(text.contains("name=\"userhash\"\r\n\r\n\r\n"));
+        assert!(text.contains("Content-Type: image/png\r\n\r\n"));
         assert!(text.contains("filename=\"shot.png\""));
         assert!(text.contains("PNGDATA"));
         assert!(text.contains("--BND123--"));
+    }
+
+    #[test]
+    #[ignore = "Prueba real de red contra catbox.moe"]
+    fn upload_test_png_to_catbox_live() {
+        let src_png = Path::new(
+            "C:\\Users\\renee\\.gemini\\antigravity\\brain\\92583eef-9b1b-4ec1-8123-efc514335ce6\\scratch\\nebula_test_shot.png",
+        );
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let sandbox = std::env::temp_dir().join(format!("nebula_catbox_{nanos}"));
+        let shots = sandbox.join("instances/Pack/screenshots");
+        std::fs::create_dir_all(&shots).unwrap();
+        std::fs::copy(src_png, shots.join("nebula_test_shot.png")).unwrap();
+
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let res = rt.block_on(upload_screenshot_catbox(
+            &sandbox,
+            "Pack",
+            "nebula_test_shot.png",
+        ));
+        let _ = std::fs::remove_dir_all(&sandbox);
+        println!("CATBOX_LIVE_RESULT={res:?}");
+        assert!(res.is_ok(), "{}", res.unwrap_err());
     }
 }
