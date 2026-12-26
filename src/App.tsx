@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  consumePendingAutoLaunch,
   getAppBootstrap,
   launchGame,
   listenAuthProgress,
+  listenAutoLaunchInstance,
   listenGameLog,
   listenGameState,
   listenLaunchProgress,
@@ -26,6 +28,7 @@ import {
 } from "./features/instances/WorldsOptionsModal";
 import { DiscoverView } from "./features/discover/DiscoverView";
 import { WardrobeView } from "./features/wardrobe/WardrobeView";
+import { SocialView } from "./features/social/SocialView";
 import { StatsView } from "./features/stats/StatsView";
 import { SettingsView } from "./features/settings/SettingsView";
 
@@ -104,6 +107,7 @@ export function App() {
     tab: InstanceModalTab;
   } | null>(null);
   const [customSkinUrl, setCustomSkinUrl] = useState<string | null>(null);
+  const pendingAutoLaunchRef = useRef<string | null>(null);
 
   const refreshBootstrap = useCallback(async () => {
     try {
@@ -167,14 +171,22 @@ export function App() {
         if (disposed) return;
         setAuthProgress(payload);
       });
+      const u5 = await listenAutoLaunchInstance((payload) => {
+        if (disposed) return;
+        pendingAutoLaunchRef.current = payload.folderName;
+        setActiveTab("home");
+        setSelectedInstanceFolder(payload.folderName);
+        void triggerAutoLaunchRef.current(payload.folderName);
+      });
 
       if (disposed) {
         u1();
         u2();
         u3();
         u4();
+        u5();
       } else {
-        unlisteners.push(u1, u2, u3, u4);
+        unlisteners.push(u1, u2, u3, u4, u5);
       }
     };
 
@@ -198,7 +210,7 @@ export function App() {
 
   const canLaunchNow = Boolean(activeMicrosoftAccount) || bootstrap.offlineDevUnlocked;
 
-  const handleLaunchGame = async (versionId: string, instanceFolder: string | null) => {
+  const handleLaunchGame = useCallback(async (versionId: string, instanceFolder: string | null) => {
     setLaunchError(null);
     setProgress({
       runId: "pending",
@@ -243,7 +255,39 @@ export function App() {
           : prev
       );
     }
+  }, [activeMicrosoftAccount, offlineUsername, ramMb, refreshBootstrap]);
+
+  const triggerAutoLaunchRef = useRef<(folderName: string) => Promise<void>>(async () => {});
+  triggerAutoLaunchRef.current = async (folderName: string) => {
+    const inst = bootstrap.instances.find(
+      (i) => i.folderName.toLowerCase() === folderName.toLowerCase() || i.name.toLowerCase() === folderName.toLowerCase()
+    );
+    if (!inst) {
+      setLaunchError(`Instancia '${folderName}' solicitada por --launch-instance / bandeja no existe en el sandbox.`);
+      return;
+    }
+    if (!canLaunchNow) {
+      setLaunchError(`Para lanzar '${inst.name}' en build release inicia sesión con Microsoft PKCE.`);
+      return;
+    }
+    pendingAutoLaunchRef.current = null;
+    setSelectedInstanceFolder(inst.folderName);
+    await handleLaunchGame(inst.mcVersion, inst.folderName);
   };
+
+  useEffect(() => {
+    if (bootstrap.instances.length === 0) return;
+    if (pendingAutoLaunchRef.current) {
+      void triggerAutoLaunchRef.current(pendingAutoLaunchRef.current);
+      return;
+    }
+    void consumePendingAutoLaunch().then((folder) => {
+      if (folder) {
+        setActiveTab("home");
+        void triggerAutoLaunchRef.current(folder);
+      }
+    });
+  }, [bootstrap.instances]);
 
   const handleStopGame = async () => {
     setIsStopping(true);
@@ -341,6 +385,10 @@ export function App() {
           offlineUsername={offlineUsername}
           currentSkinUrl={customSkinUrl || activeMicrosoftAccount?.skinUrl || "/textures/default_skin.png"}
           onApplySkinUrl={(url) => setCustomSkinUrl(url)}
+        />
+      ) : activeTab === "social" ? (
+        <SocialView
+          profileName={activeMicrosoftAccount?.username || offlineUsername || "NebulaPlayer"}
         />
       ) : activeTab === "servers" ? (
         activeInstanceForServers ? (

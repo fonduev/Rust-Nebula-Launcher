@@ -96,7 +96,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               Rust · {buildMode}
             </span>
           </div>
-          <p className="text-[11px] text-slate-400">Tema Galaxia · Fase 4A</p>
+          <p className="text-[11px] text-slate-400">Tema Galaxia · Fase 4B</p>
         </div>
       </div>
 

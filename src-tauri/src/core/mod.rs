@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod cleaner;
+pub mod cli_args;
 pub mod curseforge;
 pub mod discord_rpc;
 pub mod downloader;
@@ -16,6 +17,7 @@ pub mod options;
 pub mod screenshots;
 pub mod servers;
 pub mod skins;
+pub mod social;
 pub mod stats;
 pub mod vault;
 pub mod worlds;

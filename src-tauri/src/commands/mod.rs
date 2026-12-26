@@ -44,6 +44,7 @@ use crate::core::skins::{
     fetch_player_skin_from_mojang, save_local_skin_png, upload_skin_to_mojang,
     validate_skin_png_bytes, FetchedSkinResult, SavedSkinResult,
 };
+use crate::core::social::{build_mock_social_snapshot, SocialSnapshot};
 use crate::core::stats::{
     load_stats_dashboard, read_system_hardware, StatsDashboard, SystemHardwareInfo,
 };
@@ -574,4 +575,17 @@ pub async fn execute_cleanup_cmd(
     })
     .await
     .map_err(|e| format!("Error ejecutando limpieza: {e}"))?
+}
+
+#[tauri::command]
+pub fn get_social_snapshot_cmd(profile_name: Option<String>) -> SocialSnapshot {
+    build_mock_social_snapshot(profile_name.as_deref().unwrap_or("NebulaPlayer"))
+}
+
+#[tauri::command]
+pub async fn consume_pending_auto_launch_cmd(
+    pending: State<'_, crate::PendingAutoLaunch>,
+) -> Result<Option<String>, String> {
+    let mut guard = pending.0.lock().await;
+    Ok(guard.take())
 }

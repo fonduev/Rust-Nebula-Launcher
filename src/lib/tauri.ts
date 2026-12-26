@@ -369,6 +369,61 @@ export interface CleanerResult {
   errors: string[];
 }
 
+export type SocialPresenceStatus = "online" | "playing" | "away" | "offline";
+
+export interface SocialFriend {
+  id: string;
+  username: string;
+  displayName: string;
+  status: SocialPresenceStatus;
+  currentActivity: string;
+  lastSeenLabel: string;
+  serverHint?: string | null;
+}
+
+export interface SocialFriendRequest {
+  id: string;
+  username: string;
+  direction: "incoming" | "outgoing" | string;
+  sentAtLabel: string;
+  mutualFriends: number;
+}
+
+export interface SocialChatMessage {
+  id: string;
+  peerId: string;
+  sender: string;
+  isSelf: boolean;
+  content: string;
+  timestampLabel: string;
+}
+
+export interface SocialApiEndpoint {
+  method: string;
+  path: string;
+  summary: string;
+}
+
+export interface SocialApiContract {
+  baseUrl: string;
+  implemented: boolean;
+  note: string;
+  endpoints: SocialApiEndpoint[];
+}
+
+export interface SocialSnapshot {
+  profileName: string;
+  selfStatus: SocialPresenceStatus;
+  friends: SocialFriend[];
+  requests: SocialFriendRequest[];
+  messages: SocialChatMessage[];
+  contract: SocialApiContract;
+}
+
+export interface AutoLaunchInstanceEvent {
+  folderName: string;
+}
+
 export interface SandboxInstance {
   folderName: string;
   name: string;
@@ -835,6 +890,24 @@ export async function executeCleanup(relPaths?: string[]): Promise<CleanerResult
   return invoke<CleanerResult>("execute_cleanup_cmd", {
     relPaths: relPaths ?? null,
   });
+}
+
+export async function getSocialSnapshot(profileName?: string): Promise<SocialSnapshot> {
+  return invoke<SocialSnapshot>("get_social_snapshot_cmd", {
+    profileName: profileName ?? null,
+  });
+}
+
+export async function consumePendingAutoLaunch(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<string | null>("consume_pending_auto_launch_cmd");
+}
+
+export async function listenAutoLaunchInstance(
+  handler: (payload: AutoLaunchInstanceEvent) => void
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<AutoLaunchInstanceEvent>("auto-launch-instance", (ev) => handler(ev.payload));
 }
 
 export async function launchGame(req: LaunchGameRequest): Promise<LaunchStartedResponse> {

@@ -2,18 +2,69 @@ pub mod commands;
 pub mod core;
 
 use crate::core::auth::AuthFlowState;
+use crate::core::cli_args::{
+    parse_launch_instance_arg, resolve_last_played_instance, AutoLaunchInstanceEvent,
+};
 use crate::core::discord_rpc::DiscordRpcManager;
 use crate::core::launcher::LauncherState;
 use crate::core::migration::load_launcher_config;
 use crate::core::{resolve_launcher_data_dir, resolve_sandbox_mc_dir};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tauri::Manager;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tokio::sync::Mutex;
+
+pub struct AppExitFlag(pub AtomicBool);
+
+#[derive(Default)]
+pub struct PendingAutoLaunch(pub Mutex<Option<String>>);
+
+fn focus_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn emit_auto_launch(app: &AppHandle, folder_name: String) {
+    let _ = app.emit("auto-launch-instance", AutoLaunchInstanceEvent { folder_name });
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let startup_args: Vec<String> = std::env::args().collect();
+    let initial_auto_launch = parse_launch_instance_arg(&startup_args).ok().flatten();
+
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            focus_main_window(app);
+            if let Ok(Some(folder)) = parse_launch_instance_arg(&argv) {
+                emit_auto_launch(app, folder);
+            }
+        }))
         .manage(LauncherState::default())
         .manage(AuthFlowState::default())
+        .manage(AppExitFlag(AtomicBool::new(false)))
+        .manage(PendingAutoLaunch(Mutex::new(initial_auto_launch)))
+        .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let exit_flag = window.state::<AppExitFlag>();
+                if !exit_flag.0.load(Ordering::SeqCst) {
+                    let mc_dir = resolve_sandbox_mc_dir();
+                    let data_dir = resolve_launcher_data_dir(&mc_dir);
+                    if load_launcher_config(&data_dir).close_to_tray {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
+            }
+        })
         .setup(|app| {
             let mc_dir = resolve_sandbox_mc_dir();
             let data_dir = resolve_launcher_data_dir(&mc_dir);
@@ -22,6 +73,56 @@ pub fn run() {
                 Arc::new(DiscordRpcManager::spawn(cfg.discord_rpc))
             });
             app.manage(rpc_manager);
+
+            // System Tray: Abrir, Jugar última instancia, Salir
+            let open_item = MenuItem::with_id(app, "tray_open", "Abrir Nebula Launcher", true, None::<&str>)?;
+            let play_last_item = MenuItem::with_id(
+                app,
+                "tray_play_last",
+                "Jugar última instancia",
+                true,
+                None::<&str>,
+            )?;
+            let separator = PredefinedMenuItem::separator(app)?;
+            let quit_item = MenuItem::with_id(app, "tray_quit", "Salir", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open_item, &play_last_item, &separator, &quit_item])?;
+
+            let mut tray_builder = TrayIconBuilder::with_id("nebula-tray")
+                .menu(&menu)
+                .tooltip("Nebula Launcher — Tema Galaxia")
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app_handle, ev| match ev.id().as_ref() {
+                    "tray_open" => focus_main_window(app_handle),
+                    "tray_play_last" => {
+                        focus_main_window(app_handle);
+                        let mc = resolve_sandbox_mc_dir();
+                        let data = resolve_launcher_data_dir(&mc);
+                        if let Some(folder) = resolve_last_played_instance(&mc, &data) {
+                            emit_auto_launch(app_handle, folder);
+                        }
+                    }
+                    "tray_quit" => {
+                        app_handle.state::<AppExitFlag>().0.store(true, Ordering::SeqCst);
+                        app_handle.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        focus_main_window(tray.app_handle());
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            let _tray = tray_builder.build(app)?;
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -80,6 +181,8 @@ pub fn run() {
             commands::get_stats_dashboard_cmd,
             commands::preview_cleanup_cmd,
             commands::execute_cleanup_cmd,
+            commands::get_social_snapshot_cmd,
+            commands::consume_pending_auto_launch_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nebula Launcher");

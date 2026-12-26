@@ -438,6 +438,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 />
               </label>
 
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-[11px] text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={configDraft.closeToTray}
+                  onChange={(e) =>
+                    setConfigDraft((p) => ({ ...p, closeToTray: e.target.checked }))
+                  }
+                  className="h-3.5 w-3.5 accent-violet-500"
+                />
+                <span>Minimizar a la bandeja del sistema al cerrar la ventana</span>
+              </label>
+
               <div className="flex items-center justify-between pt-1">
                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                   <Sparkles className="h-3 w-3 text-violet-300" />
