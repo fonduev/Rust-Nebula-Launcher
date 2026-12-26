@@ -571,4 +571,30 @@ mod tests {
 
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    #[ignore = "Prueba real en vivo de hardware con sysinfo + Registro GPU"]
+    fn verify_live_system_hardware() {
+        let hw = read_system_hardware();
+        println!(
+            "HW_LIVE cpu=\"{}\" cores={} phys={:?} usage={:.1}% freq={}MHz ram={}/{}MB ({:.1}%) uptime={}s os=\"{}\" arch={} gpus={:?}",
+            hw.cpu_name,
+            hw.cpu_cores,
+            hw.cpu_physical_cores,
+            hw.cpu_usage_percent,
+            hw.cpu_frequency_mhz,
+            hw.ram_used_mb,
+            hw.ram_total_mb,
+            hw.ram_usage_percent,
+            hw.uptime_seconds,
+            hw.os_version,
+            hw.cpu_arch,
+            hw.gpus
+        );
+        assert!(!hw.cpu_name.trim().is_empty() && hw.cpu_name != "CPU desconocida");
+        assert!(hw.cpu_cores > 0);
+        assert!(!hw.gpus.is_empty(), "No se detectó GPU real");
+        assert!(hw.ram_total_mb > 0 && hw.ram_used_mb > 0);
+        assert!(hw.uptime_seconds > 0);
+    }
 }

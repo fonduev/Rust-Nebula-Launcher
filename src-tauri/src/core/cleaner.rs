@@ -524,4 +524,34 @@ mod tests {
 
         let _ = fs::remove_dir_all(&parent);
     }
+
+    #[test]
+    #[ignore = "Solo vista previa en vivo sobre Nebula-Minecraft-Sandbox"]
+    fn preview_real_sandbox_cleanup_only() {
+        let sandbox = crate::core::resolve_sandbox_mc_dir();
+        let preview = preview_sandbox_cleanup(&sandbox);
+        println!(
+            "CLEANER_PREVIEW total_files={} total_bytes={} by_scope={:?}",
+            preview.total_files, preview.total_bytes, preview.by_scope
+        );
+        for item in &preview.items {
+            println!("  ITEM {} [{}] {} B", item.rel_path, item.category, item.size_bytes);
+        }
+        assert!(preview.total_files > 0);
+    }
+
+    #[test]
+    #[ignore = "Ejecuta borrado real tras confirmar vista previa en Nebula-Minecraft-Sandbox"]
+    fn execute_real_sandbox_cleanup_after_preview() {
+        let sandbox = crate::core::resolve_sandbox_mc_dir();
+        let preview = preview_sandbox_cleanup(&sandbox);
+        let paths: Vec<String> = preview.items.iter().map(|i| i.rel_path.clone()).collect();
+        let res = clean_sandbox_targets(&sandbox, Some(&paths)).unwrap();
+        println!(
+            "CLEANER_EXEC deleted_files={} freed_bytes={} rejected={} errors={:?}",
+            res.deleted_files, res.freed_bytes, res.rejected_paths.len(), res.errors
+        );
+        assert!(res.errors.is_empty());
+        assert!(res.rejected_paths.is_empty());
+    }
 }
