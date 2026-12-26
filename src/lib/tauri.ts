@@ -424,6 +424,19 @@ export interface AutoLaunchInstanceEvent {
   folderName: string;
 }
 
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  channel: string;
+  publishedAt: string;
+  notes: string;
+  downloadUrl: string;
+  sha256?: string | null;
+  isMockSource: boolean;
+  sourceLabel: string;
+}
+
 export interface SandboxInstance {
   folderName: string;
   name: string;
@@ -908,6 +921,10 @@ export async function listenAutoLaunchInstance(
 ): Promise<UnlistenFn> {
   if (!isTauriRuntime()) return () => {};
   return listen<AutoLaunchInstanceEvent>("auto-launch-instance", (ev) => handler(ev.payload));
+}
+
+export async function checkForUpdates(): Promise<UpdateCheckResult> {
+  return invoke<UpdateCheckResult>("check_for_updates_cmd");
 }
 
 export async function launchGame(req: LaunchGameRequest): Promise<LaunchStartedResponse> {

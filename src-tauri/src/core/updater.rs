@@ -1,0 +1,178 @@
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::Path;
+
+const MOCK_UPDATE_JSON: &str = include_str!("../../assets/update.mock.json");
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateManifest {
+    pub version: String,
+    #[serde(default = "default_channel")]
+    pub channel: String,
+    #[serde(default)]
+    pub published_at: String,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub download_url: String,
+    #[serde(default)]
+    pub sha256: Option<String>,
+}
+
+fn default_channel() -> String {
+    "stable".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCheckResult {
+    pub current_version: String,
+    pub latest_version: String,
+    pub update_available: bool,
+    pub channel: String,
+    pub published_at: String,
+    pub notes: String,
+    pub download_url: String,
+    pub sha256: Option<String>,
+    pub is_mock_source: bool,
+    pub source_label: String,
+}
+
+/// Parsea una versión semver simple `MAJOR.MINOR.PATCH` (admite prefijo `v` y sufijo `-...`).
+pub fn parse_semver(raw: &str) -> Result<(u64, u64, u64), String> {
+    let trimmed = raw.trim();
+    let no_prefix = trimmed
+        .strip_prefix('v')
+        .or_else(|| trimmed.strip_prefix('V'))
+        .unwrap_or(trimmed);
+    let core = no_prefix.split('-').next().unwrap_or(no_prefix);
+    let core = core.split('+').next().unwrap_or(core);
+    let parts: Vec<&str> = core.split('.').collect();
+    if parts.len() != 3 {
+        return Err(format!("Versión semver inválida: '{raw}'"));
+    }
+    let major = parts[0]
+        .parse::<u64>()
+        .map_err(|_| format!("Major inválido en '{raw}'"))?;
+    let minor = parts[1]
+        .parse::<u64>()
+        .map_err(|_| format!("Minor inválido en '{raw}'"))?;
+    let patch = parts[2]
+        .parse::<u64>()
+        .map_err(|_| format!("Patch inválido en '{raw}'"))?;
+    Ok((major, minor, patch))
+}
+
+pub fn is_newer_version(current: &str, candidate: &str) -> Result<bool, String> {
+    let cur = parse_semver(current)?;
+    let cand = parse_semver(candidate)?;
+    Ok(cand > cur)
+}
+
+pub fn evaluate_update_manifest(
+    current_version: &str,
+    raw_json: &str,
+    is_mock_source: bool,
+    source_label: String,
+) -> Result<UpdateCheckResult, String> {
+    let manifest: UpdateManifest = serde_json::from_str(raw_json)
+        .map_err(|e| format!("update.json inválido: {e}"))?;
+    let update_available = is_newer_version(current_version, &manifest.version)?;
+    if !manifest.download_url.is_empty() && !manifest.download_url.starts_with("https://") {
+        return Err("La URL de actualización debe usar https://.".to_string());
+    }
+    Ok(UpdateCheckResult {
+        current_version: current_version.to_string(),
+        latest_version: manifest.version,
+        update_available,
+        channel: manifest.channel,
+        published_at: manifest.published_at,
+        notes: manifest.notes,
+        download_url: manifest.download_url,
+        sha256: manifest.sha256,
+        is_mock_source,
+        source_label,
+    })
+}
+
+/// Comprueba actualizaciones contra `<data_dir>/update.json` si existe, o contra el
+/// `update.mock.json` embebido (no hay servidor real de actualizaciones aún).
+pub fn check_for_updates(data_dir: &Path, current_version: &str) -> Result<UpdateCheckResult, String> {
+    let local_manifest = data_dir.join("update.json");
+    if local_manifest.is_file() {
+        let raw = fs::read_to_string(&local_manifest)
+            .map_err(|e| format!("Error leyendo {}: {e}", local_manifest.display()))?;
+        return evaluate_update_manifest(
+            current_version,
+            &raw,
+            false,
+            local_manifest.to_string_lossy().replace('\\', "/"),
+        );
+    }
+
+    evaluate_update_manifest(
+        current_version,
+        MOCK_UPDATE_JSON,
+        true,
+        "embedded://assets/update.mock.json (mock local)".to_string(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn unique_tmp(name: &str) -> std::path::PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!("nebula_updater_{name}_{nanos}"))
+    }
+
+    #[test]
+    fn compares_semver_versions_correctly() {
+        assert!(is_newer_version("0.1.0", "0.2.0").unwrap());
+        assert!(is_newer_version("0.1.0", "v0.1.1").unwrap());
+        assert!(is_newer_version("0.2.0", "0.10.0").unwrap());
+        assert!(is_newer_version("0.9.9", "1.0.0").unwrap());
+        assert!(!is_newer_version("0.1.0", "0.1.0").unwrap());
+        assert!(!is_newer_version("0.2.0", "0.1.9").unwrap());
+        assert!(is_newer_version("0.1.0", "abc").is_err());
+        assert!(is_newer_version("0.1.0", "1.2").is_err());
+    }
+
+    #[test]
+    fn checks_local_update_json_and_mock_fallback() {
+        let dir = unique_tmp("manifest");
+        fs::create_dir_all(&dir).unwrap();
+
+        // Fallback mock embebido (0.2.0 > 0.1.0)
+        let mock_res = check_for_updates(&dir, "0.1.0").unwrap();
+        assert!(mock_res.is_mock_source);
+        assert!(mock_res.update_available);
+        assert_eq!(mock_res.latest_version, "0.2.0");
+
+        // Local update.json igual a versión actual => no hay actualización
+        fs::write(
+            dir.join("update.json"),
+            r#"{"version":"0.1.0","channel":"stable","publishedAt":"2026-12-26","notes":"Al día","downloadUrl":"https://updates.nebula-launcher.example/v0.1.0.exe"}"#,
+        )
+        .unwrap();
+        let same_res = check_for_updates(&dir, "0.1.0").unwrap();
+        assert!(!same_res.is_mock_source);
+        assert!(!same_res.update_available);
+
+        // Local update.json con URL insegura http:// => rechazado
+        fs::write(
+            dir.join("update.json"),
+            r#"{"version":"0.3.0","downloadUrl":"http://evil.example/a.exe"}"#,
+        )
+        .unwrap();
+        assert!(check_for_updates(&dir, "0.1.0").is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

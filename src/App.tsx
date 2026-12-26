@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  checkForUpdates,
   consumePendingAutoLaunch,
   getAppBootstrap,
   launchGame,
@@ -15,10 +16,10 @@ import {
   type GameStateEvent,
   type LaunchProgressEvent,
   type SandboxInstance,
+  type UpdateCheckResult,
 } from "./lib/tauri";
 import { BackgroundStage } from "./components/layout/BackgroundStage";
 import { TopNav, type NavTab } from "./components/layout/TopNav";
-import { PhasePlaceholderView } from "./components/layout/PhasePlaceholderView";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
 import { HomeView } from "./features/home/HomeView";
 import { InstancesView } from "./features/instances/InstancesView";
@@ -107,6 +108,8 @@ export function App() {
     tab: InstanceModalTab;
   } | null>(null);
   const [customSkinUrl, setCustomSkinUrl] = useState<string | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
   const pendingAutoLaunchRef = useRef<string | null>(null);
 
   const refreshBootstrap = useCallback(async () => {
@@ -136,6 +139,21 @@ export function App() {
   useEffect(() => {
     void refreshBootstrap();
   }, [refreshBootstrap]);
+
+  useEffect(() => {
+    if (!bootstrap.config.autoUpdate) return;
+    let cancelled = false;
+    void checkForUpdates()
+      .then((res) => {
+        if (!cancelled) setUpdateInfo(res);
+      })
+      .catch(() => {
+        // Sin servidor real todavía: falla en silencio en arranque
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bootstrap.config.autoUpdate]);
 
   useEffect(() => {
     let disposed = false;
@@ -336,6 +354,34 @@ export function App() {
         </div>
       )}
 
+      {updateInfo?.updateAvailable && !updateDismissed && (
+        <div className="relative z-20 mx-6 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-400/35 bg-sky-500/15 px-4 py-2 text-xs text-sky-100 backdrop-blur-md">
+          <span>
+            Actualización disponible: <strong>v{updateInfo.currentVersion}</strong> →{" "}
+            <strong>v{updateInfo.latestVersion}</strong>{" "}
+            <span className="opacity-80">
+              ({updateInfo.isMockSource ? "manifest mock local, sin servidor real" : updateInfo.sourceLabel})
+            </span>
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("settings")}
+              className="cursor-pointer rounded-lg bg-sky-600/80 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-500"
+            >
+              Ver detalles
+            </button>
+            <button
+              type="button"
+              onClick={() => setUpdateDismissed(true)}
+              className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2 py-1 text-[11px] text-slate-200 hover:bg-white/15"
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
+
       {activeTab === "home" ? (
         <HomeView
           bootstrap={bootstrap}
@@ -416,25 +462,24 @@ export function App() {
             />
           </div>
         ) : (
-          <PhasePlaceholderView
-            tab="social"
-            sandboxDir={bootstrap.sandboxMcDir}
-            onBackHome={() => setActiveTab("home")}
-          />
+          <div className="relative z-10 flex flex-1 items-center justify-center p-6">
+            <div className="galaxy-glass rounded-3xl px-8 py-6 text-center text-xs text-slate-300">
+              Crea o importa una instancia en el sandbox para leer su <code>servers.dat</code>.
+            </div>
+          </div>
         )
       ) : activeTab === "stats" ? (
         <StatsView />
-      ) : activeTab === "settings" ? (
+      ) : (
         <SettingsView
           bootstrap={bootstrap}
           authProgress={authProgress}
           onRefreshBootstrap={refreshBootstrap}
-        />
-      ) : (
-        <PhasePlaceholderView
-          tab={activeTab}
-          sandboxDir={bootstrap.sandboxMcDir}
-          onBackHome={() => setActiveTab("home")}
+          updateInfo={updateInfo}
+          onUpdateInfoChange={(res) => {
+            setUpdateInfo(res);
+            setUpdateDismissed(false);
+          }}
         />
       )}
 

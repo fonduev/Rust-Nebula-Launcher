@@ -48,6 +48,7 @@ use crate::core::social::{build_mock_social_snapshot, SocialSnapshot};
 use crate::core::stats::{
     load_stats_dashboard, read_system_hardware, StatsDashboard, SystemHardwareInfo,
 };
+use crate::core::updater::{check_for_updates, UpdateCheckResult};
 use crate::core::worlds::{
     backup_world_async, export_world_async, list_instance_worlds, SavedWorldSummary,
     WorldArchiveResult,
@@ -588,4 +589,11 @@ pub async fn consume_pending_auto_launch_cmd(
 ) -> Result<Option<String>, String> {
     let mut guard = pending.0.lock().await;
     Ok(guard.take())
+}
+
+#[tauri::command]
+pub fn check_for_updates_cmd() -> Result<UpdateCheckResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    check_for_updates(&data_dir, env!("CARGO_PKG_VERSION"))
 }

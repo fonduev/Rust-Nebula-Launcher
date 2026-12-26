@@ -1,0 +1,8 @@
+{
+  "version": "0.2.0",
+  "channel": "stable",
+  "publishedAt": "2026-12-26",
+  "notes": "Manifest local de ejemplo (sin servidor real todavía): demuestra la notificación nativa de actualización disponible en Fase 4C.",
+  "downloadUrl": "https://updates.nebula-launcher.example/releases/Nebula%20Launcher_0.2.0_x64-setup.exe",
+  "sha256": null
+}

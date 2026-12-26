@@ -17,3 +17,20 @@
 - Si algo falla dos veces, detente y explícame el error.
 - Reporte final: máximo 15 líneas (qué hiciste, qué probaste, qué NO).
 - Nunca marques como verificado lo que no ejecutaste.
+
+## Definición de "completado"
+Una fase NO está completa solo porque los tests unitarios pasan.
+Antes de decir que algo está listo, para CADA función nueva que
+interactúe con el sistema real (lanzar procesos, red, archivos,
+ventanas, tray, instancias múltiples), debes:
+1. Ejecutarla de verdad, no simulada ni con datos mock.
+2. Confirmar con evidencia concreta (salida de consola, contenido de
+   archivo, proceso corriendo) que hizo lo esperado.
+3. Si algo requiere mi cuenta o algo que no puedes tener (login
+   Microsoft, servidor real), dilo explícitamente como pendiente, no
+   lo saltes en silencio.
+
+No te detengas a preguntarme si continuar entre estos pasos dentro de
+una misma fase: termina la verificación completa tú solo y preséntame
+un único reporte al final con todo lo que se hizo, se probó, y lo que
+quedó pendiente de verdad (con la razón).

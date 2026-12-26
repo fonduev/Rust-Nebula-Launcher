@@ -19,6 +19,7 @@ pub mod servers;
 pub mod skins;
 pub mod social;
 pub mod stats;
+pub mod updater;
 pub mod vault;
 pub mod worlds;
 pub mod zip_extract;

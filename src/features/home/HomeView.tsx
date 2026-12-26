@@ -134,7 +134,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="col-span-4 flex flex-col justify-center gap-3 pr-2">
           <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-[11px] font-medium text-violet-200 backdrop-blur-md">
             <Sparkles className="h-3 w-3 text-violet-300" />
-            <span>Tema Galaxia · Fase 3C</span>
+            <span>Tema Galaxia · Fase 4C</span>
           </div>
 
           {activeInstance && activeInstance.isSupportedPhase1 ? (

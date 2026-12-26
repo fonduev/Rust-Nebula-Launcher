@@ -3,10 +3,12 @@ import {
   AlertTriangle,
   ArrowRightLeft,
   CheckCircle2,
+  Download,
   ExternalLink,
   Gamepad2,
   KeyRound,
   Lock,
+  RefreshCw,
   Save,
   ShieldCheck,
   Sparkles,
@@ -15,6 +17,7 @@ import {
 } from "lucide-react";
 import {
   cancelMicrosoftLogin,
+  checkForUpdates,
   removeSavedAccount,
   runElectronMigration,
   selectActiveAccount,
@@ -24,18 +27,23 @@ import {
   type AppBootstrap,
   type AuthProgressEvent,
   type LauncherConfig,
+  type UpdateCheckResult,
 } from "../../lib/tauri";
 
 interface SettingsViewProps {
   bootstrap: AppBootstrap;
   authProgress: AuthProgressEvent | null;
   onRefreshBootstrap: () => Promise<void>;
+  updateInfo?: UpdateCheckResult | null;
+  onUpdateInfoChange?: (info: UpdateCheckResult) => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   bootstrap,
   authProgress,
   onRefreshBootstrap,
+  updateInfo = null,
+  onUpdateInfoChange,
 }) => {
   const [loggingIn, setLoggingIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -44,6 +52,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [configDraft, setConfigDraft] = useState<LauncherConfig>(bootstrap.config);
   const [savingConfig, setSavingConfig] = useState(false);
   const [configFeedback, setConfigFeedback] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdate(true);
+    setUpdateError(null);
+    try {
+      const res = await checkForUpdates();
+      onUpdateInfoChange?.(res);
+    } catch (err) {
+      setUpdateError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     setConfigDraft(bootstrap.config);
@@ -450,6 +473,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <span>Minimizar a la bandeja del sistema al cerrar la ventana</span>
               </label>
 
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-[11px] text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={configDraft.autoUpdate}
+                  onChange={(e) =>
+                    setConfigDraft((p) => ({ ...p, autoUpdate: e.target.checked }))
+                  }
+                  className="h-3.5 w-3.5 accent-violet-500"
+                />
+                <span>Comprobar actualizaciones automáticamente al iniciar (mock local)</span>
+              </label>
+
               <div className="flex items-center justify-between pt-1">
                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                   <Sparkles className="h-3 w-3 text-violet-300" />
@@ -472,6 +507,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               )}
             </div>
+          </section>
+
+          {/* Auto-Updater nativo (manifest local/mock) */}
+          <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5">
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15">
+                  <Download className="h-4 w-4 text-sky-300" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-white">Actualizaciones</h2>
+                  <p className="text-[11px] text-slate-400">
+                    Versión actual <strong>v{bootstrap.appVersion}</strong> · Comparación contra <code>update.json</code> local/mock
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={checkingUpdate}
+                onClick={() => void handleCheckUpdates()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-500/25 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? "animate-spin" : ""}`} />
+                Buscar
+              </button>
+            </div>
+
+            {updateError && (
+              <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-2 text-[11px] text-rose-100">
+                {updateError}
+              </div>
+            )}
+
+            {updateInfo ? (
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-black/30 p-3 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className={updateInfo.updateAvailable ? "font-semibold text-sky-200" : "font-semibold text-emerald-200"}>
+                    {updateInfo.updateAvailable
+                      ? `Actualización disponible: v${updateInfo.latestVersion}`
+                      : `Al día (v${updateInfo.currentVersion})`}
+                  </span>
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                    {updateInfo.channel}
+                  </span>
+                </div>
+                <p className="text-slate-300">{updateInfo.notes}</p>
+                <p className="font-mono text-[10px] text-slate-500">
+                  Origen: {updateInfo.sourceLabel}
+                </p>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400">
+                Pulsa &ldquo;Buscar&rdquo; para comparar contra <code>update.json</code> (sin servidor real todavía).
+              </p>
+            )}
           </section>
         </div>
       </div>
