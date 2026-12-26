@@ -10,7 +10,6 @@ import {
   Play,
   Shield,
   SlidersHorizontal,
-  Sparkles,
   Square,
   Terminal,
   User,
@@ -118,13 +117,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     ? activeMicrosoftAccount.username
     : offlineUsername.trim() || "Steve";
   const skinUrl = customSkinUrl || activeMicrosoftAccount?.skinUrl || "/textures/default_skin.png";
-  const accountStatus = activeMicrosoftAccount
-    ? "Microsoft verificada · DPAPI"
-    : bootstrap.accounts.hasVerifiedMicrosoftOwnership
-      ? "Offline habilitado (MC verificado)"
-      : bootstrap.offlineDevUnlocked
-        ? "Offline dev · Solo desarrollo"
-        : "Bloqueado en release · OAuth req.";
 
   return (
     <div className="relative z-10 flex flex-1 flex-col justify-between overflow-hidden px-6 pb-5 pt-3">
@@ -132,11 +124,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <div className="grid min-h-0 flex-1 grid-cols-12 items-center gap-4">
         {/* Columna izquierda: instancia/versión activa + controles */}
         <div className="col-span-4 flex flex-col justify-center gap-3 pr-2">
-          <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-[11px] font-medium text-violet-200 backdrop-blur-md">
-            <Sparkles className="h-3 w-3 text-violet-300" />
-            <span>Tema Galaxia · Fase 4C</span>
-          </div>
-
           {activeInstance && activeInstance.isSupportedPhase1 ? (
             <div className="space-y-1">
               <h1 className="line-clamp-2 text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
@@ -342,7 +329,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <HeroSkinCanvas
             skinUrl={skinUrl}
             playerName={displayName}
-            accountStatus={accountStatus}
             pose={pose}
             onChangePose={setPose}
           />
@@ -352,8 +338,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="col-span-3 flex flex-col items-end justify-center gap-2.5">
           <div className="galaxy-glass w-full max-w-[270px] rounded-2xl p-3.5 text-xs shadow-xl">
             <div className="mb-2 flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                <FolderCheck className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+                <FolderCheck className="h-4 w-4 text-emerald-400" />
                 Entorno Sandbox
               </span>
               <span
@@ -473,10 +459,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="truncate text-sm font-bold text-white drop-shadow">
+                    <div className="truncate text-[15px] font-bold text-white drop-shadow">
                       {instance.name}
                     </div>
-                    <div className="text-[10px] text-slate-300/80">
+                    <div className="text-[11px] text-slate-300/80">
                       {formatPlaytime(instance.playtimeMinutes)}
                     </div>
                   </div>

@@ -78,30 +78,30 @@ export const TopNav: React.FC<TopNavProps> = ({
   return (
     <header
       data-tauri-drag-region
-      className="relative z-20 flex h-16 shrink-0 items-center justify-between px-6"
+      className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-1.5 px-3"
     >
       {/* Marca izquierda */}
-      <div data-tauri-drag-region className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/15 shadow-[0_0_20px_rgba(139,92,246,0.3)]">
-          <svg viewBox="0 0 24 24" className="h-5 w-5 text-violet-300" fill="currentColor">
+      <div data-tauri-drag-region className="flex shrink-0 items-center gap-2">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/15 shadow-[0_0_20px_rgba(139,92,246,0.3)]">
+          <svg viewBox="0 0 24 24" className="h-4 w-4 text-violet-300" fill="currentColor">
             <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
           </svg>
         </div>
         <div data-tauri-drag-region className="leading-tight">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-bold tracking-[0.18em] text-white">
-              NEBULA LAUNCHER
+          <div className="flex items-center gap-1.5">
+            <span className="whitespace-nowrap text-[11px] font-bold tracking-[0.09em] text-white">
+              NEBULA
             </span>
-            <span className="rounded-md border border-sky-400/30 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+            <span className="shrink-0 whitespace-nowrap rounded-md border border-sky-400/30 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-sky-300">
               Rust · {buildMode}
             </span>
           </div>
-          <p className="text-[11px] text-slate-400">Tema Galaxia · Fase 4C</p>
+          <p className="whitespace-nowrap text-[10px] text-slate-400">Launcher · Galaxia</p>
         </div>
       </div>
 
       {/* Navegación central */}
-      <nav className="galaxy-glass flex items-center gap-1 rounded-2xl p-1 shadow-lg">
+      <nav className="galaxy-glass flex shrink-0 items-center gap-0.5 rounded-2xl p-1 shadow-lg">
         {NAV_ITEMS.map((item) => {
           const active = activeTab === item.id;
           return (
@@ -109,7 +109,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
-              className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all ${
+              className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1.5 text-[11px] font-medium transition-all ${
                 active
                   ? "bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
                   : "text-slate-300/80 hover:bg-white/8 hover:text-white"
@@ -123,12 +123,12 @@ export const TopNav: React.FC<TopNavProps> = ({
       </nav>
 
       {/* Acciones derechas y controles de ventana */}
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
           onClick={onOpenConsole}
           title="Abrir consola en vivo de Minecraft"
-          className={`galaxy-glass flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs transition ${
+          className={`galaxy-glass flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs transition ${
             isGameRunning
               ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
               : "text-slate-200 hover:border-violet-400/45 hover:text-white"
@@ -140,17 +140,17 @@ export const TopNav: React.FC<TopNavProps> = ({
             }`}
           />
           <Terminal className="h-3.5 w-3.5" />
-          <span className="hidden xl:inline">Consola{logCount > 0 ? ` (${logCount})` : ""}</span>
+          <span className="hidden 2xl:inline">Consola{logCount > 0 ? ` (${logCount})` : ""}</span>
         </button>
 
         <button
           type="button"
           onClick={onCycleWallpaper}
           title={`Cambiar fondo de galaxia actual (${activeWallpaper})`}
-          className="galaxy-glass flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs text-violet-200 transition hover:border-violet-400/45 hover:bg-violet-500/15"
+          className="galaxy-glass flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs text-violet-200 transition hover:border-violet-400/45 hover:bg-violet-500/15"
         >
           <Sparkles className="h-3.5 w-3.5 text-violet-300" />
-          <span className="hidden xl:inline">{activeWallpaper.replace(".jpg", "")}</span>
+          <span className="hidden 2xl:inline">{activeWallpaper.replace(".jpg", "")}</span>
         </button>
 
         <button
@@ -163,10 +163,10 @@ export const TopNav: React.FC<TopNavProps> = ({
                 ? "Offline dev desbloqueado temporalmente hasta verificar licencia Microsoft"
                 : "Modo offline bloqueado en release hasta verificar licencia Microsoft"
           }
-          className="galaxy-glass flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1 text-xs text-slate-200 transition hover:border-white/25"
+          className="galaxy-glass flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-white/25"
         >
           <span
-            className={`h-2 w-2 rounded-full ${
+            className={`h-2 w-2 shrink-0 rounded-full ${
               activeMicrosoftAccount
                 ? "bg-emerald-400"
                 : offlineDevUnlocked
@@ -174,7 +174,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   : "bg-rose-400"
             }`}
           />
-          <span className="max-w-[110px] truncate">
+          <span className="max-w-[82px] truncate">
             {activeMicrosoftAccount
               ? activeMicrosoftAccount.username
               : offlineDevUnlocked
@@ -183,7 +183,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           </span>
         </button>
 
-        <div className="ml-1 flex items-center gap-1 rounded-xl border border-white/10 bg-black/25 p-0.5">
+        <div className="ml-0.5 flex shrink-0 items-center gap-0.5 rounded-xl border border-white/10 bg-black/25 p-0.5">
           <button
             type="button"
             onClick={handleMinimize}

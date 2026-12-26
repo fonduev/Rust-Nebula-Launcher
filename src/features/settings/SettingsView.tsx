@@ -149,9 +149,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <KeyRound className="h-4 w-4 text-violet-200" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-white">
-                  Cuentas Microsoft (OAuth 2.0 + PKCE) y DPAPI Vault
-                </h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-bold text-white">
+                    Cuentas Microsoft (OAuth 2.0 + PKCE) y DPAPI Vault
+                  </h2>
+                  <span className="shrink-0 whitespace-nowrap rounded-md border border-violet-400/30 bg-violet-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-200">
+                    v{bootstrap.appVersion}
+                  </span>
+                </div>
                 <p className="text-[11px] text-slate-400">
                   Client ID <code className="text-violet-300">d8340ae5-...-7cff7a3f8090</code> · navegador del sistema · endpoint <code className="text-sky-300">consumers</code>
                 </p>
@@ -319,7 +324,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <ArrowRightLeft className="h-4 w-4 text-sky-300" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-white">Migración desde Electron</h2>
+                  <h2 className="text-base font-bold text-white">Migración desde Electron</h2>
                   <p className="truncate font-mono text-[10px] text-slate-400">
                     {mig.electronDir || "AppData/Roaming/astral-nebula-launcher"}
                   </p>
@@ -394,7 +399,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <Gamepad2 className="h-4 w-4 text-indigo-200" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-white">Discord Rich Presence</h2>
+                  <h2 className="text-base font-bold text-white">Discord Rich Presence</h2>
                   <p className="text-[11px] text-slate-400">
                     ID {bootstrap.discordRpc.clientId} ·{" "}
                     {bootstrap.discordRpc.connected ? "Conectado a Discord IPC" : "Esperando Discord"}
@@ -402,15 +407,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-white">
-                <input
-                  type="checkbox"
-                  checked={configDraft.discordRpc}
-                  onChange={(e) => void handleToggleDiscord(e.target.checked)}
-                  className="h-4 w-4 accent-violet-500"
-                />
-                Activo
-              </label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={configDraft.discordRpc}
+                onClick={() => void handleToggleDiscord(!configDraft.discordRpc)}
+                className="flex cursor-pointer items-center gap-2 text-xs font-medium text-white"
+              >
+                <span>Activo</span>
+                <span
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all ${
+                    configDraft.discordRpc
+                      ? "border-violet-300/50 bg-gradient-to-r from-violet-600 to-indigo-500 shadow-[0_0_12px_rgba(139,92,246,0.45)]"
+                      : "border-white/15 bg-white/10"
+                  }`}
+                >
+                  <span
+                    className={`h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                      configDraft.discordRpc ? "translate-x-4" : "translate-x-0.5"
+                    }`}
+                  />
+                </span>
+              </button>
             </div>
 
             <div className="space-y-2.5 text-xs">
@@ -461,29 +479,55 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 />
               </label>
 
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-[11px] text-slate-200">
-                <input
-                  type="checkbox"
-                  checked={configDraft.closeToTray}
-                  onChange={(e) =>
-                    setConfigDraft((p) => ({ ...p, closeToTray: e.target.checked }))
-                  }
-                  className="h-3.5 w-3.5 accent-violet-500"
-                />
+              <button
+                type="button"
+                role="switch"
+                aria-checked={configDraft.closeToTray}
+                onClick={() =>
+                  setConfigDraft((p) => ({ ...p, closeToTray: !p.closeToTray }))
+                }
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-left text-xs text-slate-200 transition hover:border-white/20"
+              >
                 <span>Minimizar a la bandeja del sistema al cerrar la ventana</span>
-              </label>
+                <span
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all ${
+                    configDraft.closeToTray
+                      ? "border-violet-300/50 bg-gradient-to-r from-violet-600 to-indigo-500 shadow-[0_0_12px_rgba(139,92,246,0.45)]"
+                      : "border-white/15 bg-white/10"
+                  }`}
+                >
+                  <span
+                    className={`h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                      configDraft.closeToTray ? "translate-x-4" : "translate-x-0.5"
+                    }`}
+                  />
+                </span>
+              </button>
 
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-[11px] text-slate-200">
-                <input
-                  type="checkbox"
-                  checked={configDraft.autoUpdate}
-                  onChange={(e) =>
-                    setConfigDraft((p) => ({ ...p, autoUpdate: e.target.checked }))
-                  }
-                  className="h-3.5 w-3.5 accent-violet-500"
-                />
+              <button
+                type="button"
+                role="switch"
+                aria-checked={configDraft.autoUpdate}
+                onClick={() =>
+                  setConfigDraft((p) => ({ ...p, autoUpdate: !p.autoUpdate }))
+                }
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-left text-xs text-slate-200 transition hover:border-white/20"
+              >
                 <span>Comprobar actualizaciones automáticamente al iniciar (GitHub Releases)</span>
-              </label>
+                <span
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all ${
+                    configDraft.autoUpdate
+                      ? "border-violet-300/50 bg-gradient-to-r from-violet-600 to-indigo-500 shadow-[0_0_12px_rgba(139,92,246,0.45)]"
+                      : "border-white/15 bg-white/10"
+                  }`}
+                >
+                  <span
+                    className={`h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                      configDraft.autoUpdate ? "translate-x-4" : "translate-x-0.5"
+                    }`}
+                  />
+                </span>
+              </button>
 
               <div className="flex items-center justify-between pt-1">
                 <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
@@ -517,7 +561,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <Download className="h-4 w-4 text-sky-300" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-white">Actualizaciones</h2>
+                  <h2 className="text-base font-bold text-white">Actualizaciones</h2>
                   <p className="text-[11px] text-slate-400">
                     Versión actual <strong>v{bootstrap.appVersion}</strong> · Consulta GitHub Releases API (<code>releases/latest</code>)
                   </p>

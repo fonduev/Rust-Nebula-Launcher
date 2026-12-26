@@ -316,7 +316,7 @@ export const SocialView: React.FC<SocialViewProps> = ({ profileName }) => {
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-violet-300" />
               <div>
-                <div className="text-xs font-bold text-white">
+                <div className="text-sm font-bold text-white">
                   {activeFriend ? activeFriend.displayName : "Selecciona un amigo"}
                 </div>
                 <div className="text-[10px] text-slate-400">
@@ -385,7 +385,7 @@ export const SocialView: React.FC<SocialViewProps> = ({ profileName }) => {
         <section className="galaxy-glass flex min-h-0 flex-col rounded-3xl p-4 lg:col-span-3">
           <div className="mb-3 flex items-center gap-2 border-b border-white/10 pb-2.5">
             <UserPlus className="h-4 w-4 text-sky-300" />
-            <h2 className="text-xs font-bold text-white">
+            <h2 className="text-base font-bold text-white">
               Solicitudes ({snapshot.requests.length})
             </h2>
           </div>
@@ -416,13 +416,13 @@ export const SocialView: React.FC<SocialViewProps> = ({ profileName }) => {
               snapshot.requests.map((req) => (
                 <div
                   key={req.id}
-                  className="rounded-xl border border-white/10 bg-black/25 p-2.5"
+                  className="rounded-xl border border-violet-300/25 bg-[#121633]/85 p-3 shadow-sm"
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="truncate font-semibold text-white">
+                    <span className="truncate text-[13px] font-semibold text-white">
                       {req.username}
                     </span>
-                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] uppercase text-slate-300">
+                    <span className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-slate-200">
                       {req.direction === "incoming" ? "Recibida" : "Enviada"}
                     </span>
                   </div>

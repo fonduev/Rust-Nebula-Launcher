@@ -184,7 +184,7 @@ export const StatsView: React.FC = () => {
               {hardware ? `${hardware.cpuUsagePercent.toFixed(1)}%` : "—"}
             </span>
           </div>
-          <div className="mt-2 truncate text-sm font-semibold text-white" title={hardware?.cpuName}>
+          <div className="mt-2 truncate text-[15px] font-semibold text-white" title={hardware?.cpuName}>
             {hardware?.cpuName ?? "Leyendo..."}
           </div>
           <div className="mt-1 text-[11px] text-slate-400">
@@ -210,7 +210,7 @@ export const StatsView: React.FC = () => {
               {primaryGpu?.vramMb ? `${(primaryGpu.vramMb / 1024).toFixed(1)} GB VRAM` : hardware?.gpus.length ? `${hardware.gpus.length} adapt.` : "—"}
             </span>
           </div>
-          <div className="mt-2 truncate text-sm font-semibold text-white" title={primaryGpu?.name}>
+          <div className="mt-2 truncate text-[15px] font-semibold text-white" title={primaryGpu?.name}>
             {primaryGpu?.name ?? (loading ? "Leyendo..." : "No detectada")}
           </div>
           <div className="mt-1 truncate text-[11px] text-slate-400">
@@ -230,7 +230,7 @@ export const StatsView: React.FC = () => {
               {hardware ? `${hardware.ramUsagePercent.toFixed(1)}%` : "—"}
             </span>
           </div>
-          <div className="mt-2 text-sm font-semibold text-white">
+          <div className="mt-2 text-[15px] font-semibold text-white">
             {hardware
               ? `${(hardware.ramUsedMb / 1024).toFixed(1)} / ${(hardware.ramTotalMb / 1024).toFixed(1)} GB`
               : "Leyendo..."}
@@ -254,7 +254,7 @@ export const StatsView: React.FC = () => {
             </span>
             <span className="font-mono text-amber-200">{hardware?.cpuArch ?? "—"}</span>
           </div>
-          <div className="mt-2 text-sm font-semibold text-white">
+          <div className="mt-2 text-[15px] font-semibold text-white">
             {hardware ? formatUptime(hardware.uptimeSeconds) : "Leyendo..."}
           </div>
           <div className="mt-1 truncate text-[11px] text-slate-400">
@@ -266,35 +266,35 @@ export const StatsView: React.FC = () => {
       {/* KPIs de juego */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="galaxy-glass rounded-2xl p-4">
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
             <Clock className="h-3.5 w-3.5 text-violet-300" />
             Tiempo total jugado
           </div>
-          <div className="mt-1.5 text-xl font-bold text-white">
+          <div className="mt-1.5 text-2xl font-bold text-white">
             {stats ? formatMinutes(stats.totalPlayTimeMinutes) : "—"}
           </div>
         </div>
 
         <div className="galaxy-glass rounded-2xl p-4">
-          <div className="text-[11px] text-slate-400">Sesiones totales</div>
-          <div className="mt-1.5 text-xl font-bold text-white">
+          <div className="text-xs font-medium text-slate-300">Sesiones totales</div>
+          <div className="mt-1.5 text-2xl font-bold text-white">
             {stats ? stats.totalSessions : "—"}
           </div>
         </div>
 
         <div className="galaxy-glass rounded-2xl p-4">
-          <div className="text-[11px] text-slate-400">Últimos 7 días</div>
-          <div className="mt-1.5 text-xl font-bold text-sky-200">
+          <div className="text-xs font-medium text-slate-300">Últimos 7 días</div>
+          <div className="mt-1.5 text-2xl font-bold text-sky-200">
             {stats ? formatMinutes(stats.last7DaysMinutes) : "—"}
           </div>
-          <div className="text-[10px] text-slate-400">
+          <div className="text-[11px] text-slate-400">
             {stats ? `${stats.last7DaysSessions} sesiones` : ""}
           </div>
         </div>
 
         <div className="galaxy-glass rounded-2xl p-4">
-          <div className="text-[11px] text-slate-400">Última partida</div>
-          <div className="mt-1.5 text-base font-bold text-white">
+          <div className="text-xs font-medium text-slate-300">Última partida</div>
+          <div className="mt-1.5 text-lg font-bold text-white">
             {stats ? formatIsoShort(stats.lastPlayedDate) : "—"}
           </div>
           <div className="text-[10px] text-slate-400">
@@ -308,7 +308,7 @@ export const StatsView: React.FC = () => {
         <div className="galaxy-glass flex flex-col rounded-3xl p-5 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-white">Actividad de los últimos 7 días</h2>
+              <h2 className="text-base font-bold text-white">Actividad de los últimos 7 días</h2>
               <p className="text-[11px] text-slate-400">
                 Minutos jugados y número de sesiones registrados al cerrar Minecraft
               </p>
@@ -351,7 +351,7 @@ export const StatsView: React.FC = () => {
         </div>
 
         <div className="galaxy-glass flex flex-col rounded-3xl p-5 lg:col-span-5">
-          <h2 className="text-sm font-bold text-white">Instancias más jugadas</h2>
+          <h2 className="text-base font-bold text-white">Instancias más jugadas</h2>
           <p className="mb-3 text-[11px] text-slate-400">
             Acumulado histórico leído de <code>stats.json</code>
           </p>
@@ -364,7 +364,7 @@ export const StatsView: React.FC = () => {
                 return (
                   <div key={ver.name} className="rounded-xl border border-white/8 bg-black/25 px-3 py-2">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate font-medium text-white">{ver.name}</span>
+                      <span className="truncate text-[13px] font-medium text-white">{ver.name}</span>
                       <span className="shrink-0 font-mono text-[11px] text-violet-200">
                         {formatMinutes(ver.playTimeMinutes)} · {ver.sessions} ses.
                       </span>
@@ -397,7 +397,7 @@ export const StatsView: React.FC = () => {
                   <HardDrive className="h-4 w-4 text-amber-200" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-white">Limpiador seguro del sandbox</h2>
+                  <h2 className="text-base font-bold text-white">Limpiador seguro del sandbox</h2>
                   <p className="text-[11px] text-slate-400">
                     Vista previa de <code>cache/</code>, <code>.cache/</code> y temporales antes de borrar
                   </p>

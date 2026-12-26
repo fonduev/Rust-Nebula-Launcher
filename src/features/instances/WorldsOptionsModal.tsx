@@ -634,7 +634,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
             )}
           </div>
         ) : (
-          <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5 text-xs">
+          <div className="galaxy-scrollbar flex flex-1 flex-col gap-3 overflow-y-auto p-5 text-xs">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -647,20 +647,20 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                 value={customPingAddr}
                 onChange={(e) => setCustomPingAddr(e.target.value)}
                 placeholder="Ping SLP manual (ej. mc.hypixel.net:25565)"
-                className="flex-1 rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 font-mono text-[11px] text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                className="flex-1 rounded-xl border border-white/10 bg-black/35 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={busy || !customPingAddr.trim()}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
               >
-                <RefreshCw className="h-3 w-3" />
+                <RefreshCw className="h-3.5 w-3.5" />
                 Ping
               </button>
             </form>
 
             {pings[customPingAddr.trim()] && (
-              <div className="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-[11px]">
+              <div className="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-xs">
                 {(() => {
                   const p = pings[customPingAddr.trim()];
                   return p.online
@@ -671,8 +671,16 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
             )}
 
             {servers.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-black/25 py-8 text-center text-slate-400">
-                No hay servidores en <code>servers.dat</code> de esta instancia.
+              <div className="flex min-h-[300px] flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/15 bg-black/20 px-6 py-12 text-center">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-violet-400/30 bg-violet-500/15 shadow-[0_0_28px_rgba(139,92,246,0.22)]">
+                  <Server className="h-8 w-8 text-violet-300" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold text-white">Sin servidores guardados</h3>
+                  <p className="max-w-sm text-xs text-slate-400">
+                    Esta instancia aún no tiene entradas en <code>servers.dat</code>. Añade servidores desde Minecraft o consulta cualquier dirección con el ping SLP manual de arriba.
+                  </p>
+                </div>
               </div>
             ) : (
               servers.map((srv) => {

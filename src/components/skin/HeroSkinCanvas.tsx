@@ -7,7 +7,7 @@ export type SkinPose = "idle" | "walk" | "static";
 interface HeroSkinCanvasProps {
   skinUrl?: string;
   playerName: string;
-  accountStatus: string;
+  accountStatus?: string;
   pose: SkinPose;
   onChangePose: (pose: SkinPose) => void;
 }
@@ -105,8 +105,12 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
       <div className="galaxy-glass z-10 mb-1 flex items-center gap-2 rounded-full px-3.5 py-1 text-xs shadow-lg">
         <span className="h-2 w-2 rounded-full bg-violet-400 shadow-[0_0_10px_#a78bfa]" />
         <span className="font-semibold tracking-wide text-white">{playerName}</span>
-        <span className="text-slate-400">·</span>
-        <span className="text-[11px] text-slate-300/85">{accountStatus}</span>
+        {accountStatus && (
+          <>
+            <span className="text-slate-400">·</span>
+            <span className="text-[11px] text-slate-300/85">{accountStatus}</span>
+          </>
+        )}
       </div>
 
       {/* Área central WebGL 3D */}

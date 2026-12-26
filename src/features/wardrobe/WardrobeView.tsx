@@ -322,7 +322,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
               <Shirt className="h-4 w-4 text-violet-200" />
             </div>
             <div>
-              <h1 className="text-base font-bold text-white">Armario 3D y Compositor de Skins</h1>
+              <h1 className="text-lg font-bold text-white">Armario 3D y Compositor de Skins</h1>
               <p className="text-[11px] text-slate-400">
                 Editor PNG (64×64 / 64×32), Ladrón Mojang y prendas desde <code>clothing/catalog.json</code>
               </p>
@@ -362,7 +362,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
         {/* 1. Carga local + 2. Ladrón de skins */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="space-y-2 rounded-2xl border border-white/10 bg-black/30 p-3.5 text-xs">
-            <div className="font-semibold text-white">1. Cargar skin PNG local</div>
+            <div className="text-sm font-semibold text-white">1. Cargar skin PNG local</div>
             <p className="text-[11px] text-slate-400">
               Acepta <code>64×64</code> o clásica <code>64×32</code>. Validada en Rust.
             </p>
@@ -382,7 +382,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
           </div>
 
           <div className="space-y-2 rounded-2xl border border-white/10 bg-black/30 p-3.5 text-xs">
-            <div className="font-semibold text-white">2. Ladrón de skins (Mojang)</div>
+            <div className="text-sm font-semibold text-white">2. Ladrón de skins (Mojang)</div>
             <p className="text-[11px] text-slate-400">
               Username o UUID. Vacío usa ejemplo offline/dev (<code>{EXAMPLE_UUID.slice(0, 8)}…</code>).
             </p>
@@ -416,7 +416,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
         <div className="space-y-2.5 rounded-2xl border border-white/10 bg-black/30 p-3.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="font-semibold text-white">3. Compositor de ropa (Canvas 2D)</div>
+              <div className="text-sm font-semibold text-white">3. Compositor de ropa (Canvas 2D)</div>
               <p className="text-[11px] text-slate-400">
                 Combina skin base + prenda seleccionada y actualiza el visor 3D al instante.
               </p>
