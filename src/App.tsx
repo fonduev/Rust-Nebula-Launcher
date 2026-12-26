@@ -22,6 +22,7 @@ import { BackgroundStage } from "./components/layout/BackgroundStage";
 import { TopNav, type NavTab } from "./components/layout/TopNav";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
 import { HomeView } from "./features/home/HomeView";
+import { AccountGateView } from "./features/accounts/AccountGateView";
 import { InstancesView } from "./features/instances/InstancesView";
 import {
   WorldsOptionsModal,
@@ -108,6 +109,8 @@ export function App() {
     tab: InstanceModalTab;
   } | null>(null);
   const [customSkinUrl, setCustomSkinUrl] = useState<string | null>(null);
+  const [accountGateMode, setAccountGateMode] = useState<"gate" | "nebula" | "offline" | "microsoft">("gate");
+  const [activeNebulaOverride, setActiveNebulaOverride] = useState<AppBootstrap["accounts"]["accounts"][number] | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const pendingAutoLaunchRef = useRef<string | null>(null);
@@ -226,7 +229,20 @@ export function App() {
     return found;
   }, [bootstrap.accounts]);
 
-  const canLaunchNow = Boolean(activeMicrosoftAccount) || bootstrap.offlineDevUnlocked;
+  const savedNebulaAccount = useMemo(() => {
+    return (
+      bootstrap.accounts.accounts.find(
+        (a) => a.accountType === "nebula" && a.id === bootstrap.accounts.activeAccountId
+      ) ??
+      bootstrap.accounts.accounts.find((a) => a.accountType === "nebula") ??
+      null
+    );
+  }, [bootstrap.accounts]);
+
+  const activeNebulaAccount =
+    accountGateMode === "nebula" ? activeNebulaOverride ?? savedNebulaAccount : null;
+
+  const canLaunchNow = true;
 
   const handleLaunchGame = useCallback(async (versionId: string, instanceFolder: string | null) => {
     setLaunchError(null);
@@ -252,7 +268,9 @@ export function App() {
     try {
       const account = activeMicrosoftAccount
         ? { mode: "microsoft" as const, accountId: activeMicrosoftAccount.id }
-        : { mode: "offline" as const, username: offlineUsername };
+        : activeNebulaAccount
+          ? { mode: "nebula" as const, accountId: activeNebulaAccount.id }
+          : { mode: "offline" as const, username: offlineUsername };
 
       const res = await launchGame({
         versionId,
@@ -273,7 +291,7 @@ export function App() {
           : prev
       );
     }
-  }, [activeMicrosoftAccount, offlineUsername, ramMb, refreshBootstrap]);
+  }, [activeMicrosoftAccount, activeNebulaAccount, offlineUsername, ramMb, refreshBootstrap]);
 
   const triggerAutoLaunchRef = useRef<(folderName: string) => Promise<void>>(async () => {});
   triggerAutoLaunchRef.current = async (folderName: string) => {
@@ -337,12 +355,17 @@ export function App() {
 
       <TopNav
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={(tab) => {
+          if (accountGateMode === "gate") return;
+          setActiveTab(tab);
+        }}
         activeWallpaper={activeWallpaper}
         onCycleWallpaper={() => setWallpaperIndex((prev) => (prev + 1) % wallpapers.length)}
         buildMode={bootstrap.buildMode}
-        offlineDevUnlocked={bootstrap.offlineDevUnlocked}
         activeMicrosoftAccount={activeMicrosoftAccount}
+        activeNebulaAccount={activeNebulaAccount}
+        offlineUsername={offlineUsername}
+        onSwitchAccount={() => setAccountGateMode("gate")}
         isGameRunning={isGameRunning}
         onOpenConsole={() => setConsoleOpen(true)}
         logCount={logs.length}
@@ -382,10 +405,28 @@ export function App() {
         </div>
       )}
 
-      {activeTab === "home" ? (
+      {accountGateMode === "gate" ? (
+        <AccountGateView
+          offlineUsername={offlineUsername}
+          onChangeOfflineUsername={setOfflineUsername}
+          savedNebulaAccount={savedNebulaAccount}
+          onEnterOffline={(name) => {
+            setOfflineUsername(name);
+            setAccountGateMode("offline");
+            setActiveTab("home");
+          }}
+          onEnterNebula={(acc) => {
+            setActiveNebulaOverride(acc);
+            setAccountGateMode("nebula");
+            setActiveTab("home");
+            void refreshBootstrap();
+          }}
+        />
+      ) : activeTab === "home" ? (
         <HomeView
           bootstrap={bootstrap}
           activeMicrosoftAccount={activeMicrosoftAccount}
+          activeNebulaAccount={activeNebulaAccount}
           customSkinUrl={customSkinUrl}
           selectedInstanceFolder={selectedInstanceFolder}
           onSelectInstance={setSelectedInstanceFolder}
@@ -428,13 +469,28 @@ export function App() {
       ) : activeTab === "wardrobe" ? (
         <WardrobeView
           activeMicrosoftAccount={activeMicrosoftAccount}
-          offlineUsername={offlineUsername}
-          currentSkinUrl={customSkinUrl || activeMicrosoftAccount?.skinUrl || "/textures/default_skin.png"}
+          activeNebulaAccount={activeNebulaAccount}
+          offlineUsername={activeNebulaAccount?.username || offlineUsername}
+          currentSkinUrl={
+            customSkinUrl ||
+            activeNebulaAccount?.skinUrl ||
+            activeMicrosoftAccount?.skinUrl ||
+            "/textures/default_skin.png"
+          }
           onApplySkinUrl={(url) => setCustomSkinUrl(url)}
+          onNebulaSkinSaved={async (updated) => {
+            setActiveNebulaOverride(updated);
+            await refreshBootstrap();
+          }}
         />
       ) : activeTab === "social" ? (
         <SocialView
-          profileName={activeMicrosoftAccount?.username || offlineUsername || "NebulaPlayer"}
+          profileName={
+            activeMicrosoftAccount?.username ||
+            activeNebulaAccount?.username ||
+            offlineUsername ||
+            "NebulaPlayer"
+          }
         />
       ) : activeTab === "servers" ? (
         activeInstanceForServers ? (

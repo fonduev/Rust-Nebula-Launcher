@@ -6,7 +6,10 @@ use crate::core::loaders::ensure_loader_profile_json;
 use crate::core::manifest::{expand_argument_values, substitute_vars, validate_version_id};
 use crate::core::migration::load_launcher_config;
 use crate::core::stats::record_game_session;
-use crate::core::vault::{has_verified_minecraft_account, load_accounts_store};
+use crate::core::supabase::{
+    ensure_skin_agent_jar, format_uuid_with_dashes, resolve_nebula_launch_profile,
+};
+use crate::core::vault::load_accounts_store;
 use crate::core::{
     resolve_instance_launch_target, resolve_launcher_data_dir, resolve_sandbox_mc_dir,
 };
@@ -17,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::{oneshot, Mutex};
@@ -30,6 +33,8 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[serde(tag = "mode", rename_all = "camelCase")]
 pub enum LaunchAccount {
     Offline { username: String },
+    #[serde(rename_all = "camelCase")]
+    Nebula { account_id: String },
     #[serde(rename_all = "camelCase")]
     Microsoft { account_id: String },
 }
@@ -155,11 +160,47 @@ pub fn ensure_offline_account_allowed_with_ownership(
 
 pub fn ensure_launch_account_allowed(account: &LaunchAccount) -> Result<String, String> {
     match account {
-        LaunchAccount::Offline { username } => {
-            ensure_offline_account_allowed_with_ownership(username, false)
+        LaunchAccount::Offline { username } => validate_offline_username(username),
+        LaunchAccount::Nebula { account_id } => {
+            if account_id.trim().is_empty() {
+                Err("Falta account_id de Nebula Account.".to_string())
+            } else {
+                Ok(account_id.clone())
+            }
         }
         LaunchAccount::Microsoft { account_id } => Ok(account_id.clone()),
     }
+}
+
+/// Construye las flags JVM de `nebula-skin-agent.jar` únicamente para cuentas Nebula Account.
+pub fn build_nebula_skin_agent_args(
+    agent_jar_path: &Path,
+    username: &str,
+    uuid_raw: &str,
+    active_skin_url: Option<&str>,
+    model: &str,
+) -> Vec<String> {
+    let jar_str = agent_jar_path.to_string_lossy().to_string();
+    let dashed_uuid = format_uuid_with_dashes(uuid_raw);
+    let nodashes_uuid: String = dashed_uuid.chars().filter(|c| *c != '-').collect();
+    let clean_model = if model.eq_ignore_ascii_case("slim") {
+        "slim"
+    } else {
+        "classic"
+    };
+
+    let mut args = vec![
+        format!("-javaagent:{jar_str}"),
+        format!("-Dfabric.systemLibraries={jar_str}"),
+        format!("-Dnebula.skin.name={username}"),
+        format!("-Dnebula.skin.uuid={dashed_uuid}"),
+        format!("-Dnebula.skin.uuid.nodashes={nodashes_uuid}"),
+        format!("-Dnebula.skin.model={clean_model}"),
+    ];
+    if let Some(url) = active_skin_url.map(|u| u.trim()).filter(|u| !u.is_empty()) {
+        args.push(format!("-Dnebula.skin.url={url}"));
+    }
+    args
 }
 
 /// Calcula el UUID v3 estándar de Minecraft offline (`UUID.nameUUIDFromBytes("OfflinePlayer:<user>")`).
@@ -345,16 +386,42 @@ pub async fn launch_game_flow(
     }
     let data_dir = resolve_launcher_data_dir(&mc_dir);
     let launcher_cfg = load_launcher_config(&data_dir);
-    let accounts_store = load_accounts_store(&data_dir);
-    let has_verified_mc = has_verified_minecraft_account(&accounts_store);
+    let _accounts_store = load_accounts_store(&data_dir);
+
+    let mut nebula_agent_profile: Option<(String, String, Option<String>)> = None;
 
     let auth_params = match &req.account {
         LaunchAccount::Offline { username } => {
-            let valid_name =
-                ensure_offline_account_allowed_with_ownership(username, has_verified_mc)?;
+            let valid_name = validate_offline_username(username)?;
             ResolvedAuthParams {
                 uuid_hex: compute_offline_uuid(&valid_name),
                 username: valid_name,
+                access_token: "0".to_string(),
+                xuid: "0".to_string(),
+                client_id: "0".to_string(),
+                user_type: "legacy".to_string(),
+            }
+        }
+        LaunchAccount::Nebula { account_id } => {
+            let profile = resolve_nebula_launch_profile(&data_dir, account_id).await?;
+            let uuid_hex: String = profile
+                .offline_uuid
+                .chars()
+                .filter(|c| c.is_ascii_hexdigit())
+                .collect();
+            let stable_hex = if uuid_hex.len() == 32 {
+                uuid_hex.to_lowercase()
+            } else {
+                compute_offline_uuid(&profile.username)
+            };
+            nebula_agent_profile = Some((
+                profile.username.clone(),
+                format_uuid_with_dashes(&stable_hex),
+                profile.active_skin_url.clone(),
+            ));
+            ResolvedAuthParams {
+                uuid_hex: stable_hex,
+                username: profile.username,
                 access_token: "0".to_string(),
                 xuid: "0".to_string(),
                 client_id: "0".to_string(),
@@ -518,6 +585,42 @@ pub async fn launch_game_flow(
     let mut extra_jvm_flags = launcher_cfg.jvm_flags.clone();
     for tok in launcher_cfg.jvm_args_raw.split_whitespace() {
         extra_jvm_flags.push(tok.to_string());
+    }
+
+    // Inyectar nebula-skin-agent.jar SOLO cuando la cuenta activa es Nebula Account.
+    if let Some((neb_user, neb_uuid, neb_skin_url)) = nebula_agent_profile {
+        let res_dir = app.path().resource_dir().ok();
+        match ensure_skin_agent_jar(&data_dir, res_dir.as_deref()) {
+            Ok(agent_jar) => {
+                let agent_args = build_nebula_skin_agent_args(
+                    &agent_jar,
+                    &neb_user,
+                    &neb_uuid,
+                    neb_skin_url.as_deref(),
+                    "classic",
+                );
+                extra_jvm_flags.extend(agent_args);
+                emit_log(
+                    &app,
+                    &run_id,
+                    &effective_version_id,
+                    "system",
+                    format!(
+                        "nebula-skin-agent.jar inyectado para Nebula Account '{neb_user}' (skin: {}).",
+                        neb_skin_url.as_deref().unwrap_or("sin skin aún")
+                    ),
+                );
+            }
+            Err(err) => {
+                emit_log(
+                    &app,
+                    &run_id,
+                    &effective_version_id,
+                    "stderr",
+                    format!("Aviso: no se pudo cargar nebula-skin-agent.jar ({err})."),
+                );
+            }
+        }
     }
 
     let launch_args = build_game_command_args(
@@ -801,15 +904,38 @@ mod tests {
 
     #[test]
     fn runtime_account_gate_matches_compile_profile() {
-        let acc = LaunchAccount::Offline {
+        let offline = LaunchAccount::Offline {
             username: "NebulaTester".to_string(),
         };
-        let res = ensure_launch_account_allowed(&acc);
-        if cfg!(debug_assertions) {
-            assert!(res.is_ok());
-        } else {
-            assert!(res.is_err());
-        }
+        assert!(ensure_launch_account_allowed(&offline).is_ok());
+
+        let nebula = LaunchAccount::Nebula {
+            account_id: "nebula-123".to_string(),
+        };
+        assert!(ensure_launch_account_allowed(&nebula).is_ok());
+        assert!(ensure_launch_account_allowed(&LaunchAccount::Nebula {
+            account_id: "".to_string()
+        })
+        .is_err());
+    }
+
+    #[test]
+    fn nebula_skin_agent_args_include_javaagent_and_skin_url() {
+        let jar = PathBuf::from("C:/sandbox/.nebula-launcher/nebula-skin-agent.jar");
+        let args = build_nebula_skin_agent_args(
+            &jar,
+            "NebPlayer",
+            "5627dd98e6be3c21b8a8e92344183641",
+            Some("https://ibhwxysnepzfyuotsoxg.supabase.co/storage/v1/object/public/nebula-skins/u1/skin.png"),
+            "slim",
+        );
+        assert!(args.iter().any(|a| a.starts_with("-javaagent:") && a.contains("nebula-skin-agent.jar")));
+        assert!(args.iter().any(|a| a.starts_with("-Dfabric.systemLibraries=")));
+        assert!(args.contains(&"-Dnebula.skin.name=NebPlayer".to_string()));
+        assert!(args.contains(&"-Dnebula.skin.uuid=5627dd98-e6be-3c21-b8a8-e92344183641".to_string()));
+        assert!(args.contains(&"-Dnebula.skin.uuid.nodashes=5627dd98e6be3c21b8a8e92344183641".to_string()));
+        assert!(args.contains(&"-Dnebula.skin.model=slim".to_string()));
+        assert!(args.iter().any(|a| a.starts_with("-Dnebula.skin.url=https://") && a.ends_with("/skin.png")));
     }
 
     #[test]

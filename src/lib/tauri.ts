@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-export type SavedAccountType = "microsoft" | "migratedMicrosoftReauth" | "offline";
+export type SavedAccountType = "microsoft" | "migratedMicrosoftReauth" | "nebula" | "offline";
 
 export interface StoredAccountMeta {
   id: string;
@@ -511,10 +511,21 @@ export interface AppBootstrap {
   discordRpc: DiscordRpcStatus;
 }
 
+export interface NebulaAuthResponse {
+  needsEmailConfirmation: boolean;
+  message: string;
+  account?: StoredAccountMeta | null;
+  snapshot: AccountsSnapshot;
+}
+
 export type LaunchAccountPayload =
   | {
       mode: "offline";
       username: string;
+    }
+  | {
+      mode: "nebula";
+      accountId: string;
     }
   | {
       mode: "microsoft";
@@ -925,6 +936,28 @@ export async function listenAutoLaunchInstance(
 
 export async function checkForUpdates(): Promise<UpdateCheckResult> {
   return invoke<UpdateCheckResult>("check_for_updates_cmd");
+}
+
+export async function nebulaSignup(
+  email: string,
+  password: string,
+  username: string
+): Promise<NebulaAuthResponse> {
+  return invoke<NebulaAuthResponse>("nebula_signup_cmd", { email, password, username });
+}
+
+export async function nebulaLogin(
+  email: string,
+  password: string
+): Promise<NebulaAuthResponse> {
+  return invoke<NebulaAuthResponse>("nebula_login_cmd", { email, password });
+}
+
+export async function uploadNebulaSkin(
+  accountId: string,
+  dataBase64: string
+): Promise<StoredAccountMeta> {
+  return invoke<StoredAccountMeta>("upload_nebula_skin_cmd", { accountId, dataBase64 });
 }
 
 export async function launchGame(req: LaunchGameRequest): Promise<LaunchStartedResponse> {

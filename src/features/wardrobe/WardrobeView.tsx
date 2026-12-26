@@ -12,6 +12,7 @@ import { HeroSkinCanvas, type SkinPose } from "../../components/skin/HeroSkinCan
 import {
   fetchMojangSkin,
   saveLocalSkin,
+  uploadNebulaSkin,
   uploadSkinToMojang,
   validateSkinPng,
   type ClothingItem,
@@ -20,9 +21,11 @@ import {
 
 interface WardrobeViewProps {
   activeMicrosoftAccount: StoredAccountMeta | null;
+  activeNebulaAccount?: StoredAccountMeta | null;
   offlineUsername: string;
   currentSkinUrl: string;
   onApplySkinUrl: (dataUrl: string) => void;
+  onNebulaSkinSaved?: (updated: StoredAccountMeta) => Promise<void> | void;
 }
 
 const EXAMPLE_UUID = "069a79f444e94726a5befca90e38aaf5";
@@ -117,9 +120,11 @@ function isValidCatalog(data: unknown): data is ClothingItem[] {
 
 export const WardrobeView: React.FC<WardrobeViewProps> = ({
   activeMicrosoftAccount,
+  activeNebulaAccount = null,
   offlineUsername,
   currentSkinUrl,
   onApplySkinUrl,
+  onNebulaSkinSaved,
 }) => {
   const [pose, setPose] = useState<SkinPose>("idle");
   const [baseSkinUrl, setBaseSkinUrl] = useState<string>(currentSkinUrl);
@@ -279,6 +284,25 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
     a.href = composedUrl;
     a.download = "nebula_skin.png";
     a.click();
+  };
+
+  const handleSaveNebulaSkin = async () => {
+    if (!activeNebulaAccount) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const updated = await uploadNebulaSkin(activeNebulaAccount.id, composedUrl);
+      onApplySkinUrl(composedUrl);
+      await onNebulaSkinSaved?.(updated);
+      setStatus({
+        ok: true,
+        text: `Skin subida a Supabase Storage y vinculada a ${updated.username}: ${updated.skinUrl ?? "OK"}`,
+      });
+    } catch (err) {
+      setStatus({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleUploadMojang = async () => {
@@ -493,6 +517,17 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
               <CheckCircle2 className="h-3.5 w-3.5" />
               Aplicar en Inicio y guardar
             </button>
+            {activeNebulaAccount && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleSaveNebulaSkin()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/20 px-3.5 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Guardar como mi skin Nebula
+              </button>
+            )}
             <button
               type="button"
               onClick={handleDownloadComposed}

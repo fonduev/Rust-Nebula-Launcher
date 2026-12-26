@@ -1,0 +1,834 @@
+use crate::core::auth::{build_accounts_snapshot, AccountsSnapshot};
+use crate::core::http::build_http_client;
+use crate::core::launcher::compute_offline_uuid;
+use crate::core::skins::validate_skin_png_bytes;
+use crate::core::vault::{
+    delete_account_secret, dpapi_protect, dpapi_unprotect, load_accounts_store,
+    save_accounts_store, vault_dir_path, SavedAccountType, StoredAccountMeta,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub const SUPABASE_URL: &str = "https://ibhwxysnepzfyuotsoxg.supabase.co";
+pub const SUPABASE_PUBLISHABLE_KEY: &str = "sb_publishable_-VvOOoL0Jj_NSQpVqI-Odw_-an0JgoU";
+pub const NEBULA_SKINS_BUCKET: &str = "nebula-skins";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NebulaSessionSecret {
+    pub access_token: String,
+    pub refresh_token: String,
+    pub expires_at_epoch_ms: u64,
+    pub user_id: String,
+    pub email: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NebulaProfileRow {
+    pub id: String,
+    pub username: String,
+    pub offline_uuid: String,
+    #[serde(default)]
+    pub active_skin_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NebulaAuthResponse {
+    pub needs_email_confirmation: bool,
+    pub message: String,
+    pub account: Option<StoredAccountMeta>,
+    pub snapshot: AccountsSnapshot,
+}
+
+#[derive(Debug, Deserialize)]
+struct SupabaseAuthUser {
+    id: String,
+    #[serde(default)]
+    email: Option<String>,
+    #[serde(default)]
+    user_metadata: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SupabaseAuthSession {
+    access_token: String,
+    refresh_token: String,
+    #[serde(default)]
+    expires_in: u64,
+    user: SupabaseAuthUser,
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Valida que la URL base sea HTTPS y la API key sea estrictamente publishable (`sb_publishable_*`).
+/// Rechaza llaves secret/service_role o JWTs privilegiados.
+pub fn validate_publishable_key(key: &str) -> Result<String, String> {
+    let trimmed = key.trim();
+    if trimmed.is_empty() {
+        return Err("La API key de Supabase está vacía.".to_string());
+    }
+    if trimmed.starts_with("sb_secret_") || trimmed.starts_with("eyJ") {
+        return Err(
+            "Key de Supabase rechazada: solo se permite la publishable key (sb_publishable_*), nunca secret/service_role."
+                .to_string(),
+        );
+    }
+    if !trimmed.starts_with("sb_publishable_") || trimmed.len() < 24 {
+        return Err(
+            "Key de Supabase inválida: debe empezar con 'sb_publishable_'.".to_string(),
+        );
+    }
+    Ok(trimmed.to_string())
+}
+
+pub fn validate_supabase_url(url: &str) -> Result<String, String> {
+    let trimmed = url.trim().trim_end_matches('/');
+    if !trimmed.starts_with("https://") {
+        return Err("La URL de Supabase debe usar https://.".to_string());
+    }
+    Ok(trimmed.to_string())
+}
+
+pub fn format_uuid_with_dashes(raw: &str) -> String {
+    let hex: String = raw.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    if hex.len() != 32 {
+        return raw.trim().to_string();
+    }
+    let low = hex.to_ascii_lowercase();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &low[0..8],
+        &low[8..12],
+        &low[12..16],
+        &low[16..20],
+        &low[20..32]
+    )
+}
+
+pub fn compute_stable_offline_uuid_dashed(username: &str) -> String {
+    format_uuid_with_dashes(&compute_offline_uuid(username))
+}
+
+fn validate_email(email: &str) -> Result<String, String> {
+    let trimmed = email.trim().to_lowercase();
+    if trimmed.len() < 5 || !trimmed.contains('@') || !trimmed.contains('.') {
+        return Err("Introduce un correo electrónico válido.".to_string());
+    }
+    Ok(trimmed)
+}
+
+fn validate_nebula_username(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.len() < 3 || trimmed.len() > 16 {
+        return Err("El username de Nebula Account debe tener entre 3 y 16 caracteres.".to_string());
+    }
+    if !trimmed
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return Err(
+            "El username solo puede contener letras ASCII, números y guión bajo (_).".to_string(),
+        );
+    }
+    Ok(trimmed.to_string())
+}
+
+fn nebula_vault_filename(user_id: &str) -> Result<String, String> {
+    let clean: String = user_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .collect();
+    if clean.is_empty() {
+        return Err("ID de usuario Nebula inválido para vault DPAPI.".to_string());
+    }
+    Ok(format!("nebula-{clean}.dpapi"))
+}
+
+pub fn save_nebula_secret(
+    data_dir: &Path,
+    user_id: &str,
+    secret: &NebulaSessionSecret,
+) -> Result<String, String> {
+    let file_name = nebula_vault_filename(user_id)?;
+    let vdir = vault_dir_path(data_dir);
+    fs::create_dir_all(&vdir)
+        .map_err(|e| format!("No se pudo crear vault DPAPI {}: {e}", vdir.display()))?;
+    let plain = serde_json::to_vec(secret)
+        .map_err(|e| format!("Error serializando sesión Nebula: {e}"))?;
+    let cipher = dpapi_protect(&plain)?;
+    fs::write(vdir.join(&file_name), cipher)
+        .map_err(|e| format!("Error guardando sesión Nebula en DPAPI: {e}"))?;
+    Ok(file_name)
+}
+
+pub fn load_nebula_secret(
+    data_dir: &Path,
+    vault_file: &str,
+) -> Result<NebulaSessionSecret, String> {
+    if vault_file.is_empty()
+        || vault_file.contains("..")
+        || vault_file.contains('/')
+        || vault_file.contains('\\')
+        || !vault_file.ends_with(".dpapi")
+    {
+        return Err("Nombre de archivo vault DPAPI inválido.".to_string());
+    }
+    let path = vault_dir_path(data_dir).join(vault_file);
+    let cipher = fs::read(&path)
+        .map_err(|e| format!("No se encontró sesión Nebula DPAPI: {e}"))?;
+    let plain = dpapi_unprotect(&cipher)?;
+    serde_json::from_slice::<NebulaSessionSecret>(&plain)
+        .map_err(|e| format!("Sesión Nebula DPAPI corrupta: {e}"))
+}
+
+fn account_id_for_user(user_id: &str) -> String {
+    format!("nebula-{user_id}")
+}
+
+fn save_nebula_account_meta(
+    data_dir: &Path,
+    profile: &NebulaProfileRow,
+    vault_file: &str,
+) -> Result<StoredAccountMeta, String> {
+    let mut store = load_accounts_store(data_dir);
+    let id = account_id_for_user(&profile.id);
+    store.accounts.retain(|a| a.id != id);
+    let meta = StoredAccountMeta {
+        id: id.clone(),
+        username: profile.username.clone(),
+        uuid: profile.offline_uuid.clone(),
+        account_type: SavedAccountType::Nebula,
+        owns_minecraft: false,
+        needs_reauth: false,
+        skin_url: profile.active_skin_url.clone(),
+        vault_file: Some(vault_file.to_string()),
+        updated_at_epoch_ms: now_ms(),
+    };
+    store.accounts.push(meta.clone());
+    store.active_account_id = Some(id);
+    save_accounts_store(data_dir, &store)?;
+    Ok(meta)
+}
+
+fn parse_supabase_error(status: reqwest::StatusCode, body: &str) -> String {
+    if let Ok(val) = serde_json::from_str::<serde_json::Value>(body) {
+        if let Some(msg) = val
+            .get("msg")
+            .or_else(|| val.get("message"))
+            .or_else(|| val.get("error_description"))
+            .or_else(|| val.get("error"))
+            .and_then(|v| v.as_str())
+        {
+            return format!("Supabase (HTTP {status}): {msg}");
+        }
+    }
+    format!("Supabase respondió HTTP {status}: {body}")
+}
+
+pub fn public_skin_url(base_url: &str, user_id: &str) -> String {
+    format!(
+        "{}/storage/v1/object/public/{NEBULA_SKINS_BUCKET}/{user_id}/skin.png",
+        base_url.trim_end_matches('/')
+    )
+}
+
+pub async fn ensure_nebula_profile_with_config(
+    base_url: &str,
+    publishable_key: &str,
+    access_token: &str,
+    user_id: &str,
+    preferred_username: &str,
+) -> Result<NebulaProfileRow, String> {
+    let base = validate_supabase_url(base_url)?;
+    let key = validate_publishable_key(publishable_key)?;
+    let client = build_http_client()?;
+
+    // 1. Intentar leer fila existente: si ya existe, conservar su offline_uuid intacto.
+    let get_url = format!(
+        "{base}/rest/v1/nebula_profiles?id=eq.{user_id}&select=id,username,offline_uuid,active_skin_url"
+    );
+    let get_resp = client
+        .get(&get_url)
+        .header("apikey", &key)
+        .bearer_auth(access_token)
+        .send()
+        .await
+        .map_err(|e| format!("Error leyendo nebula_profiles: {e}"))?;
+    let get_status = get_resp.status();
+    let get_body = get_resp.text().await.unwrap_or_default();
+    if !get_status.is_success() {
+        return Err(parse_supabase_error(get_status, &get_body));
+    }
+
+    let rows: Vec<NebulaProfileRow> = serde_json::from_str(&get_body)
+        .map_err(|e| format!("JSON inválido en nebula_profiles: {e}"))?;
+    if let Some(existing) = rows.into_iter().next() {
+        if !existing.offline_uuid.trim().is_empty() {
+            return Ok(existing);
+        }
+    }
+
+    // 2. Crear perfil por única vez con offline_uuid determinista y persistente.
+    let clean_name = validate_nebula_username(preferred_username)
+        .unwrap_or_else(|_| "NebulaUser".to_string());
+    let stable_uuid = compute_stable_offline_uuid_dashed(&clean_name);
+    let payload = json!({
+        "id": user_id,
+        "username": clean_name,
+        "offline_uuid": stable_uuid,
+        "active_skin_url": serde_json::Value::Null,
+    });
+
+    let post_resp = client
+        .post(format!("{base}/rest/v1/nebula_profiles"))
+        .header("apikey", &key)
+        .bearer_auth(access_token)
+        .header("Content-Type", "application/json")
+        .header("Prefer", "return=representation")
+        .json(&payload)
+        .send()
+        .await
+        .map_err(|e| format!("Error creando perfil en nebula_profiles: {e}"))?;
+    let post_status = post_resp.status();
+    let post_body = post_resp.text().await.unwrap_or_default();
+    if !post_status.is_success() {
+        return Err(parse_supabase_error(post_status, &post_body));
+    }
+    let created: Vec<NebulaProfileRow> = serde_json::from_str(&post_body)
+        .map_err(|e| format!("Respuesta inválida al crear perfil: {e}"))?;
+    created
+        .into_iter()
+        .next()
+        .ok_or_else(|| "Supabase no devolvió la fila creada en nebula_profiles.".to_string())
+}
+
+pub async fn signup_nebula_account_with_config(
+    base_url: &str,
+    publishable_key: &str,
+    data_dir: &Path,
+    email: &str,
+    password: &str,
+    username: &str,
+) -> Result<NebulaAuthResponse, String> {
+    let base = validate_supabase_url(base_url)?;
+    let key = validate_publishable_key(publishable_key)?;
+    let clean_email = validate_email(email)?;
+    let clean_username = validate_nebula_username(username)?;
+    if password.len() < 6 {
+        return Err("La contraseña debe tener al menos 6 caracteres.".to_string());
+    }
+
+    let client = build_http_client()?;
+    let resp = client
+        .post(format!("{base}/auth/v1/signup"))
+        .header("apikey", &key)
+        .header("Content-Type", "application/json")
+        .json(&json!({
+            "email": clean_email,
+            "password": password,
+            "data": { "username": clean_username }
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("Error registrando Nebula Account: {e}"))?;
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(parse_supabase_error(status, &body));
+    }
+
+    // Si Supabase tiene mailer_autoconfirm=false, devuelve user sin access_token.
+    let val: serde_json::Value = serde_json::from_str(&body)
+        .map_err(|e| format!("Respuesta inválida de Supabase signup: {e}"))?;
+    if val.get("access_token").and_then(|v| v.as_str()).is_none() {
+        return Ok(NebulaAuthResponse {
+            needs_email_confirmation: true,
+            message: format!(
+                "Cuenta registrada para {clean_email}. Revisa tu correo para confirmarla y luego inicia sesión."
+            ),
+            account: None,
+            snapshot: build_accounts_snapshot(data_dir),
+        });
+    }
+
+    let session: SupabaseAuthSession = serde_json::from_value(val)
+        .map_err(|e| format!("Sesión de registro inválida: {e}"))?;
+    finish_nebula_session(&base, &key, data_dir, session, Some(&clean_username)).await
+}
+
+pub async fn login_nebula_account_with_config(
+    base_url: &str,
+    publishable_key: &str,
+    data_dir: &Path,
+    email: &str,
+    password: &str,
+) -> Result<NebulaAuthResponse, String> {
+    let base = validate_supabase_url(base_url)?;
+    let key = validate_publishable_key(publishable_key)?;
+    let clean_email = validate_email(email)?;
+    if password.is_empty() {
+        return Err("Introduce tu contraseña.".to_string());
+    }
+
+    let client = build_http_client()?;
+    let resp = client
+        .post(format!("{base}/auth/v1/token?grant_type=password"))
+        .header("apikey", &key)
+        .header("Content-Type", "application/json")
+        .json(&json!({
+            "email": clean_email,
+            "password": password,
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("Error iniciando sesión en Nebula Account: {e}"))?;
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(parse_supabase_error(status, &body));
+    }
+    let session: SupabaseAuthSession = serde_json::from_str(&body)
+        .map_err(|e| format!("Respuesta de login Supabase inválida: {e}"))?;
+    finish_nebula_session(&base, &key, data_dir, session, None).await
+}
+
+async fn finish_nebula_session(
+    base_url: &str,
+    publishable_key: &str,
+    data_dir: &Path,
+    session: SupabaseAuthSession,
+    username_override: Option<&str>,
+) -> Result<NebulaAuthResponse, String> {
+    let derived_name = username_override
+        .map(|s| s.to_string())
+        .or_else(|| {
+            session
+                .user
+                .user_metadata
+                .as_ref()
+                .and_then(|m| m.get("username"))
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+        })
+        .or_else(|| {
+            session
+                .user
+                .email
+                .as_deref()
+                .and_then(|e| e.split('@').next())
+                .map(|s| {
+                    let clean: String = s
+                        .chars()
+                        .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+                        .take(16)
+                        .collect();
+                    if clean.len() >= 3 { clean } else { "NebulaUser".to_string() }
+                })
+        })
+        .unwrap_or_else(|| "NebulaUser".to_string());
+
+    let profile = ensure_nebula_profile_with_config(
+        base_url,
+        publishable_key,
+        &session.access_token,
+        &session.user.id,
+        &derived_name,
+    )
+    .await?;
+
+    let secret = NebulaSessionSecret {
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+        expires_at_epoch_ms: now_ms().saturating_add(session.expires_in.max(60) * 1000),
+        user_id: session.user.id,
+        email: session.user.email.unwrap_or_default(),
+    };
+    let vault_file = save_nebula_secret(data_dir, &secret.user_id, &secret)?;
+    let meta = save_nebula_account_meta(data_dir, &profile, &vault_file)?;
+    Ok(NebulaAuthResponse {
+        needs_email_confirmation: false,
+        message: format!("Sesión Nebula iniciada como {}.", meta.username),
+        account: Some(meta),
+        snapshot: build_accounts_snapshot(data_dir),
+    })
+}
+
+pub async fn refresh_nebula_session_if_needed(
+    base_url: &str,
+    publishable_key: &str,
+    data_dir: &Path,
+    account_id: &str,
+) -> Result<(NebulaSessionSecret, StoredAccountMeta), String> {
+    let base = validate_supabase_url(base_url)?;
+    let key = validate_publishable_key(publishable_key)?;
+    let store = load_accounts_store(data_dir);
+    let meta = store
+        .accounts
+        .into_iter()
+        .find(|a| a.id == account_id && a.account_type == SavedAccountType::Nebula)
+        .ok_or_else(|| "No se encontró la cuenta Nebula seleccionada.".to_string())?;
+    let vault_file = meta
+        .vault_file
+        .clone()
+        .ok_or_else(|| "La cuenta Nebula no tiene sesión DPAPI guardada.".to_string())?;
+    let secret = load_nebula_secret(data_dir, &vault_file)?;
+
+    // Si aún le quedan > 60 s de vida, reutilizar access_token cifrado
+    if secret.expires_at_epoch_ms > now_ms().saturating_add(60_000) {
+        return Ok((secret, meta));
+    }
+
+    let client = build_http_client()?;
+    let resp = client
+        .post(format!("{base}/auth/v1/token?grant_type=refresh_token"))
+        .header("apikey", &key)
+        .header("Content-Type", "application/json")
+        .json(&json!({ "refresh_token": secret.refresh_token }))
+        .send()
+        .await
+        .map_err(|e| format!("Error renovando sesión Nebula: {e}"))?;
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(parse_supabase_error(status, &body));
+    }
+    let refreshed: SupabaseAuthSession = serde_json::from_str(&body)
+        .map_err(|e| format!("Respuesta de refresh inválida: {e}"))?;
+    let new_secret = NebulaSessionSecret {
+        access_token: refreshed.access_token,
+        refresh_token: refreshed.refresh_token,
+        expires_at_epoch_ms: now_ms().saturating_add(refreshed.expires_in.max(60) * 1000),
+        user_id: refreshed.user.id,
+        email: refreshed.user.email.unwrap_or(secret.email),
+    };
+    save_nebula_secret(data_dir, &new_secret.user_id, &new_secret)?;
+    Ok((new_secret, meta))
+}
+
+pub async fn upload_nebula_skin_with_config(
+    base_url: &str,
+    publishable_key: &str,
+    data_dir: &Path,
+    account_id: &str,
+    png_bytes: &[u8],
+) -> Result<StoredAccountMeta, String> {
+    let base = validate_supabase_url(base_url)?;
+    let key = validate_publishable_key(publishable_key)?;
+    validate_skin_png_bytes(png_bytes)?;
+
+    let (secret, mut meta) =
+        refresh_nebula_session_if_needed(&base, &key, data_dir, account_id).await?;
+    let upload_url = format!(
+        "{base}/storage/v1/object/{NEBULA_SKINS_BUCKET}/{}/skin.png",
+        secret.user_id
+    );
+
+    let client = build_http_client()?;
+    let up_resp = client
+        .post(&upload_url)
+        .header("apikey", &key)
+        .bearer_auth(&secret.access_token)
+        .header("Content-Type", "image/png")
+        .header("x-upsert", "true")
+        .body(png_bytes.to_vec())
+        .send()
+        .await
+        .map_err(|e| format!("Error subiendo skin a Supabase Storage: {e}"))?;
+    let up_status = up_resp.status();
+    let up_body = up_resp.text().await.unwrap_or_default();
+    if !up_status.is_success() {
+        return Err(parse_supabase_error(up_status, &up_body));
+    }
+
+    let skin_url = public_skin_url(&base, &secret.user_id);
+    let patch_url = format!("{base}/rest/v1/nebula_profiles?id=eq.{}", secret.user_id);
+    let patch_resp = client
+        .patch(&patch_url)
+        .header("apikey", &key)
+        .bearer_auth(&secret.access_token)
+        .header("Content-Type", "application/json")
+        .header("Prefer", "return=representation")
+        .json(&json!({ "active_skin_url": skin_url }))
+        .send()
+        .await
+        .map_err(|e| format!("Error actualizando active_skin_url: {e}"))?;
+    let patch_status = patch_resp.status();
+    let patch_body = patch_resp.text().await.unwrap_or_default();
+    if !patch_status.is_success() {
+        return Err(parse_supabase_error(patch_status, &patch_body));
+    }
+
+    meta.skin_url = Some(skin_url);
+    meta.updated_at_epoch_ms = now_ms();
+    let mut store = load_accounts_store(data_dir);
+    store.accounts.retain(|a| a.id != meta.id);
+    store.accounts.push(meta.clone());
+    save_accounts_store(data_dir, &store)?;
+    Ok(meta)
+}
+
+pub async fn resolve_nebula_launch_profile(
+    data_dir: &Path,
+    account_id: &str,
+) -> Result<NebulaProfileRow, String> {
+    let store = load_accounts_store(data_dir);
+    let cached = store
+        .accounts
+        .iter()
+        .find(|a| a.id == account_id && a.account_type == SavedAccountType::Nebula)
+        .cloned()
+        .ok_or_else(|| "La cuenta Nebula seleccionada ya no existe.".to_string())?;
+
+    if let Ok((secret, _)) =
+        refresh_nebula_session_if_needed(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, data_dir, account_id)
+            .await
+    {
+        if let Ok(profile) = ensure_nebula_profile_with_config(
+            SUPABASE_URL,
+            SUPABASE_PUBLISHABLE_KEY,
+            &secret.access_token,
+            &secret.user_id,
+            &cached.username,
+        )
+        .await
+        {
+            if let Some(vf) = cached.vault_file.as_deref() {
+                let _ = save_nebula_account_meta(data_dir, &profile, vf);
+            }
+            return Ok(profile);
+        }
+    }
+
+    Ok(NebulaProfileRow {
+        id: cached
+            .id
+            .strip_prefix("nebula-")
+            .unwrap_or(&cached.id)
+            .to_string(),
+        username: cached.username,
+        offline_uuid: cached.uuid,
+        active_skin_url: cached.skin_url,
+    })
+}
+
+pub fn remove_nebula_account_secret(data_dir: &Path, vault_file: Option<&str>) {
+    if let Some(vf) = vault_file {
+        delete_account_secret(data_dir, vf);
+    }
+}
+
+/// Public wrappers usando las constantes de proyecto (solo publishable key).
+pub async fn signup_nebula_account(
+    data_dir: &Path,
+    email: &str,
+    password: &str,
+    username: &str,
+) -> Result<NebulaAuthResponse, String> {
+    signup_nebula_account_with_config(
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY,
+        data_dir,
+        email,
+        password,
+        username,
+    )
+    .await
+}
+
+pub async fn login_nebula_account(
+    data_dir: &Path,
+    email: &str,
+    password: &str,
+) -> Result<NebulaAuthResponse, String> {
+    login_nebula_account_with_config(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, data_dir, email, password)
+        .await
+}
+
+pub async fn upload_nebula_skin(
+    data_dir: &Path,
+    account_id: &str,
+    png_bytes: &[u8],
+) -> Result<StoredAccountMeta, String> {
+    upload_nebula_skin_with_config(
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY,
+        data_dir,
+        account_id,
+        png_bytes,
+    )
+    .await
+}
+
+/// Localiza `nebula-skin-agent.jar` (bundled en resources) y lo copia a `<data_dir>/nebula-skin-agent.jar`.
+pub fn ensure_skin_agent_jar(data_dir: &Path, resource_dir: Option<&Path>) -> Result<PathBuf, String> {
+    let dest = data_dir.join("nebula-skin-agent.jar");
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(rd) = resource_dir {
+        candidates.push(rd.join("resources").join("nebula-skin-agent.jar"));
+        candidates.push(rd.join("nebula-skin-agent.jar"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.join("resources").join("nebula-skin-agent.jar"));
+            candidates.push(parent.join("nebula-skin-agent.jar"));
+        }
+    }
+    candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources").join("nebula-skin-agent.jar"));
+
+    if let Some(src) = candidates.into_iter().find(|p| p.is_file()) {
+        fs::create_dir_all(data_dir)
+            .map_err(|e| format!("Error creando directorio para skin agent: {e}"))?;
+        let need_copy = match (fs::metadata(&src), fs::metadata(&dest)) {
+            (Ok(sm), Ok(dm)) => sm.len() != dm.len(),
+            (Ok(_), Err(_)) => true,
+            _ => false,
+        };
+        if need_copy {
+            fs::copy(&src, &dest)
+                .map_err(|e| format!("Error copiando nebula-skin-agent.jar: {e}"))?;
+        }
+        return Ok(dest);
+    }
+
+    if dest.is_file() {
+        return Ok(dest);
+    }
+
+    Err("No se encontró nebula-skin-agent.jar en los recursos del launcher.".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::zip_extract::crc32_ieee;
+    use flate2::write::ZlibEncoder;
+    use flate2::Compression;
+    use std::io::Write;
+
+    fn unique_tmp(name: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!("nebula_sb_{name}_{nanos}"))
+    }
+
+    fn make_64x64_png() -> Vec<u8> {
+        let mut png = Vec::from(b"\x89PNG\r\n\x1a\n".as_slice());
+        let chunk = |ctype: &[u8; 4], data: &[u8], out: &mut Vec<u8>| {
+            out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            out.extend_from_slice(ctype);
+            out.extend_from_slice(data);
+            let mut crc_buf = Vec::with_capacity(4 + data.len());
+            crc_buf.extend_from_slice(ctype);
+            crc_buf.extend_from_slice(data);
+            out.extend_from_slice(&crc32_ieee(&crc_buf).to_be_bytes());
+        };
+        let mut ihdr = Vec::with_capacity(13);
+        ihdr.extend_from_slice(&64u32.to_be_bytes());
+        ihdr.extend_from_slice(&64u32.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+        chunk(b"IHDR", &ihdr, &mut png);
+
+        let mut scan = Vec::with_capacity((64 * 4 + 1) * 64);
+        for _ in 0..64 {
+            scan.push(0);
+            scan.extend_from_slice(&[120, 80, 240, 255].repeat(64));
+        }
+        let mut enc = ZlibEncoder::new(Vec::new(), Compression::default());
+        enc.write_all(&scan).unwrap();
+        chunk(b"IDAT", &enc.finish().unwrap(), &mut png);
+        chunk(b"IEND", &[], &mut png);
+        png
+    }
+
+    #[test]
+    fn rejects_non_publishable_supabase_keys() {
+        assert!(validate_publishable_key(SUPABASE_PUBLISHABLE_KEY).is_ok());
+        assert!(validate_publishable_key("").is_err());
+        assert!(validate_publishable_key("sb_secret_1234567890abcdef1234567890").is_err());
+        assert!(validate_publishable_key("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service_role").is_err());
+        assert!(validate_publishable_key("random_key_value_123456789").is_err());
+        assert!(validate_supabase_url("http://insecure.supabase.co").is_err());
+        assert!(validate_supabase_url(SUPABASE_URL).is_ok());
+    }
+
+    #[test]
+    fn nebula_dpapi_session_never_writes_plaintext_tokens() {
+        let dir = unique_tmp("dpapi");
+        let secret = NebulaSessionSecret {
+            access_token: "NEBULA_ACCESS_TOKEN_SECRET_XYZ".to_string(),
+            refresh_token: "NEBULA_REFRESH_TOKEN_SECRET_XYZ".to_string(),
+            expires_at_epoch_ms: now_ms() + 3_600_000,
+            user_id: "user-1234".to_string(),
+            email: "test@example.com".to_string(),
+        };
+        let vf = save_nebula_secret(&dir, "user-1234", &secret).unwrap();
+        let raw = fs::read(vault_dir_path(&dir).join(&vf)).unwrap();
+        assert!(!String::from_utf8_lossy(&raw).contains("NEBULA_ACCESS_TOKEN_SECRET_XYZ"));
+        assert!(!String::from_utf8_lossy(&raw).contains("NEBULA_REFRESH_TOKEN_SECRET_XYZ"));
+
+        let loaded = load_nebula_secret(&dir, &vf).unwrap();
+        assert_eq!(loaded.access_token, secret.access_token);
+        assert_eq!(loaded.refresh_token, secret.refresh_token);
+
+        let uuid1 = compute_stable_offline_uuid_dashed("NebulaHero");
+        let uuid2 = compute_stable_offline_uuid_dashed("NebulaHero");
+        assert_eq!(uuid1, uuid2);
+        assert_eq!(uuid1.len(), 36);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    #[ignore = "Prueba real de red contra Supabase Auth, nebula_profiles y Storage"]
+    async fn live_supabase_signup_login_uuid_persistence_and_skin_upload() {
+        let dir = unique_tmp("live");
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let email = format!("nebula.test.{ts}@gmail.com");
+        let pass = "NebulaTest!2026";
+        let username = format!("NebTest{}", ts % 10000);
+
+        let signup = signup_nebula_account(&dir, &email, pass, &username).await;
+        println!("SUPABASE_SIGNUP={signup:?}");
+        let signup_res = signup.expect("signup failed");
+
+        if signup_res.needs_email_confirmation {
+            println!("SUPABASE_NOTE=mailer_autoconfirm está desactivado en el proyecto; login/upload en vivo requieren confirmar email.");
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
+
+        let acc1 = signup_res.account.expect("missing account after signup");
+        let login_res = login_nebula_account(&dir, &email, pass)
+            .await
+            .expect("login failed");
+        let acc2 = login_res.account.expect("missing account after login");
+        assert_eq!(acc1.uuid, acc2.uuid, "offline_uuid must stay identical across logins!");
+
+        let png = make_64x64_png();
+        let uploaded = upload_nebula_skin(&dir, &acc2.id, &png)
+            .await
+            .expect("skin upload failed");
+        println!("SUPABASE_SKIN_URL={:?}", uploaded.skin_url);
+        assert!(uploaded
+            .skin_url
+            .as_deref()
+            .unwrap_or("")
+            .contains(&format!("/{NEBULA_SKINS_BUCKET}/")));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

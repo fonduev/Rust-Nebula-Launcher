@@ -33,8 +33,10 @@ interface TopNavProps {
   activeWallpaper: string;
   onCycleWallpaper: () => void;
   buildMode: string;
-  offlineDevUnlocked: boolean;
   activeMicrosoftAccount: StoredAccountMeta | null;
+  activeNebulaAccount?: StoredAccountMeta | null;
+  offlineUsername?: string;
+  onSwitchAccount?: () => void;
   isGameRunning: boolean;
   onOpenConsole: () => void;
   logCount: number;
@@ -57,8 +59,10 @@ export const TopNav: React.FC<TopNavProps> = ({
   activeWallpaper,
   onCycleWallpaper,
   buildMode,
-  offlineDevUnlocked,
   activeMicrosoftAccount,
+  activeNebulaAccount = null,
+  offlineUsername = "NebulaPlayer",
+  onSwitchAccount,
   isGameRunning,
   onOpenConsole,
   logCount,
@@ -155,13 +159,13 @@ export const TopNav: React.FC<TopNavProps> = ({
 
         <button
           type="button"
-          onClick={() => onSelectTab("settings")}
+          onClick={() => (onSwitchAccount ? onSwitchAccount() : onSelectTab("settings"))}
           title={
             activeMicrosoftAccount
-              ? `Cuenta Microsoft verificada: ${activeMicrosoftAccount.username}`
-              : offlineDevUnlocked
-                ? "Offline dev desbloqueado temporalmente hasta verificar licencia Microsoft"
-                : "Modo offline bloqueado en release hasta verificar licencia Microsoft"
+              ? `Cuenta Microsoft: ${activeMicrosoftAccount.username} (clic para cambiar cuenta)`
+              : activeNebulaAccount
+                ? `Nebula Account: ${activeNebulaAccount.username} (clic para cambiar cuenta)`
+                : `Sin Premium: ${offlineUsername} (clic para cambiar cuenta)`
           }
           className="galaxy-glass flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-white/25"
         >
@@ -169,17 +173,17 @@ export const TopNav: React.FC<TopNavProps> = ({
             className={`h-2 w-2 shrink-0 rounded-full ${
               activeMicrosoftAccount
                 ? "bg-emerald-400"
-                : offlineDevUnlocked
-                  ? "bg-amber-400"
-                  : "bg-rose-400"
+                : activeNebulaAccount
+                  ? "bg-violet-400"
+                  : "bg-sky-400"
             }`}
           />
           <span className="max-w-[82px] truncate">
             {activeMicrosoftAccount
               ? activeMicrosoftAccount.username
-              : offlineDevUnlocked
-                ? "Offline Dev"
-                : "OAuth Req."}
+              : activeNebulaAccount
+                ? activeNebulaAccount.username
+                : offlineUsername}
           </span>
         </button>
 

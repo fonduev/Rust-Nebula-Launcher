@@ -1,0 +1,302 @@
+import React, { useState } from "react";
+import {
+  Cloud,
+  KeyRound,
+  Lock,
+  LogIn,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  User,
+  UserPlus,
+} from "lucide-react";
+import {
+  nebulaLogin,
+  nebulaSignup,
+  type StoredAccountMeta,
+} from "../../lib/tauri";
+
+interface AccountGateViewProps {
+  offlineUsername: string;
+  onChangeOfflineUsername: (value: string) => void;
+  savedNebulaAccount: StoredAccountMeta | null;
+  onEnterOffline: (username: string) => void;
+  onEnterNebula: (account: StoredAccountMeta) => void;
+}
+
+export const AccountGateView: React.FC<AccountGateViewProps> = ({
+  offlineUsername,
+  onChangeOfflineUsername,
+  savedNebulaAccount,
+  onEnterOffline,
+  onEnterNebula,
+}) => {
+  const [nebulaMode, setNebulaMode] = useState<"login" | "signup">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [nebulaUsername, setNebulaUsername] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [offlineError, setOfflineError] = useState<string | null>(null);
+
+  const handleNebulaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res =
+        nebulaMode === "signup"
+          ? await nebulaSignup(email, password, nebulaUsername)
+          : await nebulaLogin(email, password);
+      if (res.needsEmailConfirmation) {
+        setFeedback({ ok: true, text: res.message });
+        setNebulaMode("login");
+        return;
+      }
+      if (res.account) {
+        onEnterNebula(res.account);
+      } else {
+        setFeedback({ ok: false, text: res.message || "No se recibió la cuenta Nebula." });
+      }
+    } catch (err) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOfflineSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = offlineUsername.trim();
+    if (!/^[A-Za-z0-9_]{1,16}$/.test(trimmed)) {
+      setOfflineError("Usa de 1 a 16 caracteres ASCII, números o guión bajo (_).");
+      return;
+    }
+    setOfflineError(null);
+    onEnterOffline(trimmed);
+  };
+
+  return (
+    <div className="relative z-10 flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8">
+      <div className="w-full max-w-5xl space-y-6">
+        {/* Encabezado */}
+        <div className="text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-400/40 bg-violet-500/20 shadow-[0_0_28px_rgba(139,92,246,0.35)]">
+            <svg viewBox="0 0 24 24" className="h-6 w-6 text-violet-200" fill="currentColor">
+              <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
+            </svg>
+          </div>
+          <h1 className="text-2xl font-bold tracking-wide text-white">
+            Elige cómo entrar a Nebula Launcher
+          </h1>
+          <p className="mt-1 text-sm text-slate-300/85">
+            Selecciona tu tipo de cuenta antes de acceder al inicio.
+          </p>
+        </div>
+
+        {/* 3 Tarjetas */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {/* 1. Premium (Microsoft) — deshabilitada */}
+          <section className="galaxy-glass flex flex-col justify-between rounded-3xl p-6 opacity-75">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/8">
+                  <KeyRound className="h-5 w-5 text-slate-300" />
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[10px] font-semibold text-amber-200">
+                  <Lock className="h-3 w-3" />
+                  Pendiente de aprobación
+                </span>
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-white">Premium (Microsoft)</h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  Inicio de sesión oficial OAuth 2.0 + PKCE con verificación de licencia de Minecraft. Deshabilitado hasta recibir aprobación de Mojang.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled
+              className="mt-5 w-full cursor-not-allowed rounded-xl border border-white/10 bg-white/5 py-2.5 text-xs font-semibold text-slate-400"
+            >
+              No disponible todavía
+            </button>
+          </section>
+
+          {/* 2. Nebula Account (Supabase) */}
+          <section className="galaxy-glass-strong flex flex-col rounded-3xl border-violet-400/40 p-6 shadow-[0_0_32px_rgba(139,92,246,0.2)]">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-400/40 bg-violet-500/20">
+                <Cloud className="h-5 w-5 text-violet-200" />
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/35 bg-violet-500/20 px-2.5 py-1 text-[10px] font-semibold text-violet-100">
+                <Sparkles className="h-3 w-3" />
+                Cloud · Skins
+              </span>
+            </div>
+
+            <h2 className="text-base font-bold text-white">Nebula Account</h2>
+            <p className="mt-1 text-xs text-slate-300/85">
+              UUID offline estable en la nube, skins guardadas en Supabase Storage y sesión cifrada con DPAPI.
+            </p>
+
+            {savedNebulaAccount && (
+              <button
+                type="button"
+                onClick={() => onEnterNebula(savedNebulaAccount)}
+                className="mt-3 flex w-full cursor-pointer items-center justify-between rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-left text-xs text-emerald-100 transition hover:bg-emerald-500/25"
+              >
+                <span className="truncate font-semibold">
+                  Continuar como {savedNebulaAccount.username}
+                </span>
+                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" />
+              </button>
+            )}
+
+            <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/30 p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setNebulaMode("login");
+                  setFeedback(null);
+                }}
+                className={`cursor-pointer rounded-lg py-1.5 font-medium transition ${
+                  nebulaMode === "login"
+                    ? "bg-violet-600/85 text-white"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Iniciar sesión
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNebulaMode("signup");
+                  setFeedback(null);
+                }}
+                className={`cursor-pointer rounded-lg py-1.5 font-medium transition ${
+                  nebulaMode === "signup"
+                    ? "bg-violet-600/85 text-white"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Registrarse
+              </button>
+            </div>
+
+            {feedback && (
+              <div
+                className={`mt-2.5 rounded-xl border px-3 py-2 text-[11px] ${
+                  feedback.ok
+                    ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100"
+                    : "border-rose-400/35 bg-rose-500/15 text-rose-100"
+                }`}
+              >
+                {feedback.text}
+              </div>
+            )}
+
+            <form onSubmit={(e) => void handleNebulaSubmit(e)} className="mt-3 space-y-2.5">
+              {nebulaMode === "signup" && (
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={16}
+                  value={nebulaUsername}
+                  onChange={(e) => setNebulaUsername(e.target.value)}
+                  placeholder="Username en el juego (3–16)"
+                  className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                />
+              )}
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="correo@ejemplo.com"
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Contraseña (mín. 6 caracteres)"
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:brightness-110 disabled:opacity-55"
+              >
+                {busy ? (
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                ) : nebulaMode === "signup" ? (
+                  <UserPlus className="h-3.5 w-3.5" />
+                ) : (
+                  <LogIn className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {busy
+                    ? "Conectando..."
+                    : nebulaMode === "signup"
+                      ? "Crear Nebula Account"
+                      : "Entrar con Nebula Account"}
+                </span>
+              </button>
+            </form>
+          </section>
+
+          {/* 3. Sin Premium (Offline) */}
+          <section className="galaxy-glass flex flex-col justify-between rounded-3xl p-6">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15">
+                  <User className="h-5 w-5 text-sky-300" />
+                </div>
+                <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-2.5 py-1 text-[10px] font-semibold text-sky-200">
+                  Local · Offline
+                </span>
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-white">Sin Premium</h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  Accede con un nombre de usuario local sin crear cuenta. Ideal para pruebas y juego offline en el sandbox.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleOfflineSubmit} className="mt-5 space-y-2.5">
+              <input
+                type="text"
+                maxLength={16}
+                value={offlineUsername}
+                onChange={(e) => {
+                  onChangeOfflineUsername(e.target.value);
+                  setOfflineError(null);
+                }}
+                placeholder="Username offline"
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              />
+              {offlineError && (
+                <div className="rounded-lg border border-rose-400/35 bg-rose-500/15 px-2.5 py-1.5 text-[11px] text-rose-100">
+                  {offlineError}
+                </div>
+              )}
+              <button
+                type="submit"
+                className="w-full cursor-pointer rounded-xl border border-sky-400/35 bg-sky-500/20 py-2.5 text-xs font-semibold text-sky-100 transition hover:bg-sky-500/30"
+              >
+                Entrar sin cuenta
+              </button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};

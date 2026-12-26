@@ -184,6 +184,9 @@ pub fn run() {
             commands::get_social_snapshot_cmd,
             commands::consume_pending_auto_launch_cmd,
             commands::check_for_updates_cmd,
+            commands::nebula_signup_cmd,
+            commands::nebula_login_cmd,
+            commands::upload_nebula_skin_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nebula Launcher");

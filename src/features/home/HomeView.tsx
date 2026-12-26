@@ -28,6 +28,7 @@ import { HeroSkinCanvas, type SkinPose } from "../../components/skin/HeroSkinCan
 interface HomeViewProps {
   bootstrap: AppBootstrap;
   activeMicrosoftAccount: StoredAccountMeta | null;
+  activeNebulaAccount?: StoredAccountMeta | null;
   customSkinUrl?: string | null;
   selectedInstanceFolder: string | null;
   onSelectInstance: (folderName: string) => void;
@@ -71,6 +72,7 @@ function formatBytesShort(bytes: number): string {
 export const HomeView: React.FC<HomeViewProps> = ({
   bootstrap,
   activeMicrosoftAccount,
+  activeNebulaAccount = null,
   customSkinUrl,
   selectedInstanceFolder,
   onSelectInstance,
@@ -110,13 +112,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
     effectiveSupported && activeInstance ? activeInstance.mcVersion : selectedVanillaVersion;
   const targetFolder =
     effectiveSupported && activeInstance ? activeInstance.folderName : null;
-  const canLaunchNow = Boolean(activeMicrosoftAccount) || bootstrap.offlineDevUnlocked;
+  const canLaunchNow = true;
 
   const primaryJava = bootstrap.detectedJavas[0];
   const displayName = activeMicrosoftAccount
     ? activeMicrosoftAccount.username
-    : offlineUsername.trim() || "Steve";
-  const skinUrl = customSkinUrl || activeMicrosoftAccount?.skinUrl || "/textures/default_skin.png";
+    : activeNebulaAccount
+      ? activeNebulaAccount.username
+      : offlineUsername.trim() || "Steve";
+  const skinUrl =
+    customSkinUrl ||
+    activeNebulaAccount?.skinUrl ||
+    activeMicrosoftAccount?.skinUrl ||
+    "/textures/default_skin.png";
 
   return (
     <div className="relative z-10 flex flex-1 flex-col justify-between overflow-hidden px-6 pb-5 pt-3">
@@ -191,6 +199,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   {activeMicrosoftAccount.username} (MSA)
                 </span>
               </button>
+            ) : activeNebulaAccount ? (
+              <button
+                type="button"
+                onClick={() => onNavigate("wardrobe")}
+                className="flex min-w-[145px] flex-1 cursor-pointer items-center gap-2 rounded-xl border border-violet-400/35 bg-violet-500/15 px-2.5 py-1.5 text-left"
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full bg-violet-400" />
+                <span className="truncate font-semibold text-violet-100">
+                  {activeNebulaAccount.username} (Nebula)
+                </span>
+              </button>
             ) : (
               <div className="flex min-w-[145px] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-2.5 py-1.5">
                 <User className="h-3.5 w-3.5 shrink-0 text-violet-300" />
@@ -198,9 +217,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   type="text"
                   maxLength={16}
                   value={offlineUsername}
-                  disabled={!bootstrap.offlineDevUnlocked || isPreparing || isRunning}
+                  disabled={isPreparing || isRunning}
                   onChange={(e) => onChangeOfflineUsername(e.target.value)}
-                  placeholder={bootstrap.offlineDevUnlocked ? "Jugador offline" : "Bloqueado (release)"}
+                  placeholder="Jugador offline"
                   className="w-full bg-transparent text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-400"
                 />
               </div>

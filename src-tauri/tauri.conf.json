@@ -32,6 +32,7 @@
     "active": true,
     "targets": ["nsis"],
     "useLocalToolsDir": true,
+    "resources": ["resources/nebula-skin-agent.jar"],
     "icon": [
       "icons/icon.ico",
       "icons/icon.png"
