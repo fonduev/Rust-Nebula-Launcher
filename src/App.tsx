@@ -19,6 +19,7 @@ import { PhasePlaceholderView } from "./components/layout/PhasePlaceholderView";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
 import { HomeView } from "./features/home/HomeView";
 import { InstancesView } from "./features/instances/InstancesView";
+import { DiscoverView } from "./features/discover/DiscoverView";
 import { SettingsView } from "./features/settings/SettingsView";
 
 const INITIAL_BOOTSTRAP: AppBootstrap = {
@@ -305,6 +306,14 @@ export function App() {
           isGameRunning={isGameRunning}
           isPreparing={isPreparing}
           canLaunchNow={canLaunchNow}
+        />
+      ) : activeTab === "discover" ? (
+        <DiscoverView
+          bootstrap={bootstrap}
+          selectedInstanceFolder={selectedInstanceFolder}
+          onSelectInstance={setSelectedInstanceFolder}
+          onRefreshBootstrap={refreshBootstrap}
+          onNavigateInstances={() => setActiveTab("instances")}
         />
       ) : activeTab === "settings" ? (
         <SettingsView

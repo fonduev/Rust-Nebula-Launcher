@@ -70,6 +70,7 @@ pub struct DownloadArtifact {
     pub path: Option<String>,
     pub sha1: Option<String>,
     pub size: Option<u64>,
+    #[serde(default)]
     pub url: String,
 }
 
@@ -631,10 +632,15 @@ pub fn resolve_windows_libraries(
                 if !(cfg!(target_arch = "x86_64") && is_non_x64_windows_native_name(&rel)) {
                     let full_path = libraries_dir.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
                     if seen_paths.insert(full_path.clone()) {
+                        let clean_url = artifact.url.trim();
                         resolved.push(ResolvedLibrary {
                             name: lib.name.clone(),
                             jar_path: full_path,
-                            url: Some(artifact.url.clone()),
+                            url: if clean_url.is_empty() {
+                                None
+                            } else {
+                                Some(clean_url.to_string())
+                            },
                             sha1: artifact.sha1.clone(),
                             size: artifact.size,
                             add_to_classpath: true,

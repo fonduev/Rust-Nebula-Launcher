@@ -1,0 +1,1201 @@
+use crate::core::http::{build_http_client, compute_sha1_bytes, download_verified_file};
+use crate::core::loaders::ensure_loader_profile_json;
+use crate::core::modrinth::{get_modrinth_project_versions, get_modrinth_version_by_id, lookup_modrinth_by_sha1};
+use crate::core::zip_extract::{build_zip_bytes, read_zip_entries_bytes, ZipWriteEntry};
+use crate::core::{validate_instance_folder};
+use base64::engine::general_purpose::STANDARD as BASE64_STD;
+use base64::Engine;
+use flate2::read::ZlibDecoder;
+use flate2::write::ZlibEncoder;
+use flate2::Compression;
+use futures_util::stream::{self, StreamExt};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::path::{Component, Path, PathBuf};
+use tokio::fs;
+
+const BYTEBIN_BASE: &str = "https://bytebin.lucko.me";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledModEntry {
+    pub filename: String,
+    pub enabled: bool,
+    pub size_bytes: u64,
+    pub sha1: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModpackImportResult {
+    pub format: String, // "mrpack" | "curseforge-zip" | "nebula-share"
+    pub instance_folder: String,
+    pub name: String,
+    pub mc_version: String,
+    pub loader: String,
+    pub loader_version: String,
+    pub downloaded_mods: usize,
+    pub extracted_overrides: usize,
+    pub pending_proxy_cf_files: usize,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportInstanceZipResult {
+    pub output_path: String,
+    pub entries_count: usize,
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareCodeResult {
+    pub code: String,
+    pub source: String, // "bytebin" | "inline-deflate"
+    pub name: String,
+    pub online_mods: usize,
+    pub embedded_mods: usize,
+    pub config_files: usize,
+}
+
+#[derive(Debug, Deserialize)]
+struct MrpackHashes {
+    sha1: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MrpackEnv {
+    client: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MrpackFile {
+    path: String,
+    hashes: Option<MrpackHashes>,
+    env: Option<MrpackEnv>,
+    downloads: Vec<String>,
+    #[serde(default)]
+    file_size: u64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MrpackIndex {
+    name: String,
+    #[serde(default)]
+    summary: String,
+    #[serde(default)]
+    version_id: String,
+    #[serde(default)]
+    files: Vec<MrpackFile>,
+    #[serde(default)]
+    dependencies: HashMap<String, String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CfMinecraft {
+    version: String,
+    #[serde(rename = "modLoaders", default)]
+    mod_loaders: Vec<CfModLoader>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CfModLoader {
+    id: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct CfManifestFile {
+    #[serde(rename = "projectID")]
+    project_id: u64,
+    #[serde(rename = "fileID")]
+    file_id: u64,
+}
+
+#[derive(Debug, Deserialize)]
+struct CfManifest {
+    name: String,
+    #[serde(default)]
+    version: String,
+    #[serde(default)]
+    overrides: Option<String>,
+    minecraft: CfMinecraft,
+    #[serde(default)]
+    files: Vec<CfManifestFile>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ShareOnlineMod {
+    name: String,
+    url: String,
+    sha1: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ShareEmbeddedMod {
+    name: String,
+    data: String,
+    sha1: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NebulaSharePayload {
+    v: u32,
+    #[serde(rename = "type")]
+    kind: String,
+    name: String,
+    mc_version: String,
+    loader: String,
+    loader_version: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    mods: Vec<ShareOnlineMod>,
+    #[serde(default)]
+    embedded_mods: Vec<ShareEmbeddedMod>,
+    #[serde(default)]
+    configs: HashMap<String, String>,
+}
+
+fn safe_relative_subpath(raw: &str) -> Option<PathBuf> {
+    let norm = raw.replace('\\', "/");
+    let mut clean = PathBuf::new();
+    for comp in Path::new(&norm).components() {
+        match comp {
+            Component::Normal(p) => clean.push(p),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    if clean.as_os_str().is_empty() {
+        None
+    } else {
+        Some(clean)
+    }
+}
+
+fn sanitize_instance_name(raw: &str, fallback: &str) -> String {
+    let filtered: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.'))
+        .collect();
+    let trimmed = filtered.trim().trim_matches('.').to_string();
+    if trimmed.is_empty() {
+        fallback.to_string()
+    } else {
+        trimmed
+    }
+}
+
+fn allocate_unique_folder(mc_dir: &Path, desired: &str) -> String {
+    let instances_dir = mc_dir.join("instances");
+    let mut candidate = desired.to_string();
+    let mut counter = 1u32;
+    while instances_dir.join(&candidate).exists() {
+        candidate = format!("{desired} ({counter})");
+        counter += 1;
+    }
+    candidate
+}
+
+fn detect_mrpack_loader(deps: &HashMap<String, String>) -> (String, String, String) {
+    let mc_ver = deps
+        .get("minecraft")
+        .cloned()
+        .unwrap_or_else(|| "1.21.1".to_string());
+    if let Some(v) = deps.get("fabric-loader") {
+        (mc_ver, "fabric".to_string(), v.clone())
+    } else if let Some(v) = deps.get("quilt-loader") {
+        (mc_ver, "quilt".to_string(), v.clone())
+    } else if let Some(v) = deps.get("neoforge") {
+        (mc_ver, "neoforge".to_string(), v.clone())
+    } else if let Some(v) = deps.get("forge") {
+        (mc_ver, "forge".to_string(), v.clone())
+    } else {
+        (mc_ver, "vanilla".to_string(), String::new())
+    }
+}
+
+pub async fn install_mrpack_bytes(
+    mc_dir: &Path,
+    zip_bytes: &[u8],
+    custom_name: Option<&str>,
+    source_project_id: Option<&str>,
+    source_version_id: Option<&str>,
+) -> Result<ModpackImportResult, String> {
+    let entries = read_zip_entries_bytes(zip_bytes)?;
+    let idx_entry = entries
+        .iter()
+        .find(|e| e.path == "modrinth.index.json")
+        .ok_or_else(|| "El archivo .mrpack no contiene modrinth.index.json.".to_string())?;
+    let index: MrpackIndex = serde_json::from_slice(&idx_entry.data)
+        .map_err(|e| format!("modrinth.index.json inválido: {e}"))?;
+
+    let (mc_version, loader, loader_version) = detect_mrpack_loader(&index.dependencies);
+    let base_name = sanitize_instance_name(
+        custom_name.unwrap_or(&index.name),
+        "Modrinth Modpack",
+    );
+    let folder = allocate_unique_folder(mc_dir, &base_name);
+    let inst_dir = mc_dir.join("instances").join(&folder);
+    fs::create_dir_all(inst_dir.join("mods"))
+        .await
+        .map_err(|e| format!("Error creando instancia {}: {e}", inst_dir.display()))?;
+
+    let mut extracted_overrides = 0usize;
+    for entry in &entries {
+        let rel = entry
+            .path
+            .strip_prefix("overrides/")
+            .or_else(|| entry.path.strip_prefix("client-overrides/"));
+        if let Some(sub) = rel {
+            if let Some(safe) = safe_relative_subpath(sub) {
+                let dest = inst_dir.join(safe);
+                if let Some(parent) = dest.parent() {
+                    let _ = fs::create_dir_all(parent).await;
+                }
+                fs::write(&dest, &entry.data)
+                    .await
+                    .map_err(|e| format!("Error extrayendo override {}: {e}", dest.display()))?;
+                extracted_overrides += 1;
+            }
+        }
+    }
+
+    let client = build_http_client()?;
+    let dl_tasks: Vec<(PathBuf, Vec<String>, Option<String>, Option<u64>)> = index
+        .files
+        .iter()
+        .filter(|f| {
+            f.env
+                .as_ref()
+                .and_then(|e| e.client.as_deref())
+                .map(|c| c != "unsupported")
+                .unwrap_or(true)
+        })
+        .filter_map(|f| {
+            let safe = safe_relative_subpath(&f.path)?;
+            Some((
+                inst_dir.join(safe),
+                f.downloads.clone(),
+                f.hashes.as_ref().and_then(|h| h.sha1.clone()),
+                if f.file_size > 0 { Some(f.file_size) } else { None },
+            ))
+        })
+        .collect();
+
+    let mut warnings = Vec::new();
+    let results: Vec<Result<(), String>> = stream::iter(dl_tasks.into_iter().map(
+        |(dest, urls, sha1, size)| {
+            let client = client.clone();
+            async move {
+                let mut last_err = String::new();
+                for url in &urls {
+                    match download_verified_file(&client, url, &dest, sha1.as_deref(), size).await {
+                        Ok(_) => return Ok(()),
+                        Err(e) => last_err = e,
+                    }
+                }
+                Err(format!(
+                    "No se pudo descargar {}: {}",
+                    dest.file_name().and_then(|n| n.to_str()).unwrap_or("archivo"),
+                    last_err
+                ))
+            }
+        },
+    ))
+    .buffer_unordered(6)
+    .collect()
+    .await;
+
+    let mut downloaded_mods = 0usize;
+    for r in results {
+        match r {
+            Ok(()) => downloaded_mods += 1,
+            Err(e) => warnings.push(e),
+        }
+    }
+
+    if loader != "vanilla" && !loader_version.is_empty() {
+        if let Err(e) = ensure_loader_profile_json(mc_dir, &loader, &mc_version, &loader_version).await {
+            warnings.push(format!(
+                "Loader {loader} {loader_version} pendiente de instalar al lanzar: {e}"
+            ));
+        }
+    }
+
+    let inst_meta = serde_json::json!({
+        "name": folder,
+        "folderName": folder,
+        "mcVersion": mc_version,
+        "loader": loader,
+        "loaderVersion": loader_version,
+        "description": index.summary,
+        "source": "modrinth",
+        "projectId": source_project_id.unwrap_or(""),
+        "versionId": source_version_id.unwrap_or(""),
+        "versionNumber": index.version_id,
+        "totalPlaytimeMinutes": 0
+    });
+    fs::write(
+        inst_dir.join("instance.json"),
+        serde_json::to_string_pretty(&inst_meta).unwrap_or_default(),
+    )
+    .await
+    .map_err(|e| format!("Error guardando instance.json: {e}"))?;
+
+    Ok(ModpackImportResult {
+        format: "mrpack".to_string(),
+        instance_folder: folder.clone(),
+        name: folder,
+        mc_version,
+        loader,
+        loader_version,
+        downloaded_mods,
+        extracted_overrides,
+        pending_proxy_cf_files: 0,
+        warnings,
+    })
+}
+
+pub async fn install_curseforge_zip_bytes(
+    mc_dir: &Path,
+    zip_bytes: &[u8],
+    custom_name: Option<&str>,
+) -> Result<ModpackImportResult, String> {
+    let entries = read_zip_entries_bytes(zip_bytes)?;
+    let manifest_entry = entries
+        .iter()
+        .find(|e| e.path == "manifest.json" || e.path.ends_with("/manifest.json"))
+        .ok_or_else(|| "El ZIP no contiene manifest.json de CurseForge válido.".to_string())?;
+    let manifest: CfManifest = serde_json::from_slice(&manifest_entry.data)
+        .map_err(|e| format!("manifest.json de CurseForge inválido: {e}"))?;
+
+    let mc_version = manifest.minecraft.version;
+    let loader_id = manifest
+        .minecraft
+        .mod_loaders
+        .first()
+        .map(|l| l.id.clone())
+        .unwrap_or_default();
+    let loader_low = loader_id.to_lowercase();
+    let (loader, loader_version) = if let Some(v) = loader_low.strip_prefix("fabric-") {
+        ("fabric".to_string(), v.to_string())
+    } else if let Some(v) = loader_low.strip_prefix("quilt-") {
+        ("quilt".to_string(), v.to_string())
+    } else if let Some(v) = loader_low.strip_prefix("neoforge-") {
+        ("neoforge".to_string(), v.to_string())
+    } else if let Some(v) = loader_low.strip_prefix("forge-") {
+        ("forge".to_string(), v.to_string())
+    } else {
+        ("vanilla".to_string(), String::new())
+    };
+
+    let base_name = sanitize_instance_name(
+        custom_name.unwrap_or(&manifest.name),
+        "CurseForge Modpack",
+    );
+    let folder = allocate_unique_folder(mc_dir, &base_name);
+    let inst_dir = mc_dir.join("instances").join(&folder);
+    fs::create_dir_all(inst_dir.join("mods"))
+        .await
+        .map_err(|e| format!("Error creando instancia {}: {e}", inst_dir.display()))?;
+
+    let overrides_prefix = format!(
+        "{}/",
+        manifest
+            .overrides
+            .as_deref()
+            .unwrap_or("overrides")
+            .trim_matches('/')
+    );
+    let mut extracted_overrides = 0usize;
+    let mut bundled_mods = 0usize;
+    for entry in &entries {
+        if let Some(sub) = entry.path.strip_prefix(&overrides_prefix) {
+            if let Some(safe) = safe_relative_subpath(sub) {
+                let dest = inst_dir.join(safe);
+                if let Some(parent) = dest.parent() {
+                    let _ = fs::create_dir_all(parent).await;
+                }
+                fs::write(&dest, &entry.data)
+                    .await
+                    .map_err(|e| format!("Error extrayendo {}: {e}", dest.display()))?;
+                extracted_overrides += 1;
+            }
+        } else if entry.path.starts_with("mods/") && entry.path.ends_with(".jar") {
+            if let Some(safe) = safe_relative_subpath(&entry.path) {
+                let dest = inst_dir.join(safe);
+                if let Some(parent) = dest.parent() {
+                    let _ = fs::create_dir_all(parent).await;
+                }
+                fs::write(&dest, &entry.data)
+                    .await
+                    .map_err(|e| format!("Error extrayendo mod {}: {e}", dest.display()))?;
+                bundled_mods += 1;
+            }
+        }
+    }
+
+    let mut warnings = Vec::new();
+    let pending_cf = manifest.files.len();
+    if pending_cf > 0 {
+        let preview: Vec<String> = manifest
+            .files
+            .iter()
+            .take(5)
+            .map(|f| format!("{}/{}", f.project_id, f.file_id))
+            .collect();
+        warnings.push(format!(
+            "{pending_cf} mod(s) referenciados por CurseForge requieren el proxy remoto futuro (sin API key en el cliente). Ejemplos: {}.",
+            preview.join(", ")
+        ));
+    }
+
+    let inst_meta = serde_json::json!({
+        "name": folder,
+        "folderName": folder,
+        "mcVersion": mc_version,
+        "loader": loader,
+        "loaderVersion": loader_version,
+        "description": format!("Importado localmente desde CurseForge ZIP ({}).", manifest.name),
+        "source": "curseforge-local",
+        "versionNumber": manifest.version,
+        "totalPlaytimeMinutes": 0
+    });
+    fs::write(
+        inst_dir.join("instance.json"),
+        serde_json::to_string_pretty(&inst_meta).unwrap_or_default(),
+    )
+    .await
+    .map_err(|e| format!("Error guardando instance.json: {e}"))?;
+
+    Ok(ModpackImportResult {
+        format: "curseforge-zip".to_string(),
+        instance_folder: folder.clone(),
+        name: folder,
+        mc_version,
+        loader,
+        loader_version,
+        downloaded_mods: bundled_mods,
+        extracted_overrides,
+        pending_proxy_cf_files: pending_cf,
+        warnings,
+    })
+}
+
+pub async fn import_local_modpack_path(
+    mc_dir: &Path,
+    file_path: &str,
+    custom_name: Option<&str>,
+) -> Result<ModpackImportResult, String> {
+    let p = Path::new(file_path.trim());
+    if !p.is_file() {
+        return Err(format!("No se encontró el archivo '{}'.", p.display()));
+    }
+    let bytes = fs::read(p)
+        .await
+        .map_err(|e| format!("No se pudo leer '{}': {e}", p.display()))?;
+    import_local_modpack_bytes(mc_dir, &bytes, custom_name).await
+}
+
+pub async fn import_local_modpack_bytes(
+    mc_dir: &Path,
+    bytes: &[u8],
+    custom_name: Option<&str>,
+) -> Result<ModpackImportResult, String> {
+    let entries = read_zip_entries_bytes(bytes)?;
+    if entries.iter().any(|e| e.path == "modrinth.index.json") {
+        install_mrpack_bytes(mc_dir, bytes, custom_name, None, None).await
+    } else if entries
+        .iter()
+        .any(|e| e.path == "manifest.json" || e.path.ends_with("/manifest.json"))
+    {
+        install_curseforge_zip_bytes(mc_dir, bytes, custom_name).await
+    } else {
+        Err("El paquete no contiene modrinth.index.json (.mrpack) ni manifest.json (CurseForge ZIP).".to_string())
+    }
+}
+
+pub async fn install_modrinth_modpack(
+    mc_dir: &Path,
+    project_id: &str,
+    version_id: Option<&str>,
+    custom_name: Option<&str>,
+) -> Result<ModpackImportResult, String> {
+    let selected_ver = match version_id.map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        Some(vid) => get_modrinth_version_by_id(vid).await?,
+        None => {
+            let versions = get_modrinth_project_versions(project_id, None, None).await?;
+            versions
+                .into_iter()
+                .find(|v| v.version_type == "release")
+                .ok_or_else(|| "No se encontró versión release del modpack en Modrinth.".to_string())?
+        }
+    };
+    let file = selected_ver
+        .files
+        .iter()
+        .find(|f| f.filename.ends_with(".mrpack"))
+        .or_else(|| selected_ver.files.first())
+        .ok_or_else(|| "La versión del modpack no incluye archivo .mrpack.".to_string())?;
+
+    let client = build_http_client()?;
+    let temp_dir = mc_dir.join(".nebula-launcher").join("temp");
+    let mrpack_path = temp_dir.join(format!("modpack-{}.mrpack", selected_ver.id));
+    let _ = download_verified_file(
+        &client,
+        &file.url,
+        &mrpack_path,
+        file.sha1.as_deref(),
+        if file.size > 0 { Some(file.size) } else { None },
+    )
+    .await?;
+    let bytes = fs::read(&mrpack_path)
+        .await
+        .map_err(|e| format!("Error leyendo .mrpack descargado: {e}"))?;
+    let _ = fs::remove_file(&mrpack_path).await;
+
+    install_mrpack_bytes(
+        mc_dir,
+        &bytes,
+        custom_name,
+        Some(project_id),
+        Some(&selected_ver.id),
+    )
+    .await
+}
+
+fn collect_zip_dir_recursive(base: &Path, dir: &Path, prefix: &str, out: &mut Vec<ZipWriteEntry>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in rd.flatten() {
+        let p = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name == ".quarantine" || name == "saves" || name == "logs" || name == "crash-reports" {
+            continue;
+        }
+        let rel = if prefix.is_empty() {
+            name
+        } else {
+            format!("{prefix}/{name}")
+        };
+        if p.is_dir() {
+            collect_zip_dir_recursive(base, &p, &rel, out);
+        } else if let Ok(data) = std::fs::read(&p) {
+            out.push(ZipWriteEntry { path: rel, data });
+        }
+    }
+}
+
+pub async fn export_instance_zip(
+    mc_dir: &Path,
+    instance_folder: &str,
+) -> Result<ExportInstanceZipResult, String> {
+    let safe = validate_instance_folder(instance_folder)?;
+    let inst_dir = mc_dir.join("instances").join(&safe);
+    if !inst_dir.is_dir() {
+        return Err(format!("La instancia '{safe}' no existe en el sandbox."));
+    }
+
+    let exports_dir = mc_dir.join(".nebula-launcher").join("exports");
+    let out_path = exports_dir.join(format!("{safe}-portable.zip"));
+
+    let res = tokio::task::spawn_blocking(move || -> Result<ExportInstanceZipResult, String> {
+        let mut entries = Vec::new();
+        for top in ["instance.json", "mods", "config", "resourcepacks", "shaderpacks"] {
+            let p = inst_dir.join(top);
+            if p.is_file() {
+                if let Ok(data) = std::fs::read(&p) {
+                    entries.push(ZipWriteEntry {
+                        path: top.to_string(),
+                        data,
+                    });
+                }
+            } else if p.is_dir() {
+                collect_zip_dir_recursive(&inst_dir, &p, top, &mut entries);
+            }
+        }
+        let bytes = build_zip_bytes(&entries)?;
+        std::fs::create_dir_all(&exports_dir)
+            .map_err(|e| format!("Error creando carpeta exports: {e}"))?;
+        std::fs::write(&out_path, &bytes)
+            .map_err(|e| format!("Error escribiendo ZIP exportado: {e}"))?;
+        Ok(ExportInstanceZipResult {
+            output_path: out_path.to_string_lossy().replace('\\', "/"),
+            entries_count: entries.len(),
+            size_bytes: bytes.len() as u64,
+        })
+    })
+    .await
+    .map_err(|e| format!("Error exportando instancia: {e}"))??;
+
+    Ok(res)
+}
+
+fn collect_configs_for_share(dir: &Path, rel: &str, out: &mut HashMap<String, String>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in rd.flatten() {
+        let p = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let rpath = if rel.is_empty() { name } else { format!("{rel}/{name}") };
+        if p.is_dir() {
+            collect_configs_for_share(&p, &rpath, out);
+        } else if let Ok(meta) = entry.metadata() {
+            if meta.len() < 60_000 {
+                if let Ok(text) = std::fs::read_to_string(&p) {
+                    out.insert(rpath, text);
+                }
+            }
+        }
+    }
+}
+
+pub fn encode_inline_share_code(raw_json: &str) -> Result<String, String> {
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::default());
+    enc.write_all(raw_json.as_bytes())
+        .map_err(|e| format!("Error comprimiendo share code: {e}"))?;
+    let compressed = enc
+        .finish()
+        .map_err(|e| format!("Error cerrando stream zlib: {e}"))?;
+    Ok(format!("NEBULA:{}", BASE64_STD.encode(compressed)))
+}
+
+pub fn decode_inline_share_code(code: &str) -> Result<String, String> {
+    let b64 = code.strip_prefix("NEBULA:").unwrap_or(code).trim();
+    let compressed = BASE64_STD
+        .decode(b64)
+        .map_err(|e| format!("Base64 de share code inválido: {e}"))?;
+    let mut dec = ZlibDecoder::new(compressed.as_slice());
+    let mut out = String::new();
+    dec.read_to_string(&mut out)
+        .map_err(|e| format!("No se pudo descomprimir share code: {e}"))?;
+    Ok(out)
+}
+
+pub async fn generate_share_code(
+    mc_dir: &Path,
+    instance_folder: &str,
+) -> Result<ShareCodeResult, String> {
+    let safe = validate_instance_folder(instance_folder)?;
+    let inst_dir = mc_dir.join("instances").join(&safe);
+    if !inst_dir.is_dir() {
+        return Err(format!("No existe la instancia '{safe}'."));
+    }
+
+    let inst_json: serde_json::Value = fs::read_to_string(inst_dir.join("instance.json"))
+        .await
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+
+    let mods_dir = inst_dir.join("mods");
+    let mut hash_to_file: HashMap<String, (String, PathBuf, u64)> = HashMap::new();
+    if let Ok(mut rd) = fs::read_dir(&mods_dir).await {
+        while let Ok(Some(entry)) = rd.next_entry().await {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.ends_with(".jar") && !name.ends_with(".disabled") {
+                if let Ok(bytes) = fs::read(entry.path()).await {
+                    let sha1 = compute_sha1_bytes(&bytes);
+                    hash_to_file.insert(sha1, (name, entry.path(), bytes.len() as u64));
+                }
+            }
+        }
+    }
+
+    let hashes: Vec<String> = hash_to_file.keys().cloned().collect();
+    let found_online = lookup_modrinth_by_sha1(&hashes).await.unwrap_or_default();
+
+    let mut online_mods = Vec::new();
+    let mut embedded_mods = Vec::new();
+    let mut embedded_bytes_total = 0u64;
+
+    for (sha1, (name, path, sz)) in hash_to_file {
+        if let Some(entry) = found_online.get(&sha1) {
+            online_mods.push(ShareOnlineMod {
+                name,
+                url: entry.url.clone(),
+                sha1,
+            });
+        } else if sz < 2 * 1024 * 1024 && embedded_bytes_total + sz < 4 * 1024 * 1024 {
+            if let Ok(data) = fs::read(&path).await {
+                embedded_mods.push(ShareEmbeddedMod {
+                    name,
+                    data: BASE64_STD.encode(data),
+                    sha1,
+                });
+                embedded_bytes_total += sz;
+            }
+        }
+    }
+
+    let mut configs = HashMap::new();
+    let cfg_dir = inst_dir.join("config");
+    if cfg_dir.is_dir() {
+        let cfg_clone = cfg_dir.clone();
+        configs = tokio::task::spawn_blocking(move || {
+            let mut m = HashMap::new();
+            collect_configs_for_share(&cfg_clone, "", &mut m);
+            m
+        })
+        .await
+        .unwrap_or_default();
+    }
+
+    let name = inst_json
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or(&safe)
+        .to_string();
+    let payload = NebulaSharePayload {
+        v: 2,
+        kind: "nebula-share-package".to_string(),
+        name: name.clone(),
+        mc_version: inst_json
+            .get("mcVersion")
+            .and_then(|v| v.as_str())
+            .unwrap_or("1.21.1")
+            .to_string(),
+        loader: inst_json
+            .get("loader")
+            .and_then(|v| v.as_str())
+            .unwrap_or("fabric")
+            .to_string(),
+        loader_version: inst_json
+            .get("loaderVersion")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        description: inst_json
+            .get("description")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        mods: online_mods,
+        embedded_mods,
+        configs,
+    };
+
+    let raw_json = serde_json::to_string(&payload)
+        .map_err(|e| format!("Error serializando share code: {e}"))?;
+
+    let client = build_http_client()?;
+    let bytebin_res = client
+        .post(format!("{BYTEBIN_BASE}/post"))
+        .header("Content-Type", "application/json")
+        .body(raw_json.clone())
+        .send()
+        .await;
+
+    let (code, source) = match bytebin_res {
+        Ok(resp) if resp.status().is_success() => {
+            if let Ok(body) = resp.json::<serde_json::Value>().await {
+                if let Some(key) = body.get("key").and_then(|k| k.as_str()) {
+                    (format!("NEBULA-{key}"), "bytebin".to_string())
+                } else {
+                    (encode_inline_share_code(&raw_json)?, "inline-deflate".to_string())
+                }
+            } else {
+                (encode_inline_share_code(&raw_json)?, "inline-deflate".to_string())
+            }
+        }
+        _ => (encode_inline_share_code(&raw_json)?, "inline-deflate".to_string()),
+    };
+
+    Ok(ShareCodeResult {
+        code,
+        source,
+        name,
+        online_mods: payload.mods.len(),
+        embedded_mods: payload.embedded_mods.len(),
+        config_files: payload.configs.len(),
+    })
+}
+
+pub async fn redeem_share_code(
+    mc_dir: &Path,
+    raw_code: &str,
+) -> Result<ModpackImportResult, String> {
+    let trimmed = raw_code.trim();
+    if trimmed.is_empty() {
+        return Err("Ingresa un código NEBULA-... o NEBULA:...".to_string());
+    }
+    if trimmed.to_lowercase().contains("curseforge.com/minecraft/") {
+        return Err("Los enlaces compartidos de CurseForge requieren el proxy propio futuro (sin API key en el cliente).".to_string());
+    }
+
+    let raw_json = if trimmed.starts_with("NEBULA:") {
+        decode_inline_share_code(trimmed)?
+    } else {
+        let key = trimmed
+            .strip_prefix("NEBULA-")
+            .or_else(|| trimmed.split("bytebin.lucko.me/").nth(1))
+            .unwrap_or(trimmed)
+            .trim();
+        if key.is_empty() || key.contains('/') || key.contains("..") {
+            return Err("Código NEBULA inválido.".to_string());
+        }
+        let client = build_http_client()?;
+        let resp = client
+            .get(format!("{BYTEBIN_BASE}/{key}"))
+            .send()
+            .await
+            .map_err(|e| format!("Error consultando bytebin: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(format!(
+                "Código 'NEBULA-{key}' no encontrado en bytebin (HTTP {}).",
+                resp.status()
+            ));
+        }
+        resp.text()
+            .await
+            .map_err(|e| format!("Error leyendo respuesta de bytebin: {e}"))?
+    };
+
+    let payload: NebulaSharePayload = serde_json::from_str(&raw_json)
+        .map_err(|e| format!("El contenido del share code es inválido: {e}"))?;
+
+    let base_name = sanitize_instance_name(&payload.name, "Nebula Share");
+    let folder = allocate_unique_folder(mc_dir, &base_name);
+    let inst_dir = mc_dir.join("instances").join(&folder);
+    let mods_dir = inst_dir.join("mods");
+    fs::create_dir_all(&mods_dir)
+        .await
+        .map_err(|e| format!("Error creando instancia {}: {e}", inst_dir.display()))?;
+
+    let mut extracted_overrides = 0usize;
+    for (rel, content) in &payload.configs {
+        if let Some(safe) = safe_relative_subpath(rel) {
+            let dest = inst_dir.join("config").join(safe);
+            if let Some(parent) = dest.parent() {
+                let _ = fs::create_dir_all(parent).await;
+            }
+            if fs::write(&dest, content).await.is_ok() {
+                extracted_overrides += 1;
+            }
+        }
+    }
+
+    let mut downloaded_mods = 0usize;
+    let mut warnings = Vec::new();
+    let client = build_http_client()?;
+
+    for m in &payload.mods {
+        if let Some(safe) = safe_relative_subpath(&m.name) {
+            let dest = mods_dir.join(safe);
+            match download_verified_file(&client, &m.url, &dest, Some(&m.sha1), None).await {
+                Ok(_) => downloaded_mods += 1,
+                Err(e) => warnings.push(format!("Mod {} falló: {e}", m.name)),
+            }
+        }
+    }
+
+    for em in &payload.embedded_mods {
+        if let Some(safe) = safe_relative_subpath(&em.name) {
+            if let Ok(bytes) = BASE64_STD.decode(&em.data) {
+                let actual = compute_sha1_bytes(&bytes);
+                if actual.eq_ignore_ascii_case(&em.sha1) {
+                    if fs::write(mods_dir.join(safe), bytes).await.is_ok() {
+                        downloaded_mods += 1;
+                    }
+                } else {
+                    warnings.push(format!("SHA-1 inválido en mod incrustado {}", em.name));
+                }
+            }
+        }
+    }
+
+    if payload.loader != "vanilla" && !payload.loader_version.is_empty() {
+        if let Err(e) = ensure_loader_profile_json(
+            mc_dir,
+            &payload.loader,
+            &payload.mc_version,
+            &payload.loader_version,
+        )
+        .await
+        {
+            warnings.push(format!(
+                "Loader {} {} pendiente de instalar al lanzar: {e}",
+                payload.loader, payload.loader_version
+            ));
+        }
+    }
+
+    let inst_meta = serde_json::json!({
+        "name": folder,
+        "folderName": folder,
+        "mcVersion": payload.mc_version,
+        "loader": payload.loader,
+        "loaderVersion": payload.loader_version,
+        "description": payload.description,
+        "source": "nebula-share",
+        "totalPlaytimeMinutes": 0
+    });
+    fs::write(
+        inst_dir.join("instance.json"),
+        serde_json::to_string_pretty(&inst_meta).unwrap_or_default(),
+    )
+    .await
+    .map_err(|e| format!("Error guardando instance.json: {e}"))?;
+
+    Ok(ModpackImportResult {
+        format: "nebula-share".to_string(),
+        instance_folder: folder.clone(),
+        name: folder,
+        mc_version: payload.mc_version,
+        loader: payload.loader,
+        loader_version: payload.loader_version,
+        downloaded_mods,
+        extracted_overrides,
+        pending_proxy_cf_files: 0,
+        warnings,
+    })
+}
+
+fn validate_mod_filename(name: &str) -> Result<String, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed.contains("..")
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains(':')
+    {
+        return Err(format!("Nombre de mod inválido: '{name}'"));
+    }
+    Ok(trimmed.to_string())
+}
+
+pub async fn list_instance_mods(
+    mc_dir: &Path,
+    instance_folder: &str,
+) -> Result<Vec<InstalledModEntry>, String> {
+    let safe_folder = validate_instance_folder(instance_folder)?;
+    let mods_dir = mc_dir.join("instances").join(&safe_folder).join("mods");
+    if !mods_dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut rd = fs::read_dir(&mods_dir)
+        .await
+        .map_err(|e| format!("Error leyendo mods/: {e}"))?;
+    let mut out = Vec::new();
+    while let Ok(Some(entry)) = rd.next_entry().await {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        let enabled = if name.ends_with(".jar") {
+            true
+        } else if name.ends_with(".jar.disabled") {
+            false
+        } else {
+            continue;
+        };
+        let size_bytes = entry.metadata().await.map(|m| m.len()).unwrap_or(0);
+        let sha1 = fs::read(&p)
+            .await
+            .map(|b| compute_sha1_bytes(&b))
+            .unwrap_or_default();
+        out.push(InstalledModEntry {
+            filename: name,
+            enabled,
+            size_bytes,
+            sha1,
+        });
+    }
+    out.sort_by(|a, b| a.filename.to_lowercase().cmp(&b.filename.to_lowercase()));
+    Ok(out)
+}
+
+pub async fn toggle_instance_mod(
+    mc_dir: &Path,
+    instance_folder: &str,
+    filename: &str,
+) -> Result<InstalledModEntry, String> {
+    let safe_folder = validate_instance_folder(instance_folder)?;
+    let safe_file = validate_mod_filename(filename)?;
+    let mods_dir = mc_dir.join("instances").join(&safe_folder).join("mods");
+    let src = mods_dir.join(&safe_file);
+    if !src.is_file() {
+        return Err(format!("No existe el mod '{safe_file}'."));
+    }
+    let (new_name, enabled) = if let Some(stripped) = safe_file.strip_suffix(".disabled") {
+        (stripped.to_string(), true)
+    } else if safe_file.ends_with(".jar") {
+        (format!("{safe_file}.disabled"), false)
+    } else {
+        return Err("Solo se pueden alternar archivos .jar o .jar.disabled.".to_string());
+    };
+    let dst = mods_dir.join(&new_name);
+    fs::rename(&src, &dst)
+        .await
+        .map_err(|e| format!("Error renombrando mod: {e}"))?;
+    let bytes = fs::read(&dst).await.unwrap_or_default();
+    Ok(InstalledModEntry {
+        filename: new_name,
+        enabled,
+        size_bytes: bytes.len() as u64,
+        sha1: compute_sha1_bytes(&bytes),
+    })
+}
+
+pub async fn quarantine_instance_mod(
+    mc_dir: &Path,
+    instance_folder: &str,
+    filename: &str,
+) -> Result<String, String> {
+    let safe_folder = validate_instance_folder(instance_folder)?;
+    let safe_file = validate_mod_filename(filename)?;
+    let mods_dir = mc_dir.join("instances").join(&safe_folder).join("mods");
+    let src = mods_dir.join(&safe_file);
+    if !src.is_file() {
+        return Err(format!("No existe el mod '{safe_file}'."));
+    }
+    let q_dir = mods_dir.join(".quarantine");
+    fs::create_dir_all(&q_dir)
+        .await
+        .map_err(|e| format!("Error creando .quarantine: {e}"))?;
+    let dst = q_dir.join(&safe_file);
+    fs::rename(&src, &dst)
+        .await
+        .map_err(|e| format!("Error moviendo mod a cuarentena: {e}"))?;
+    Ok(dst.to_string_lossy().replace('\\', "/"))
+}
+
+pub async fn delete_instance_mod(
+    mc_dir: &Path,
+    instance_folder: &str,
+    filename: &str,
+) -> Result<(), String> {
+    let safe_folder = validate_instance_folder(instance_folder)?;
+    let safe_file = validate_mod_filename(filename)?;
+    let path = mc_dir
+        .join("instances")
+        .join(&safe_folder)
+        .join("mods")
+        .join(&safe_file);
+    if !path.is_file() {
+        return Err(format!("No existe el mod '{safe_file}'."));
+    }
+    fs::remove_file(&path)
+        .await
+        .map_err(|e| format!("Error eliminando mod: {e}"))
+}
+
+pub async fn delete_instance_in_sandbox(
+    mc_dir: &Path,
+    instance_folder: &str,
+) -> Result<(), String> {
+    let safe_folder = validate_instance_folder(instance_folder)?;
+    let path = mc_dir.join("instances").join(&safe_folder);
+    if !path.is_dir() {
+        return Err(format!("La instancia '{safe_folder}' no existe."));
+    }
+    fs::remove_dir_all(&path)
+        .await
+        .map_err(|e| format!("Error eliminando instancia '{safe_folder}': {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn tmp_dir(tag: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!("nebula_modpacks_{tag}_{nanos}"))
+    }
+
+    #[test]
+    fn share_code_deflate_round_trips() {
+        let json = r#"{"v":2,"type":"nebula-share-package","name":"Galaxia Pack","mcVersion":"1.21.1","loader":"fabric","loaderVersion":"0.20.1"}"#;
+        let code = encode_inline_share_code(json).unwrap();
+        assert!(code.starts_with("NEBULA:"));
+        let decoded = decode_inline_share_code(&code).unwrap();
+        assert_eq!(decoded, json);
+    }
+
+    #[test]
+    fn imports_curseforge_zip_and_blocks_zip_slip_without_api_key() {
+        let sandbox = tmp_dir("cf");
+        let manifest = r#"{
+            "name": "TestCF",
+            "version": "1.0.0",
+            "minecraft": { "version": "1.20.1", "modLoaders": [{ "id": "forge-47.2.0" }] },
+            "files": [{ "projectID": 238222, "fileID": 5100001 }],
+            "overrides": "overrides"
+        }"#;
+        let zip = build_zip_bytes(&[
+            ZipWriteEntry {
+                path: "manifest.json".to_string(),
+                data: manifest.as_bytes().to_vec(),
+            },
+            ZipWriteEntry {
+                path: "overrides/config/jei.toml".to_string(),
+                data: b"enabled = true\n".to_vec(),
+            },
+            ZipWriteEntry {
+                path: "mods/bundled.jar".to_string(),
+                data: b"fakejar".to_vec(),
+            },
+        ])
+        .unwrap();
+
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let res = rt
+            .block_on(install_curseforge_zip_bytes(&sandbox, &zip, None))
+            .unwrap();
+        assert_eq!(res.format, "curseforge-zip");
+        assert_eq!(res.loader, "forge");
+        assert_eq!(res.loader_version, "47.2.0");
+        assert_eq!(res.downloaded_mods, 1);
+        assert_eq!(res.extracted_overrides, 1);
+        assert_eq!(res.pending_proxy_cf_files, 1);
+        assert!(sandbox.join("instances/TestCF/config/jei.toml").is_file());
+        assert!(sandbox.join("instances/TestCF/mods/bundled.jar").is_file());
+
+        let _ = std::fs::remove_dir_all(&sandbox);
+    }
+
+    #[test]
+    fn manages_mods_toggle_quarantine_and_delete() {
+        let sandbox = tmp_dir("mods");
+        let mods_dir = sandbox.join("instances/PackA/mods");
+        std::fs::create_dir_all(&mods_dir).unwrap();
+        std::fs::write(mods_dir.join("sodium.jar"), b"abc123").unwrap();
+
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let list = rt.block_on(list_instance_mods(&sandbox, "PackA")).unwrap();
+        assert_eq!(list.len(), 1);
+        assert!(list[0].enabled);
+
+        let toggled = rt
+            .block_on(toggle_instance_mod(&sandbox, "PackA", "sodium.jar"))
+            .unwrap();
+        assert!(!toggled.enabled);
+        assert_eq!(toggled.filename, "sodium.jar.disabled");
+
+        let q = rt
+            .block_on(quarantine_instance_mod(
+                &sandbox,
+                "PackA",
+                "sodium.jar.disabled",
+            ))
+            .unwrap();
+        assert!(q.contains(".quarantine"));
+        assert!(rt.block_on(list_instance_mods(&sandbox, "PackA")).unwrap().is_empty());
+
+        let _ = std::fs::remove_dir_all(&sandbox);
+    }
+}

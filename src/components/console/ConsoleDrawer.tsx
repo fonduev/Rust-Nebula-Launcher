@@ -20,6 +20,107 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+interface ParsedConsoleLine {
+  key: string;
+  stream: string;
+  level: string | null;
+  text: string;
+}
+
+function formatLog4jTime(tsRaw: string | null): string {
+  if (!tsRaw) return "";
+  const ms = Number(tsRaw);
+  if (!Number.isFinite(ms)) return "";
+  const d = new Date(ms);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
+}
+
+function parseLog4jEvents(logs: GameLogEvent[], showRawXml: boolean): ParsedConsoleLine[] {
+  if (showRawXml) {
+    return logs.map((entry, idx) => ({
+      key: `${entry.timestampMs}-${idx}`,
+      stream: entry.stream,
+      level: null,
+      text: entry.line,
+    }));
+  }
+
+  const out: ParsedConsoleLine[] = [];
+  let inEvent = false;
+  let eventHeader = "";
+  let eventStream = "stdout";
+  let eventTs = 0;
+  let messageBuf = "";
+
+  const flushEvent = (idx: number) => {
+    const logger = eventHeader.match(/logger="([^"]*)"/)?.[1] ?? "";
+    const level = eventHeader.match(/level="([^"]*)"/)?.[1] ?? "INFO";
+    const thread = eventHeader.match(/thread="([^"]*)"/)?.[1] ?? "main";
+    const ts = formatLog4jTime(eventHeader.match(/timestamp="([^"]*)"/)?.[1] ?? null);
+    const cleaned = messageBuf
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+      .replace(/<\/?log4j:Message>/g, "")
+      .replace(/<\/log4j:Event>/g, "")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&")
+      .trim();
+    if (cleaned) {
+      const shortLogger = logger.includes(".") ? logger.split(".").pop() : logger;
+      const prefix = `${ts ? `[${ts}] ` : ""}[${thread}/${level}]${shortLogger ? ` (${shortLogger})` : ""}`;
+      out.push({
+        key: `${eventTs}-xml-${idx}`,
+        stream: level === "ERROR" || level === "FATAL" ? "stderr" : eventStream,
+        level,
+        text: `${prefix} ${cleaned}`,
+      });
+    }
+    inEvent = false;
+    eventHeader = "";
+    messageBuf = "";
+  };
+
+  logs.forEach((entry, idx) => {
+    const trimmed = entry.line.trim();
+    if (trimmed.includes("<log4j:Event")) {
+      inEvent = true;
+      eventHeader = trimmed;
+      eventStream = entry.stream;
+      eventTs = entry.timestampMs;
+      messageBuf = trimmed.includes("<log4j:Message>") ? trimmed.slice(trimmed.indexOf("<log4j:Message>")) : "";
+      if (trimmed.includes("</log4j:Event>")) {
+        flushEvent(idx);
+      }
+      return;
+    }
+
+    if (inEvent) {
+      if (trimmed.includes("</log4j:Event>")) {
+        flushEvent(idx);
+      } else {
+        messageBuf += (messageBuf ? "\n" : "") + entry.line;
+      }
+      return;
+    }
+
+    if (trimmed.startsWith("<log4j:") || trimmed.startsWith("</log4j:")) {
+      return;
+    }
+
+    out.push({
+      key: `${entry.timestampMs}-${idx}`,
+      stream: entry.stream,
+      level: null,
+      text: entry.line,
+    });
+  });
+
+  return out;
+}
+
 export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
   open,
   onClose,
@@ -33,16 +134,19 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
   const [filterText, setFilterText] = useState("");
   const [streamFilter, setStreamFilter] = useState<"all" | "stdout" | "stderr" | "system">("all");
   const [autoScroll, setAutoScroll] = useState(true);
+  const [showRawXml, setShowRawXml] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const parsedLogs = useMemo(() => parseLog4jEvents(logs, showRawXml), [logs, showRawXml]);
 
   const filteredLogs = useMemo(() => {
     const q = filterText.trim().toLowerCase();
-    return logs.filter((item) => {
+    return parsedLogs.filter((item) => {
       if (streamFilter !== "all" && item.stream !== streamFilter) return false;
-      if (q && !item.line.toLowerCase().includes(q)) return false;
+      if (q && !item.text.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [logs, filterText, streamFilter]);
+  }, [parsedLogs, filterText, streamFilter]);
 
   useEffect(() => {
     if (!open || !autoScroll) return;
@@ -170,6 +274,18 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
 
             <button
               type="button"
+              onClick={() => setShowRawXml((v) => !v)}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
+                showRawXml
+                  ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                  : "border-white/10 bg-white/5 text-slate-400"
+              }`}
+            >
+              XML crudo
+            </button>
+
+            <button
+              type="button"
               onClick={() => setAutoScroll((v) => !v)}
               className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
                 autoScroll
@@ -202,20 +318,22 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
               No hay líneas registradas todavía. Lanza Minecraft Vanilla para ver stdout/stderr en tiempo real.
             </div>
           ) : (
-            filteredLogs.map((entry, idx) => {
+            filteredLogs.map((entry) => {
               const colorClass =
                 entry.stream === "stderr"
                   ? "text-rose-300"
                   : entry.stream === "system"
                     ? "text-violet-300"
-                    : "text-slate-200";
+                    : entry.level === "WARN"
+                      ? "text-amber-200"
+                      : "text-slate-200";
               return (
-                <div key={`${entry.timestampMs}-${idx}`} className="flex gap-2 py-0.5">
+                <div key={entry.key} className="flex gap-2 py-0.5">
                   <span className="shrink-0 text-[10px] uppercase text-slate-500">
                     [{entry.stream}]
                   </span>
                   <span className={`break-all whitespace-pre-wrap ${colorClass}`}>
-                    {entry.line}
+                    {entry.text}
                   </span>
                 </div>
               );

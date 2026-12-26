@@ -405,7 +405,7 @@ pub async fn launch_game_flow(
 
     let effective_version_id = match target.loader.as_str() {
         "vanilla" => target.mc_version.clone(),
-        "fabric" | "quilt" => {
+        "fabric" | "quilt" | "forge" | "neoforge" | "optifine" => {
             let loader_ver = target.loader_version.as_deref().ok_or_else(|| {
                 format!(
                     "La instancia '{}' usa {} pero no define loaderVersion.",
@@ -422,7 +422,7 @@ pub async fn launch_game_flow(
         }
         other => {
             let msg = format!(
-                "El loader '{other}' de '{}' entra en Fase 2 (actualmente Vanilla/Fabric/Quilt).",
+                "El loader '{other}' de '{}' no está soportado aún.",
                 target.instance_folder
             );
             emit_state(&app, &run_id, &target.mc_version, "error", None, &msg);

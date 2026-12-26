@@ -9,15 +9,9 @@ interface PhasePlaceholderViewProps {
 }
 
 const TAB_DETAILS: Record<
-  Exclude<NavTab, "home" | "instances" | "settings">,
+  Exclude<NavTab, "home" | "instances" | "discover" | "settings">,
   { title: string; phase: string; summary: string }
 > = {
-  discover: {
-    title: "Explorar Modpacks, Mods, Texturas y Shaders",
-    phase: "Fase 2",
-    summary:
-      "Buscador nativo directo contra Modrinth API v2, instalador .mrpack/.zip paralelo y contrato preparado para proxy propio de CurseForge (sin API key en binario).",
-  },
   wardrobe: {
     title: "Armario 3D, Ropa y Taller de Skins",
     phase: "Fase 3",
@@ -43,7 +37,7 @@ export const PhasePlaceholderView: React.FC<PhasePlaceholderViewProps> = ({
   sandboxDir,
   onBackHome,
 }) => {
-  if (tab === "home" || tab === "instances" || tab === "settings") return null;
+  if (tab === "home" || tab === "instances" || tab === "discover" || tab === "settings") return null;
   const info = TAB_DETAILS[tab];
 
   return (

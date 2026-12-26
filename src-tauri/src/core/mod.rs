@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod curseforge;
 pub mod discord_rpc;
 pub mod downloader;
 pub mod http;
@@ -7,6 +8,8 @@ pub mod launcher;
 pub mod loaders;
 pub mod manifest;
 pub mod migration;
+pub mod modpacks;
+pub mod modrinth;
 pub mod vault;
 pub mod zip_extract;
 
@@ -162,8 +165,10 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
 
         let loader_low = loader.to_lowercase();
         let is_vanilla = loader_low == "vanilla";
-        let is_supported_phase1 =
-            loader_low == "vanilla" || loader_low == "fabric" || loader_low == "quilt";
+        let is_supported_phase1 = matches!(
+            loader_low.as_str(),
+            "vanilla" | "fabric" | "quilt" | "forge" | "neoforge" | "optifine"
+        );
 
         out.push(SandboxInstance {
             folder_name: folder,
@@ -397,7 +402,7 @@ mod tests {
         let frg = list.iter().find(|i| i.name == "Forge Pack").unwrap();
         assert!(fab.is_supported_phase1);
         assert!(qlt.is_supported_phase1);
-        assert!(!frg.is_supported_phase1);
+        assert!(frg.is_supported_phase1);
 
         let _ = fs::remove_dir_all(&tmp);
     }

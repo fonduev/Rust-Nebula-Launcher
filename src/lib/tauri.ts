@@ -73,16 +73,115 @@ export interface DiscordRpcStatus {
   currentDetails: string;
 }
 
+export type SupportedLoader = "vanilla" | "fabric" | "quilt" | "forge" | "neoforge" | "optifine";
+
 export interface LoaderVersionOption {
   version: string;
   stable: boolean;
+  downloadUrl?: string | null;
+  mirrorUrl?: string | null;
 }
 
 export interface InstallLoaderRequest {
-  loader: "fabric" | "quilt";
+  loader: Exclude<SupportedLoader, "vanilla">;
   mcVersion: string;
   loaderVersion?: string | null;
   instanceName?: string | null;
+}
+
+export interface CurseForgeProxyStatus {
+  configured: boolean;
+  proxyBaseUrl?: string | null;
+  embeddedApiKeyPresent: boolean;
+  statusMessage: string;
+  contractEndpoints: string[];
+}
+
+export interface ModrinthProjectSummary {
+  projectId: string;
+  slug: string;
+  title: string;
+  description: string;
+  projectType: "modpack" | "mod" | "resourcepack" | "shader" | string;
+  author: string;
+  downloads: number;
+  iconUrl?: string | null;
+  latestVersion?: string | null;
+  categories: string[];
+}
+
+export interface ModrinthFileEntry {
+  filename: string;
+  url: string;
+  primary: boolean;
+  size: number;
+  sha1?: string | null;
+}
+
+export interface ModrinthVersionEntry {
+  id: string;
+  projectId: string;
+  name: string;
+  versionNumber: string;
+  versionType: string;
+  datePublished: string;
+  gameVersions: string[];
+  loaders: string[];
+  files: ModrinthFileEntry[];
+}
+
+export interface ModrinthSearchRequest {
+  query: string;
+  projectType: "modpack" | "mod" | "resourcepack" | "shader";
+  mcVersion?: string | null;
+  loader?: string | null;
+  index?: "relevance" | "downloads" | "newest" | "updated";
+  limit?: number;
+}
+
+export interface ModrinthInstallResult {
+  projectId: string;
+  versionId: string;
+  versionNumber: string;
+  fileName: string;
+  targetDir: string;
+  bytes: number;
+  downloaded: boolean;
+}
+
+export interface ModpackImportResult {
+  format: string;
+  instanceFolder: string;
+  name: string;
+  mcVersion: string;
+  loader: string;
+  loaderVersion: string;
+  downloadedMods: number;
+  extractedOverrides: number;
+  pendingProxyCfFiles: number;
+  warnings: string[];
+}
+
+export interface ExportInstanceZipResult {
+  outputPath: string;
+  entriesCount: number;
+  sizeBytes: number;
+}
+
+export interface ShareCodeResult {
+  code: string;
+  source: string;
+  name: string;
+  onlineMods: number;
+  embeddedMods: number;
+  configFiles: number;
+}
+
+export interface InstalledModEntry {
+  filename: string;
+  enabled: boolean;
+  sizeBytes: number;
+  sha1: string;
 }
 
 export interface SandboxInstance {
@@ -320,7 +419,7 @@ export async function createVanillaInstance(
 }
 
 export async function fetchLoaderVersions(
-  loader: "fabric" | "quilt",
+  loader: Exclude<SupportedLoader, "vanilla">,
   mcVersion: string
 ): Promise<LoaderVersionOption[]> {
   return invoke<LoaderVersionOption[]>("fetch_loader_versions_cmd", {
@@ -333,6 +432,118 @@ export async function installLoaderInstance(
   req: InstallLoaderRequest
 ): Promise<SandboxInstance> {
   return invoke<SandboxInstance>("install_loader_instance_cmd", { req });
+}
+
+export async function getCurseForgeProxyStatus(): Promise<CurseForgeProxyStatus> {
+  return invoke<CurseForgeProxyStatus>("get_curseforge_proxy_status");
+}
+
+export async function searchModrinth(
+  req: ModrinthSearchRequest
+): Promise<ModrinthProjectSummary[]> {
+  return invoke<ModrinthProjectSummary[]>("search_modrinth_cmd", { req });
+}
+
+export async function getModrinthVersions(
+  projectId: string,
+  mcVersion?: string | null,
+  loader?: string | null
+): Promise<ModrinthVersionEntry[]> {
+  return invoke<ModrinthVersionEntry[]>("get_modrinth_versions_cmd", {
+    projectId,
+    mcVersion: mcVersion ?? null,
+    loader: loader ?? null,
+  });
+}
+
+export async function installModrinthProject(params: {
+  instanceFolder: string;
+  projectId: string;
+  projectType: "mod" | "resourcepack" | "shader";
+  versionId?: string | null;
+  mcVersion?: string | null;
+  loader?: string | null;
+}): Promise<ModrinthInstallResult> {
+  return invoke<ModrinthInstallResult>("install_modrinth_project_cmd", {
+    instanceFolder: params.instanceFolder,
+    projectId: params.projectId,
+    projectType: params.projectType,
+    versionId: params.versionId ?? null,
+    mcVersion: params.mcVersion ?? null,
+    loader: params.loader ?? null,
+  });
+}
+
+export async function installModrinthModpack(params: {
+  projectId: string;
+  versionId?: string | null;
+  customName?: string | null;
+}): Promise<ModpackImportResult> {
+  return invoke<ModpackImportResult>("install_modrinth_modpack_cmd", {
+    projectId: params.projectId,
+    versionId: params.versionId ?? null,
+    customName: params.customName ?? null,
+  });
+}
+
+export async function importLocalModpackPath(
+  filePath: string,
+  customName?: string | null
+): Promise<ModpackImportResult> {
+  return invoke<ModpackImportResult>("import_local_modpack_path_cmd", {
+    filePath,
+    customName: customName ?? null,
+  });
+}
+
+export async function importLocalModpackBase64(
+  dataBase64: string,
+  customName?: string | null
+): Promise<ModpackImportResult> {
+  return invoke<ModpackImportResult>("import_local_modpack_base64_cmd", {
+    dataBase64,
+    customName: customName ?? null,
+  });
+}
+
+export async function exportInstanceZip(
+  instanceFolder: string
+): Promise<ExportInstanceZipResult> {
+  return invoke<ExportInstanceZipResult>("export_instance_zip_cmd", { instanceFolder });
+}
+
+export async function generateShareCode(instanceFolder: string): Promise<ShareCodeResult> {
+  return invoke<ShareCodeResult>("generate_share_code_cmd", { instanceFolder });
+}
+
+export async function redeemShareCode(code: string): Promise<ModpackImportResult> {
+  return invoke<ModpackImportResult>("redeem_share_code_cmd", { code });
+}
+
+export async function listInstanceMods(instanceFolder: string): Promise<InstalledModEntry[]> {
+  return invoke<InstalledModEntry[]>("list_instance_mods_cmd", { instanceFolder });
+}
+
+export async function toggleInstanceMod(
+  instanceFolder: string,
+  filename: string
+): Promise<InstalledModEntry> {
+  return invoke<InstalledModEntry>("toggle_instance_mod_cmd", { instanceFolder, filename });
+}
+
+export async function quarantineInstanceMod(
+  instanceFolder: string,
+  filename: string
+): Promise<string> {
+  return invoke<string>("quarantine_instance_mod_cmd", { instanceFolder, filename });
+}
+
+export async function deleteInstanceMod(instanceFolder: string, filename: string): Promise<void> {
+  return invoke<void>("delete_instance_mod_cmd", { instanceFolder, filename });
+}
+
+export async function deleteInstance(instanceFolder: string): Promise<void> {
+  return invoke<void>("delete_instance_cmd", { instanceFolder });
 }
 
 export async function launchGame(req: LaunchGameRequest): Promise<LaunchStartedResponse> {

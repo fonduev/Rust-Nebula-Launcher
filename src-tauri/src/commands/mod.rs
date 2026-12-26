@@ -2,6 +2,7 @@ use crate::core::auth::{
     build_accounts_snapshot, remove_account, set_active_account, start_microsoft_pkce_login,
     AccountsSnapshot, AuthFlowState,
 };
+use crate::core::curseforge::{get_default_curseforge_status, CurseForgeProxyStatus};
 use crate::core::discord_rpc::{DiscordRpcManager, DiscordRpcStatus};
 use crate::core::java::{
     check_java_compatibility, detect_installed_javas, JavaCompatibilityReport, JavaRuntime,
@@ -16,6 +17,16 @@ use crate::core::manifest::{fetch_version_manifest_v2, VersionManifestOverview};
 use crate::core::migration::{
     inspect_electron_migration, migrate_from_electron, save_launcher_config,
     ElectronMigrationResult, ElectronMigrationStatus, LauncherConfig,
+};
+use crate::core::modpacks::{
+    delete_instance_in_sandbox, delete_instance_mod, export_instance_zip, generate_share_code,
+    import_local_modpack_bytes, import_local_modpack_path, install_modrinth_modpack,
+    list_instance_mods, quarantine_instance_mod, redeem_share_code, toggle_instance_mod,
+    ExportInstanceZipResult, InstalledModEntry, ModpackImportResult, ShareCodeResult,
+};
+use crate::core::modrinth::{
+    get_modrinth_project_versions, install_modrinth_project_to_instance, search_modrinth,
+    ModrinthInstallResult, ModrinthProjectSummary, ModrinthSearchRequest, ModrinthVersionEntry,
 };
 use crate::core::{
     self, create_vanilla_instance_in_sandbox, resolve_launcher_data_dir, resolve_sandbox_mc_dir,
@@ -206,4 +217,144 @@ pub async fn set_discord_rpc_enabled(
     save_launcher_config(&data_dir, &cfg)?;
     rpc.set_enabled(enabled).await;
     Ok(rpc.status().await)
+}
+
+#[tauri::command]
+pub fn get_curseforge_proxy_status() -> CurseForgeProxyStatus {
+    get_default_curseforge_status()
+}
+
+#[tauri::command]
+pub async fn search_modrinth_cmd(
+    req: ModrinthSearchRequest,
+) -> Result<Vec<ModrinthProjectSummary>, String> {
+    search_modrinth(&req).await
+}
+
+#[tauri::command]
+pub async fn get_modrinth_versions_cmd(
+    project_id: String,
+    mc_version: Option<String>,
+    loader: Option<String>,
+) -> Result<Vec<ModrinthVersionEntry>, String> {
+    get_modrinth_project_versions(&project_id, mc_version.as_deref(), loader.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn install_modrinth_project_cmd(
+    instance_folder: String,
+    project_id: String,
+    project_type: String,
+    version_id: Option<String>,
+    mc_version: Option<String>,
+    loader: Option<String>,
+) -> Result<ModrinthInstallResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    install_modrinth_project_to_instance(
+        &mc_dir,
+        &instance_folder,
+        &project_id,
+        &project_type,
+        version_id.as_deref(),
+        mc_version.as_deref(),
+        loader.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn install_modrinth_modpack_cmd(
+    project_id: String,
+    version_id: Option<String>,
+    custom_name: Option<String>,
+) -> Result<ModpackImportResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    install_modrinth_modpack(&mc_dir, &project_id, version_id.as_deref(), custom_name.as_deref())
+        .await
+}
+
+#[tauri::command]
+pub async fn import_local_modpack_path_cmd(
+    file_path: String,
+    custom_name: Option<String>,
+) -> Result<ModpackImportResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    import_local_modpack_path(&mc_dir, &file_path, custom_name.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn import_local_modpack_base64_cmd(
+    data_base64: String,
+    custom_name: Option<String>,
+) -> Result<ModpackImportResult, String> {
+    use base64::engine::general_purpose::STANDARD as BASE64_STD;
+    use base64::Engine;
+    let mc_dir = resolve_sandbox_mc_dir();
+    let bytes = BASE64_STD
+        .decode(data_base64.trim())
+        .map_err(|e| format!("Datos base64 inválidos: {e}"))?;
+    import_local_modpack_bytes(&mc_dir, &bytes, custom_name.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn export_instance_zip_cmd(
+    instance_folder: String,
+) -> Result<ExportInstanceZipResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    export_instance_zip(&mc_dir, &instance_folder).await
+}
+
+#[tauri::command]
+pub async fn generate_share_code_cmd(
+    instance_folder: String,
+) -> Result<ShareCodeResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    generate_share_code(&mc_dir, &instance_folder).await
+}
+
+#[tauri::command]
+pub async fn redeem_share_code_cmd(code: String) -> Result<ModpackImportResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    redeem_share_code(&mc_dir, &code).await
+}
+
+#[tauri::command]
+pub async fn list_instance_mods_cmd(
+    instance_folder: String,
+) -> Result<Vec<InstalledModEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    list_instance_mods(&mc_dir, &instance_folder).await
+}
+
+#[tauri::command]
+pub async fn toggle_instance_mod_cmd(
+    instance_folder: String,
+    filename: String,
+) -> Result<InstalledModEntry, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    toggle_instance_mod(&mc_dir, &instance_folder, &filename).await
+}
+
+#[tauri::command]
+pub async fn quarantine_instance_mod_cmd(
+    instance_folder: String,
+    filename: String,
+) -> Result<String, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    quarantine_instance_mod(&mc_dir, &instance_folder, &filename).await
+}
+
+#[tauri::command]
+pub async fn delete_instance_mod_cmd(
+    instance_folder: String,
+    filename: String,
+) -> Result<(), String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    delete_instance_mod(&mc_dir, &instance_folder, &filename).await
+}
+
+#[tauri::command]
+pub async fn delete_instance_cmd(instance_folder: String) -> Result<(), String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    delete_instance_in_sandbox(&mc_dir, &instance_folder).await
 }

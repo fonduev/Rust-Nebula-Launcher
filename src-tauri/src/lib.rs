@@ -46,6 +46,21 @@ pub fn run() {
             commands::install_loader_instance_cmd,
             commands::get_discord_rpc_status,
             commands::set_discord_rpc_enabled,
+            commands::get_curseforge_proxy_status,
+            commands::search_modrinth_cmd,
+            commands::get_modrinth_versions_cmd,
+            commands::install_modrinth_project_cmd,
+            commands::install_modrinth_modpack_cmd,
+            commands::import_local_modpack_path_cmd,
+            commands::import_local_modpack_base64_cmd,
+            commands::export_instance_zip_cmd,
+            commands::generate_share_code_cmd,
+            commands::redeem_share_code_cmd,
+            commands::list_instance_mods_cmd,
+            commands::toggle_instance_mod_cmd,
+            commands::quarantine_instance_mod_cmd,
+            commands::delete_instance_mod_cmd,
+            commands::delete_instance_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nebula Launcher");
