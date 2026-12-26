@@ -76,6 +76,10 @@ pub fn run() {
             commands::fetch_mojang_skin_cmd,
             commands::save_local_skin_cmd,
             commands::upload_skin_to_mojang_cmd,
+            commands::get_system_hardware_cmd,
+            commands::get_stats_dashboard_cmd,
+            commands::preview_cleanup_cmd,
+            commands::execute_cleanup_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nebula Launcher");

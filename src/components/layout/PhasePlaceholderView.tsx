@@ -9,7 +9,7 @@ interface PhasePlaceholderViewProps {
 }
 
 const TAB_DETAILS: Record<
-  Exclude<NavTab, "home" | "instances" | "discover" | "wardrobe" | "servers" | "settings">,
+  Exclude<NavTab, "home" | "instances" | "discover" | "wardrobe" | "servers" | "stats" | "settings">,
   { title: string; phase: string; summary: string }
 > = {
   social: {
@@ -31,6 +31,7 @@ export const PhasePlaceholderView: React.FC<PhasePlaceholderViewProps> = ({
     tab === "discover" ||
     tab === "wardrobe" ||
     tab === "servers" ||
+    tab === "stats" ||
     tab === "settings"
   ) {
     return null;

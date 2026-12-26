@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  BarChart3,
   Compass,
   FolderGit2,
   Home,
@@ -23,6 +24,7 @@ export type NavTab =
   | "wardrobe"
   | "social"
   | "servers"
+  | "stats"
   | "settings";
 
 interface TopNavProps {
@@ -45,6 +47,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
   { id: "wardrobe", label: "Armario 3D", icon: <Shirt className="h-3.5 w-3.5" /> },
   { id: "social", label: "Social", icon: <Users className="h-3.5 w-3.5" /> },
   { id: "servers", label: "Servidores", icon: <Server className="h-3.5 w-3.5" /> },
+  { id: "stats", label: "Estadísticas", icon: <BarChart3 className="h-3.5 w-3.5" /> },
   { id: "settings", label: "Ajustes", icon: <Settings className="h-3.5 w-3.5" /> },
 ];
 
@@ -93,7 +96,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               Rust · {buildMode}
             </span>
           </div>
-          <p className="text-[11px] text-slate-400">Tema Galaxia · Fase 3C</p>
+          <p className="text-[11px] text-slate-400">Tema Galaxia · Fase 4A</p>
         </div>
       </div>
 
@@ -106,7 +109,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
+              className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all ${
                 active
                   ? "bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
                   : "text-slate-300/80 hover:bg-white/8 hover:text-white"

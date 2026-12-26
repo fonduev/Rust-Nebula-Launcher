@@ -29,6 +29,7 @@ url = "2"
 uuid = { version = "1", features = ["v3", "v4"] }
 flate2 = "1"
 winreg = "0.56"
+sysinfo = { version = "0.33.1", default-features = false, features = ["system"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]

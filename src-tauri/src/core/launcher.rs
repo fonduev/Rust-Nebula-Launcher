@@ -5,6 +5,7 @@ use crate::core::java::{check_java_compatibility, detect_installed_javas};
 use crate::core::loaders::ensure_loader_profile_json;
 use crate::core::manifest::{expand_argument_values, substitute_vars, validate_version_id};
 use crate::core::migration::load_launcher_config;
+use crate::core::stats::record_game_session;
 use crate::core::vault::{has_verified_minecraft_account, load_accounts_store};
 use crate::core::{
     resolve_instance_launch_target, resolve_launcher_data_dir, resolve_sandbox_mc_dir,
@@ -43,6 +44,8 @@ pub struct LaunchGameRequest {
     pub custom_java_path: Option<String>,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    #[serde(default)]
+    pub tz_offset_minutes: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -632,6 +635,10 @@ pub async fn launch_game_flow(
     let rpc_wait = discord_rpc.clone();
     let rid_wait = run_id.clone();
     let vid_wait = effective_version_id.clone();
+    let session_start_ms = now_ms();
+    let data_dir_wait = data_dir.clone();
+    let inst_name_wait = target.instance_display_name.clone();
+    let tz_offset_wait = req.tz_offset_minutes.unwrap_or(0);
 
     tokio::spawn(async move {
         let mut stopped_by_user = false;
@@ -653,6 +660,33 @@ pub async fn launch_game_flow(
 
         if remaining == 0 {
             rpc_wait.set_idle().await;
+        }
+
+        // Hook de cierre (reutilizado de Fase 1A): actualiza stats.json en el sandbox.
+        let session_end_ms = now_ms();
+        let rec = tokio::task::spawn_blocking(move || {
+            record_game_session(
+                &data_dir_wait,
+                &inst_name_wait,
+                session_start_ms,
+                session_end_ms,
+                tz_offset_wait,
+            )
+        })
+        .await;
+        if let Ok(Ok(entry)) = rec {
+            emit_log(
+                &app_wait,
+                &rid_wait,
+                &vid_wait,
+                "system",
+                format!(
+                    "Sesión registrada en stats.json: {} ({} min / {} s).",
+                    entry.version,
+                    entry.duration_minutes,
+                    entry.duration_seconds.unwrap_or(0)
+                ),
+            );
         }
 
         match exit_status {

@@ -26,6 +26,7 @@ import {
 } from "./features/instances/WorldsOptionsModal";
 import { DiscoverView } from "./features/discover/DiscoverView";
 import { WardrobeView } from "./features/wardrobe/WardrobeView";
+import { StatsView } from "./features/stats/StatsView";
 import { SettingsView } from "./features/settings/SettingsView";
 
 const INITIAL_BOOTSTRAP: AppBootstrap = {
@@ -228,6 +229,7 @@ export function App() {
         instanceFolder,
         account,
         ramMb,
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
       });
       setSelectedInstanceFolder(res.instanceFolder);
       await refreshBootstrap();
@@ -372,6 +374,8 @@ export function App() {
             onBackHome={() => setActiveTab("home")}
           />
         )
+      ) : activeTab === "stats" ? (
+        <StatsView />
       ) : activeTab === "settings" ? (
         <SettingsView
           bootstrap={bootstrap}

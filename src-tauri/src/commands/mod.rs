@@ -2,6 +2,9 @@ use crate::core::auth::{
     build_accounts_snapshot, remove_account, set_active_account, start_microsoft_pkce_login,
     AccountsSnapshot, AuthFlowState,
 };
+use crate::core::cleaner::{
+    clean_sandbox_targets, preview_sandbox_cleanup, CleanerPreview, CleanerResult,
+};
 use crate::core::curseforge::{get_default_curseforge_status, CurseForgeProxyStatus};
 use crate::core::discord_rpc::{DiscordRpcManager, DiscordRpcStatus};
 use crate::core::java::{
@@ -40,6 +43,9 @@ use crate::core::servers::{
 use crate::core::skins::{
     fetch_player_skin_from_mojang, save_local_skin_png, upload_skin_to_mojang,
     validate_skin_png_bytes, FetchedSkinResult, SavedSkinResult,
+};
+use crate::core::stats::{
+    load_stats_dashboard, read_system_hardware, StatsDashboard, SystemHardwareInfo,
 };
 use crate::core::worlds::{
     backup_world_async, export_world_async, list_instance_worlds, SavedWorldSummary,
@@ -529,4 +535,43 @@ pub async fn upload_skin_to_mojang_cmd(
     let mc_dir = resolve_sandbox_mc_dir();
     let data_dir = resolve_launcher_data_dir(&mc_dir);
     upload_skin_to_mojang(&app, &data_dir, &account_id, &variant, &bytes).await
+}
+
+#[tauri::command]
+pub async fn get_system_hardware_cmd() -> Result<SystemHardwareInfo, String> {
+    tokio::task::spawn_blocking(read_system_hardware)
+        .await
+        .map_err(|e| format!("Error leyendo hardware del sistema: {e}"))
+}
+
+#[tauri::command]
+pub async fn get_stats_dashboard_cmd(
+    tz_offset_minutes: Option<i32>,
+) -> Result<StatsDashboard, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    let offset = tz_offset_minutes.unwrap_or(0);
+    tokio::task::spawn_blocking(move || load_stats_dashboard(&data_dir, offset))
+        .await
+        .map_err(|e| format!("Error cargando estadísticas: {e}"))
+}
+
+#[tauri::command]
+pub async fn preview_cleanup_cmd() -> Result<CleanerPreview, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    tokio::task::spawn_blocking(move || preview_sandbox_cleanup(&mc_dir))
+        .await
+        .map_err(|e| format!("Error analizando cache/temporales: {e}"))
+}
+
+#[tauri::command]
+pub async fn execute_cleanup_cmd(
+    rel_paths: Option<Vec<String>>,
+) -> Result<CleanerResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    tokio::task::spawn_blocking(move || {
+        clean_sandbox_targets(&mc_dir, rel_paths.as_deref())
+    })
+    .await
+    .map_err(|e| format!("Error ejecutando limpieza: {e}"))?
 }

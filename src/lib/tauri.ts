@@ -281,6 +281,94 @@ export interface SavedSkinResult {
   sizeBytes: number;
 }
 
+export interface GpuInfo {
+  name: string;
+  vramMb?: number | null;
+}
+
+export interface SystemHardwareInfo {
+  cpuName: string;
+  cpuCores: number;
+  cpuPhysicalCores?: number | null;
+  cpuUsagePercent: number;
+  cpuFrequencyMhz: number;
+  gpus: GpuInfo[];
+  ramTotalMb: number;
+  ramUsedMb: number;
+  ramUsagePercent: number;
+  uptimeSeconds: number;
+  osVersion: string;
+  cpuArch: string;
+}
+
+export interface SessionHistoryEntry {
+  date: string;
+  durationMinutes: number;
+  durationSeconds?: number | null;
+  startTime: number;
+  endTime: number;
+  version: string;
+}
+
+export interface VersionStatsEntry {
+  lastPlayed: string;
+  name: string;
+  playTimeMinutes: number;
+  sessions: number;
+}
+
+export interface DailyPlaytimePoint {
+  dateKey: string;
+  label: string;
+  minutes: number;
+  sessions: number;
+}
+
+export interface StatsDashboard {
+  firstLaunchDate?: string | null;
+  lastPlayedDate?: string | null;
+  totalPlayTimeMinutes: number;
+  totalSessions: number;
+  last7DaysMinutes: number;
+  last7DaysSessions: number;
+  daily7Days: DailyPlaytimePoint[];
+  topVersions: VersionStatsEntry[];
+  recentSessions: SessionHistoryEntry[];
+}
+
+export interface CleanerEntry {
+  relPath: string;
+  scope: string;
+  category: "cache" | "temp" | string;
+  sizeBytes: number;
+}
+
+export interface CleanerGroupSummary {
+  scope: string;
+  fileCount: number;
+  sizeBytes: number;
+}
+
+export interface CleanerPreview {
+  items: CleanerEntry[];
+  byScope: CleanerGroupSummary[];
+  totalFiles: number;
+  totalBytes: number;
+  protectedFolders: string[];
+}
+
+export interface CleanerRejected {
+  relPath: string;
+  reason: string;
+}
+
+export interface CleanerResult {
+  deletedFiles: number;
+  freedBytes: number;
+  rejectedPaths: CleanerRejected[];
+  errors: string[];
+}
+
 export interface SandboxInstance {
   folderName: string;
   name: string;
@@ -373,6 +461,7 @@ export interface LaunchGameRequest {
   customJavaPath?: string | null;
   width?: number | null;
   height?: number | null;
+  tzOffsetMinutes?: number | null;
 }
 
 export interface LaunchStartedResponse {
@@ -726,6 +815,26 @@ export async function uploadSkinToMojang(
   dataBase64: string
 ): Promise<string> {
   return invoke<string>("upload_skin_to_mojang_cmd", { accountId, variant, dataBase64 });
+}
+
+export async function getSystemHardware(): Promise<SystemHardwareInfo> {
+  return invoke<SystemHardwareInfo>("get_system_hardware_cmd");
+}
+
+export async function getStatsDashboard(tzOffsetMinutes?: number): Promise<StatsDashboard> {
+  return invoke<StatsDashboard>("get_stats_dashboard_cmd", {
+    tzOffsetMinutes: tzOffsetMinutes ?? new Date().getTimezoneOffset(),
+  });
+}
+
+export async function previewCleanup(): Promise<CleanerPreview> {
+  return invoke<CleanerPreview>("preview_cleanup_cmd");
+}
+
+export async function executeCleanup(relPaths?: string[]): Promise<CleanerResult> {
+  return invoke<CleanerResult>("execute_cleanup_cmd", {
+    relPaths: relPaths ?? null,
+  });
 }
 
 export async function launchGame(req: LaunchGameRequest): Promise<LaunchStartedResponse> {
