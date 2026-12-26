@@ -456,4 +456,47 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&sandbox);
     }
+
+    #[test]
+    #[ignore = "Prueba manual sobre mundo real en Nebula-Minecraft-Sandbox"]
+    fn verify_real_sandbox_new_world() {
+        let sandbox = crate::core::resolve_sandbox_mc_dir();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let worlds = rt
+            .block_on(list_instance_worlds(&sandbox, "Vanilla 1.21.1"))
+            .expect("error listando mundos reales del sandbox");
+        assert!(!worlds.is_empty(), "no se encontraron mundos en Vanilla 1.21.1/saves");
+        let w = &worlds[0];
+        println!(
+            "REAL_WORLD name={:?} folder={:?} game_type={} mode={:?} hardcore={} last_played_ms={} version={:?} size_bytes={} size_mb={} has_icon={}",
+            w.name,
+            w.folder_name,
+            w.game_type,
+            w.game_mode_label,
+            w.hardcore,
+            w.last_played_ms,
+            w.version_name,
+            w.size_bytes,
+            w.size_mb,
+            w.icon_data_url.is_some()
+        );
+        assert_eq!(w.folder_name, "New World");
+        assert_eq!(w.name, "New World");
+        assert_eq!(w.version_name, "1.21.1");
+        assert!(w.last_played_ms > 1_700_000_000_000);
+        assert!(w.size_bytes > 1_000_000);
+        assert!(w.icon_data_url.as_deref().unwrap_or("").starts_with("data:image/png;base64,"));
+
+        let backup = rt
+            .block_on(backup_world_async(&sandbox, "Vanilla 1.21.1", "New World"))
+            .expect("error creando backup real");
+        println!(
+            "REAL_BACKUP path={} entries={} zip_bytes={}",
+            backup.output_path, backup.entries_count, backup.size_bytes
+        );
+        let raw_zip = std::fs::read(&backup.output_path).unwrap();
+        let entries = read_zip_entries_bytes(&raw_zip).unwrap();
+        assert!(entries.iter().any(|e| e.path == "New_World/level.dat"));
+        assert!(!entries.iter().any(|e| e.path.ends_with("session.lock")));
+    }
 }
