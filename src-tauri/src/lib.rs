@@ -67,6 +67,11 @@ pub fn run() {
             commands::get_game_options_cmd,
             commands::save_game_options_cmd,
             commands::apply_fps_preset_cmd,
+            commands::list_screenshots_cmd,
+            commands::copy_screenshot_cmd,
+            commands::upload_screenshot_catbox_cmd,
+            commands::list_instance_servers_cmd,
+            commands::ping_server_slp_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nebula Launcher");

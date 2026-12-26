@@ -1,15 +1,36 @@
 import React, { useEffect, useState } from "react";
-import { Archive, Download, Globe, Save, SlidersHorizontal, X, Zap } from "lucide-react";
+import {
+  Archive,
+  Camera,
+  Copy,
+  Download,
+  Globe,
+  RefreshCw,
+  Save,
+  Server,
+  SlidersHorizontal,
+  Upload,
+  X,
+  Zap,
+} from "lucide-react";
 import {
   applyFpsPreset,
   backupWorld,
+  copyScreenshot,
   exportWorld,
   getGameOptions,
+  listInstanceServers,
   listInstanceWorlds,
+  listScreenshots,
+  pingServerSlp,
   saveGameOptions,
+  uploadScreenshotCatbox,
   type GameOptions,
   type SandboxInstance,
+  type SavedServerEntry,
   type SavedWorldSummary,
+  type ScreenshotEntry,
+  type ServerPingResult,
 } from "../../lib/tauri";
 
 interface WorldsOptionsModalProps {
@@ -32,10 +53,14 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   instance,
   onClose,
 }) => {
-  const [tab, setTab] = useState<"worlds" | "options">("worlds");
+  const [tab, setTab] = useState<"worlds" | "options" | "screenshots" | "servers">("worlds");
   const [worlds, setWorlds] = useState<SavedWorldSummary[]>([]);
   const [loadingWorlds, setLoadingWorlds] = useState(false);
   const [options, setOptions] = useState<GameOptions | null>(null);
+  const [screenshots, setScreenshots] = useState<ScreenshotEntry[]>([]);
+  const [servers, setServers] = useState<SavedServerEntry[]>([]);
+  const [pings, setPings] = useState<Record<string, ServerPingResult>>({});
+  const [customPingAddr, setCustomPingAddr] = useState("");
   const [exportDest, setExportDest] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -51,7 +76,54 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     void getGameOptions(instance.folderName)
       .then(setOptions)
       .catch((err) => setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) }));
+
+    void listScreenshots(instance.folderName)
+      .then(setScreenshots)
+      .catch(() => setScreenshots([]));
+
+    void listInstanceServers(instance.folderName)
+      .then(setServers)
+      .catch(() => setServers([]));
   }, [instance.folderName]);
+
+  const handleCopyShot = async (filename: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await copyScreenshot(instance.folderName, filename);
+      setMsg({ ok: true, text: `Captura "${filename}" copiada al portapapeles de Windows.` });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUploadShot = async (filename: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const url = await uploadScreenshotCatbox(instance.folderName, filename);
+      setMsg({ ok: true, text: `Subida a catbox.moe: ${url}` });
+      void navigator.clipboard.writeText(url).catch(() => {});
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePing = async (addr: string) => {
+    const clean = addr.trim();
+    if (!clean) return;
+    setBusy(true);
+    try {
+      const res = await pingServerSlp(clean);
+      setPings((prev) => ({ ...prev, [clean]: res }));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleBackup = async (worldFolder: string) => {
     setBusy(true);
@@ -130,14 +202,14 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
           <div>
             <h2 className="text-sm font-bold text-white">
-              Mundos y Opciones · {instance.name}
+              Utilidades · {instance.name}
             </h2>
             <p className="font-mono text-[11px] text-slate-400">
               instances/{instance.folderName}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-xl border border-white/10 bg-black/30 p-0.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap rounded-xl border border-white/10 bg-black/30 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setTab("worlds")}
@@ -157,6 +229,26 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 options.txt
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("screenshots")}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
+                  tab === "screenshots" ? "bg-violet-500/35 text-white" : "text-slate-300"
+                }`}
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Capturas ({screenshots.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("servers")}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
+                  tab === "servers" ? "bg-violet-500/35 text-white" : "text-slate-300"
+                }`}
+              >
+                <Server className="h-3.5 w-3.5" />
+                Servidores ({servers.length})
               </button>
             </div>
             <button
@@ -261,7 +353,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
               ))
             )}
           </div>
-        ) : (
+        ) : tab === "options" ? (
           <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5 text-xs">
             {!options ? (
               <div className="py-8 text-center text-slate-400">Leyendo options.txt...</div>
@@ -457,6 +549,160 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                   </div>
                 </div>
               </>
+            )}
+          </div>
+        ) : tab === "screenshots" ? (
+          <div className="galaxy-scrollbar flex-1 overflow-y-auto p-5 text-xs">
+            {screenshots.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-black/25 py-8 text-center text-slate-400">
+                No hay capturas <code>.png</code> en <code>screenshots/</code>.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {screenshots.map((shot) => (
+                  <div
+                    key={shot.filename}
+                    className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/30"
+                  >
+                    {shot.previewDataUrl ? (
+                      <img
+                        src={shot.previewDataUrl}
+                        alt={shot.filename}
+                        className="h-40 w-full bg-black/50 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-40 items-center justify-center bg-black/40 text-slate-500">
+                        Sin vista previa
+                      </div>
+                    )}
+                    <div className="space-y-2 p-3">
+                      <div className="truncate font-mono text-[11px] text-white">
+                        {shot.filename}
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        {shot.width && shot.height ? `${shot.width}×${shot.height} · ` : ""}
+                        {(shot.sizeBytes / 1024).toFixed(1)} KB · {formatLastPlayed(shot.createdMs)}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleCopyShot(shot.filename)}
+                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-white/15 disabled:opacity-50"
+                        >
+                          <Copy className="h-3 w-3" />
+                          Copiar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleUploadShot(shot.filename)}
+                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                        >
+                          <Upload className="h-3 w-3" />
+                          catbox.moe
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5 text-xs">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handlePing(customPingAddr);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={customPingAddr}
+                onChange={(e) => setCustomPingAddr(e.target.value)}
+                placeholder="Ping SLP manual (ej. mc.hypixel.net:25565)"
+                className="flex-1 rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 font-mono text-[11px] text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={busy || !customPingAddr.trim()}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3 w-3" />
+                Ping
+              </button>
+            </form>
+
+            {pings[customPingAddr.trim()] && (
+              <div className="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-[11px]">
+                {(() => {
+                  const p = pings[customPingAddr.trim()];
+                  return p.online
+                    ? `ONLINE · ${p.host}:${p.port} · ${p.latencyMs} ms · ${p.playersOnline ?? 0}/${p.playersMax ?? 0} · ${p.versionName ?? "?"} ${p.motd ? `— ${p.motd}` : ""}`
+                    : `OFFLINE · ${p.error ?? "Sin respuesta"}`;
+                })()}
+              </div>
+            )}
+
+            {servers.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-black/25 py-8 text-center text-slate-400">
+                No hay servidores en <code>servers.dat</code> de esta instancia.
+              </div>
+            ) : (
+              servers.map((srv) => {
+                const p = pings[srv.ip];
+                return (
+                  <div
+                    key={`${srv.name}-${srv.ip}`}
+                    className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-black/30 p-3.5"
+                  >
+                    {(p?.favicon || srv.iconDataUrl) ? (
+                      <img
+                        src={p?.favicon || srv.iconDataUrl || ""}
+                        alt={srv.name}
+                        className="h-11 w-11 shrink-0 rounded-lg border border-white/10 bg-black/40"
+                      />
+                    ) : (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-sky-500/15">
+                        <Server className="h-5 w-5 text-sky-300" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-bold text-white">{srv.name}</span>
+                        <code className="text-[10px] text-slate-400">{srv.ip}</code>
+                        {p && (
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                              p.online
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : "bg-rose-500/20 text-rose-200"
+                            }`}
+                          >
+                            {p.online ? `${p.latencyMs} ms · ${p.playersOnline ?? 0}/${p.playersMax ?? 0}` : "Offline"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                        {p?.online
+                          ? `${p.versionName ?? "?"}${p.motd ? ` — ${p.motd}` : ""}`
+                          : p?.error || "Pulsa Ping para consultar estado SLP."}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handlePing(srv.ip)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Ping
+                    </button>
+                  </div>
+                );
+              })
             )}
           </div>
         )}

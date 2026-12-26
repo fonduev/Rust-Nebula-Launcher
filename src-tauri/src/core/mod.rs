@@ -12,6 +12,8 @@ pub mod modpacks;
 pub mod modrinth;
 pub mod nbt;
 pub mod options;
+pub mod screenshots;
+pub mod servers;
 pub mod vault;
 pub mod worlds;
 pub mod zip_extract;

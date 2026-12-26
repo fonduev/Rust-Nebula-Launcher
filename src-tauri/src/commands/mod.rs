@@ -31,6 +31,12 @@ use crate::core::modrinth::{
 use crate::core::options::{
     apply_fps_preset, get_game_options, save_game_options, GameOptions,
 };
+use crate::core::screenshots::{
+    copy_screenshot_to_clipboard, list_screenshots, upload_screenshot_catbox, ScreenshotEntry,
+};
+use crate::core::servers::{
+    list_instance_servers, ping_server_slp, SavedServerEntry, ServerPingResult,
+};
 use crate::core::worlds::{
     backup_world_async, export_world_async, list_instance_worlds, SavedWorldSummary,
     WorldArchiveResult,
@@ -421,4 +427,43 @@ pub fn save_game_options_cmd(
 pub fn apply_fps_preset_cmd(instance_folder: String) -> Result<GameOptions, String> {
     let mc_dir = resolve_sandbox_mc_dir();
     apply_fps_preset(&mc_dir, &instance_folder)
+}
+
+#[tauri::command]
+pub async fn list_screenshots_cmd(
+    instance_folder: String,
+) -> Result<Vec<ScreenshotEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    list_screenshots(&mc_dir, &instance_folder).await
+}
+
+#[tauri::command]
+pub async fn copy_screenshot_cmd(
+    instance_folder: String,
+    filename: String,
+) -> Result<(), String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    copy_screenshot_to_clipboard(&mc_dir, &instance_folder, &filename).await
+}
+
+#[tauri::command]
+pub async fn upload_screenshot_catbox_cmd(
+    instance_folder: String,
+    filename: String,
+) -> Result<String, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    upload_screenshot_catbox(&mc_dir, &instance_folder, &filename).await
+}
+
+#[tauri::command]
+pub fn list_instance_servers_cmd(
+    instance_folder: String,
+) -> Result<Vec<SavedServerEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    list_instance_servers(&mc_dir, &instance_folder)
+}
+
+#[tauri::command]
+pub async fn ping_server_slp_cmd(addr: String) -> Result<ServerPingResult, String> {
+    Ok(ping_server_slp(&addr).await)
 }

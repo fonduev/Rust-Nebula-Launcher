@@ -224,6 +224,37 @@ export interface GameOptions {
   totalLines: number;
 }
 
+export interface ScreenshotEntry {
+  filename: string;
+  sizeBytes: number;
+  createdMs: number;
+  width?: number | null;
+  height?: number | null;
+  previewDataUrl?: string | null;
+}
+
+export interface SavedServerEntry {
+  name: string;
+  ip: string;
+  acceptTextures?: boolean | null;
+  iconDataUrl?: string | null;
+}
+
+export interface ServerPingResult {
+  ip: string;
+  host: string;
+  port: number;
+  online: boolean;
+  latencyMs?: number | null;
+  versionName?: string | null;
+  protocol?: number | null;
+  playersOnline?: number | null;
+  playersMax?: number | null;
+  motd?: string | null;
+  favicon?: string | null;
+  error?: string | null;
+}
+
 export interface SandboxInstance {
   folderName: string;
   name: string;
@@ -626,6 +657,29 @@ export async function saveGameOptions(
 
 export async function applyFpsPreset(instanceFolder: string): Promise<GameOptions> {
   return invoke<GameOptions>("apply_fps_preset_cmd", { instanceFolder });
+}
+
+export async function listScreenshots(instanceFolder: string): Promise<ScreenshotEntry[]> {
+  return invoke<ScreenshotEntry[]>("list_screenshots_cmd", { instanceFolder });
+}
+
+export async function copyScreenshot(instanceFolder: string, filename: string): Promise<void> {
+  return invoke<void>("copy_screenshot_cmd", { instanceFolder, filename });
+}
+
+export async function uploadScreenshotCatbox(
+  instanceFolder: string,
+  filename: string
+): Promise<string> {
+  return invoke<string>("upload_screenshot_catbox_cmd", { instanceFolder, filename });
+}
+
+export async function listInstanceServers(instanceFolder: string): Promise<SavedServerEntry[]> {
+  return invoke<SavedServerEntry[]>("list_instance_servers_cmd", { instanceFolder });
+}
+
+export async function pingServerSlp(addr: string): Promise<ServerPingResult> {
+  return invoke<ServerPingResult>("ping_server_slp_cmd", { addr });
 }
 
 export async function launchGame(req: LaunchGameRequest): Promise<LaunchStartedResponse> {
