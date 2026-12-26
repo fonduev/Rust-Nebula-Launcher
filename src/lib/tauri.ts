@@ -255,6 +255,32 @@ export interface ServerPingResult {
   error?: string | null;
 }
 
+export interface ClothingItem {
+  id: string;
+  name: string;
+  category: string;
+  icon: string;
+  file: string;
+  desc: string;
+}
+
+export interface FetchedSkinResult {
+  username: string;
+  uuid: string;
+  model: "classic" | "slim" | string;
+  width: number;
+  height: number;
+  dataUrl: string;
+  usedExampleUuid: boolean;
+}
+
+export interface SavedSkinResult {
+  path: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+}
+
 export interface SandboxInstance {
   folderName: string;
   name: string;
@@ -680,6 +706,26 @@ export async function listInstanceServers(instanceFolder: string): Promise<Saved
 
 export async function pingServerSlp(addr: string): Promise<ServerPingResult> {
   return invoke<ServerPingResult>("ping_server_slp_cmd", { addr });
+}
+
+export async function validateSkinPng(dataBase64: string): Promise<[number, number]> {
+  return invoke<[number, number]>("validate_skin_png_cmd", { dataBase64 });
+}
+
+export async function fetchMojangSkin(query: string): Promise<FetchedSkinResult> {
+  return invoke<FetchedSkinResult>("fetch_mojang_skin_cmd", { query });
+}
+
+export async function saveLocalSkin(dataBase64: string): Promise<SavedSkinResult> {
+  return invoke<SavedSkinResult>("save_local_skin_cmd", { dataBase64 });
+}
+
+export async function uploadSkinToMojang(
+  accountId: string,
+  variant: "classic" | "slim",
+  dataBase64: string
+): Promise<string> {
+  return invoke<string>("upload_skin_to_mojang_cmd", { accountId, variant, dataBase64 });
 }
 
 export async function launchGame(req: LaunchGameRequest): Promise<LaunchStartedResponse> {

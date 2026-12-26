@@ -9,15 +9,9 @@ interface PhasePlaceholderViewProps {
 }
 
 const TAB_DETAILS: Record<
-  Exclude<NavTab, "home" | "instances" | "discover" | "servers" | "settings">,
+  Exclude<NavTab, "home" | "instances" | "discover" | "wardrobe" | "servers" | "settings">,
   { title: string; phase: string; summary: string }
 > = {
-  wardrobe: {
-    title: "Armario 3D, Ropa y Taller de Skins",
-    phase: "Fase 3",
-    summary:
-      "Compositor de prendas desde assets/clothing/, editor 2D/3D de skins, ladrón de skins y subida directa a Mojang / nebula-skin-agent.jar.",
-  },
   social: {
     title: "Social y Amigos",
     phase: "Fase 4 (UI + Contrato)",
@@ -35,6 +29,7 @@ export const PhasePlaceholderView: React.FC<PhasePlaceholderViewProps> = ({
     tab === "home" ||
     tab === "instances" ||
     tab === "discover" ||
+    tab === "wardrobe" ||
     tab === "servers" ||
     tab === "settings"
   ) {

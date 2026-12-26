@@ -37,6 +37,10 @@ use crate::core::screenshots::{
 use crate::core::servers::{
     list_instance_servers, ping_server_slp, SavedServerEntry, ServerPingResult,
 };
+use crate::core::skins::{
+    fetch_player_skin_from_mojang, save_local_skin_png, upload_skin_to_mojang,
+    validate_skin_png_bytes, FetchedSkinResult, SavedSkinResult,
+};
 use crate::core::worlds::{
     backup_world_async, export_world_async, list_instance_worlds, SavedWorldSummary,
     WorldArchiveResult,
@@ -466,4 +470,63 @@ pub fn list_instance_servers_cmd(
 #[tauri::command]
 pub async fn ping_server_slp_cmd(addr: String) -> Result<ServerPingResult, String> {
     Ok(ping_server_slp(&addr).await)
+}
+
+#[tauri::command]
+pub fn validate_skin_png_cmd(data_base64: String) -> Result<(u32, u32), String> {
+    use base64::engine::general_purpose::STANDARD as BASE64_STD;
+    use base64::Engine;
+    let clean = data_base64
+        .split_once(',')
+        .map(|(_, rest)| rest)
+        .unwrap_or(&data_base64)
+        .trim();
+    let bytes = BASE64_STD
+        .decode(clean)
+        .map_err(|e| format!("Base64 inválido para skin PNG: {e}"))?;
+    validate_skin_png_bytes(&bytes)
+}
+
+#[tauri::command]
+pub async fn fetch_mojang_skin_cmd(query: String) -> Result<FetchedSkinResult, String> {
+    fetch_player_skin_from_mojang(&query).await
+}
+
+#[tauri::command]
+pub fn save_local_skin_cmd(data_base64: String) -> Result<SavedSkinResult, String> {
+    use base64::engine::general_purpose::STANDARD as BASE64_STD;
+    use base64::Engine;
+    let clean = data_base64
+        .split_once(',')
+        .map(|(_, rest)| rest)
+        .unwrap_or(&data_base64)
+        .trim();
+    let bytes = BASE64_STD
+        .decode(clean)
+        .map_err(|e| format!("Base64 inválido para guardar skin: {e}"))?;
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    save_local_skin_png(&data_dir, &bytes)
+}
+
+#[tauri::command]
+pub async fn upload_skin_to_mojang_cmd(
+    app: AppHandle,
+    account_id: String,
+    variant: String,
+    data_base64: String,
+) -> Result<String, String> {
+    use base64::engine::general_purpose::STANDARD as BASE64_STD;
+    use base64::Engine;
+    let clean = data_base64
+        .split_once(',')
+        .map(|(_, rest)| rest)
+        .unwrap_or(&data_base64)
+        .trim();
+    let bytes = BASE64_STD
+        .decode(clean)
+        .map_err(|e| format!("Base64 inválido para subir skin: {e}"))?;
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    upload_skin_to_mojang(&app, &data_dir, &account_id, &variant, &bytes).await
 }

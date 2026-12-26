@@ -29,6 +29,7 @@ import { HeroSkinCanvas, type SkinPose } from "../../components/skin/HeroSkinCan
 interface HomeViewProps {
   bootstrap: AppBootstrap;
   activeMicrosoftAccount: StoredAccountMeta | null;
+  customSkinUrl?: string | null;
   selectedInstanceFolder: string | null;
   onSelectInstance: (folderName: string) => void;
   selectedVanillaVersion: string;
@@ -71,6 +72,7 @@ function formatBytesShort(bytes: number): string {
 export const HomeView: React.FC<HomeViewProps> = ({
   bootstrap,
   activeMicrosoftAccount,
+  customSkinUrl,
   selectedInstanceFolder,
   onSelectInstance,
   selectedVanillaVersion,
@@ -115,7 +117,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const displayName = activeMicrosoftAccount
     ? activeMicrosoftAccount.username
     : offlineUsername.trim() || "Steve";
-  const skinUrl = activeMicrosoftAccount?.skinUrl || "/textures/default_skin.png";
+  const skinUrl = customSkinUrl || activeMicrosoftAccount?.skinUrl || "/textures/default_skin.png";
   const accountStatus = activeMicrosoftAccount
     ? "Microsoft verificada · DPAPI"
     : bootstrap.accounts.hasVerifiedMicrosoftOwnership
@@ -132,7 +134,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="col-span-4 flex flex-col justify-center gap-3 pr-2">
           <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-[11px] font-medium text-violet-200 backdrop-blur-md">
             <Sparkles className="h-3 w-3 text-violet-300" />
-            <span>Tema Galaxia · Fase 3B</span>
+            <span>Tema Galaxia · Fase 3C</span>
           </div>
 
           {activeInstance && activeInstance.isSupportedPhase1 ? (

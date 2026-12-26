@@ -25,6 +25,7 @@ import {
   type InstanceModalTab,
 } from "./features/instances/WorldsOptionsModal";
 import { DiscoverView } from "./features/discover/DiscoverView";
+import { WardrobeView } from "./features/wardrobe/WardrobeView";
 import { SettingsView } from "./features/settings/SettingsView";
 
 const INITIAL_BOOTSTRAP: AppBootstrap = {
@@ -101,6 +102,7 @@ export function App() {
     instance: SandboxInstance;
     tab: InstanceModalTab;
   } | null>(null);
+  const [customSkinUrl, setCustomSkinUrl] = useState<string | null>(null);
 
   const refreshBootstrap = useCallback(async () => {
     try {
@@ -292,6 +294,7 @@ export function App() {
         <HomeView
           bootstrap={bootstrap}
           activeMicrosoftAccount={activeMicrosoftAccount}
+          customSkinUrl={customSkinUrl}
           selectedInstanceFolder={selectedInstanceFolder}
           onSelectInstance={setSelectedInstanceFolder}
           selectedVanillaVersion={selectedVanillaVersion}
@@ -330,6 +333,13 @@ export function App() {
           onRefreshBootstrap={refreshBootstrap}
           onNavigateInstances={() => setActiveTab("instances")}
         />
+      ) : activeTab === "wardrobe" ? (
+        <WardrobeView
+          activeMicrosoftAccount={activeMicrosoftAccount}
+          offlineUsername={offlineUsername}
+          currentSkinUrl={customSkinUrl || activeMicrosoftAccount?.skinUrl || "/textures/default_skin.png"}
+          onApplySkinUrl={(url) => setCustomSkinUrl(url)}
+        />
       ) : activeTab === "servers" ? (
         activeInstanceForServers ? (
           <div className="flex flex-1 flex-col overflow-hidden">
@@ -357,7 +367,7 @@ export function App() {
           </div>
         ) : (
           <PhasePlaceholderView
-            tab="wardrobe"
+            tab="social"
             sandboxDir={bootstrap.sandboxMcDir}
             onBackHome={() => setActiveTab("home")}
           />
