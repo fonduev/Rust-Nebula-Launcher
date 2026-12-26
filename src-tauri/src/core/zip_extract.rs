@@ -152,7 +152,7 @@ pub fn read_zip_entries_bytes(data: &[u8]) -> Result<Vec<ZipWriteEntry>, String>
         let entry_name = String::from_utf8_lossy(entry_name_bytes).to_string();
         cursor = name_end + extra_len + comment_len;
 
-        let Some(rel_path) = sanitize_relative_path(&entry_name) else {
+        let Some(rel_path) = validate_archive_entry_path(&entry_name)? else {
             continue;
         };
 
@@ -209,10 +209,31 @@ fn read_u32_le(buf: &[u8], offset: usize) -> Result<u32, String> {
     Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
-fn sanitize_relative_path(entry_name: &str) -> Option<PathBuf> {
-    if entry_name.is_empty() || entry_name.ends_with('/') || entry_name.ends_with('\\') {
-        return None;
+/// Valida estrictamente una ruta interna de archivo ZIP/MRPACK.
+/// - Devuelve `Ok(None)` solo para entradas de directorio vacías (`foo/`).
+/// - Rechaza con `Err(...)` cualquier ruta maliciosa (`..`, absoluta `/`/`\`, prefijo de unidad `C:\` o `\0`).
+pub fn validate_archive_entry_path(entry_name: &str) -> Result<Option<PathBuf>, String> {
+    if entry_name.contains('\0') {
+        return Err(format!("Ruta ZIP maliciosa (byte nulo): '{entry_name}'"));
     }
+    if entry_name.is_empty() || entry_name.ends_with('/') || entry_name.ends_with('\\') {
+        // Aun en directorios bloqueamos traversal o rutas absolutas
+        if entry_name.starts_with('/')
+            || entry_name.starts_with('\\')
+            || entry_name.contains("..")
+            || (entry_name.len() >= 2 && entry_name.as_bytes()[1] == b':')
+        {
+            return Err(format!("Directorio ZIP malicioso rechazado: '{entry_name}'"));
+        }
+        return Ok(None);
+    }
+    if entry_name.starts_with('/') || entry_name.starts_with('\\') {
+        return Err(format!("Ruta absoluta ZIP rechazada: '{entry_name}'"));
+    }
+    if entry_name.len() >= 2 && entry_name.as_bytes()[1] == b':' {
+        return Err(format!("Ruta con unidad Windows rechazada en ZIP: '{entry_name}'"));
+    }
+
     let normalized = entry_name.replace('\\', "/");
     let rel = Path::new(&normalized);
     let mut clean = PathBuf::new();
@@ -220,13 +241,15 @@ fn sanitize_relative_path(entry_name: &str) -> Option<PathBuf> {
         match comp {
             Component::Normal(part) => clean.push(part),
             Component::CurDir => {}
-            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(format!("Ruta traversal/absoluta rechazada en ZIP: '{entry_name}'"));
+            }
         }
     }
     if clean.as_os_str().is_empty() {
-        None
+        Ok(None)
     } else {
-        Some(clean)
+        Ok(Some(clean))
     }
 }
 
@@ -303,7 +326,7 @@ pub fn extract_zip_bytes(
             continue;
         }
 
-        let Some(rel_path) = sanitize_relative_path(&entry_name) else {
+        let Some(rel_path) = validate_archive_entry_path(&entry_name)? else {
             continue;
         };
 
@@ -438,7 +461,6 @@ mod tests {
             ("META-INF/MANIFEST.MF", b"ignored", 0),
             ("lwjgl.dll", b"stored-dll", 0),
             ("sub/openal.dll", b"deflated-dll-content", 8),
-            ("../escape.dll", b"malicious", 0),
         ]);
 
         let count = extract_zip_bytes(&zip, &dest, &["META-INF/".to_string()]).unwrap();
@@ -449,7 +471,16 @@ mod tests {
             b"deflated-dll-content"
         );
         assert!(!dest.join("META-INF").exists());
+
+        let evil_traversal = build_test_zip(&[("../escape.dll", b"malicious", 0)]);
+        assert!(extract_zip_bytes(&evil_traversal, &dest, &[]).is_err());
         assert!(!dest.parent().unwrap().join("escape.dll").exists());
+
+        let evil_abs = build_test_zip(&[("C:\\Windows\\evil.dll", b"malicious", 0)]);
+        assert!(extract_zip_bytes(&evil_abs, &dest, &[]).is_err());
+
+        let evil_unix_abs = build_test_zip(&[("/etc/passwd", b"malicious", 0)]);
+        assert!(extract_zip_bytes(&evil_unix_abs, &dest, &[]).is_err());
 
         let _ = fs::remove_dir_all(&dest);
     }

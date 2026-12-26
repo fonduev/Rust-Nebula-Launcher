@@ -267,10 +267,19 @@ pub async fn install_modrinth_modpack_cmd(
     project_id: String,
     version_id: Option<String>,
     custom_name: Option<String>,
+    mc_version: Option<String>,
+    loader: Option<String>,
 ) -> Result<ModpackImportResult, String> {
     let mc_dir = resolve_sandbox_mc_dir();
-    install_modrinth_modpack(&mc_dir, &project_id, version_id.as_deref(), custom_name.as_deref())
-        .await
+    install_modrinth_modpack(
+        &mc_dir,
+        &project_id,
+        version_id.as_deref(),
+        custom_name.as_deref(),
+        mc_version.as_deref(),
+        loader.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]

@@ -405,6 +405,18 @@ pub async fn install_modrinth_project_to_instance(
         return Err(format!("Nombre de archivo sospechoso desde Modrinth: {}", file.filename));
     }
 
+    let expected_sha1 = file
+        .sha1
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit()))
+        .ok_or_else(|| {
+            format!(
+                "Modrinth no proporcionó un SHA-1 válido para '{}'; descarga bloqueada por integridad.",
+                file.filename
+            )
+        })?;
+
     let target_dir = mc_dir.join("instances").join(&safe_folder).join(subdir);
     let dest = target_dir.join(&file.filename);
     let client = build_http_client()?;
@@ -412,7 +424,7 @@ pub async fn install_modrinth_project_to_instance(
         &client,
         &file.url,
         &dest,
-        file.sha1.as_deref(),
+        Some(expected_sha1),
         if file.size > 0 { Some(file.size) } else { None },
     )
     .await?;

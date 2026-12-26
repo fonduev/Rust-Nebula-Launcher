@@ -464,17 +464,14 @@ async fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-async fn run_java_installer(
+async fn run_java_process(
     java_exe: &str,
-    installer_jar: &Path,
-    args: &[&str],
+    args: &[String],
     work_dir: &Path,
     fake_appdata: Option<&Path>,
 ) -> Result<(), String> {
     let mut cmd = Command::new(java_exe);
-    cmd.arg("-jar")
-        .arg(installer_jar)
-        .args(args)
+    cmd.args(args)
         .current_dir(work_dir)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -508,6 +505,38 @@ async fn run_java_installer(
     }
 }
 
+async fn run_java_installer(
+    java_exe: &str,
+    installer_jar: &Path,
+    extra_args: &[&str],
+    work_dir: &Path,
+    fake_appdata: Option<&Path>,
+) -> Result<(), String> {
+    let mut args = vec![
+        "-jar".to_string(),
+        installer_jar.to_string_lossy().to_string(),
+    ];
+    for a in extra_args {
+        args.push((*a).to_string());
+    }
+    run_java_process(java_exe, &args, work_dir, fake_appdata).await
+}
+
+async fn fetch_optional_sha1_sidecar(client: &reqwest::Client, url: &str) -> Option<String> {
+    let sha_url = format!("{url}.sha1");
+    let resp = client.get(&sha_url).send().await.ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let text = resp.text().await.ok()?;
+    let token = text.split_whitespace().next()?.trim().to_lowercase();
+    if token.len() == 40 && token.chars().all(|c| c.is_ascii_hexdigit()) {
+        Some(token)
+    } else {
+        None
+    }
+}
+
 async fn ensure_forge_or_neoforge_profile(
     mc_dir: &Path,
     loader: &str,
@@ -537,9 +566,18 @@ async fn ensure_forge_or_neoforge_profile(
         (
             temp_dir.join(format!("forge-{full}-installer.jar")),
             vec![
-                format!("https://maven.minecraftforge.net/net/minecraftforge/forge/{full}/forge-{full}-installer.jar"),
-                format!("https://files.minecraftforge.net/maven/net/minecraftforge/forge/{full}/forge-{full}-installer.jar"),
-                format!("https://bmclapi2.bangbang93.com/forge/download?mcversion={mc_version}&version={short}&category=installer&format=jar"),
+                (
+                    format!("https://maven.minecraftforge.net/net/minecraftforge/forge/{full}/forge-{full}-installer.jar"),
+                    true,
+                ),
+                (
+                    format!("https://files.minecraftforge.net/maven/net/minecraftforge/forge/{full}/forge-{full}-installer.jar"),
+                    true,
+                ),
+                (
+                    format!("https://bmclapi2.bangbang93.com/forge/download?mcversion={mc_version}&version={short}&category=installer&format=jar"),
+                    false,
+                ),
             ],
         )
     } else {
@@ -555,14 +593,31 @@ async fn ensure_forge_or_neoforge_profile(
         };
         (
             temp_dir.join(format!("neoforge-{full}-installer.jar")),
-            vec![url],
+            vec![(url, true)],
         )
     };
 
     let mut downloaded = false;
     let mut last_err = String::new();
-    for url in &candidates {
-        match download_verified_file(&client, url, &installer_path, None, None).await {
+    for (url, requires_sha1) in &candidates {
+        let expected_sha1 = if *requires_sha1 {
+            fetch_optional_sha1_sidecar(&client, url).await
+        } else {
+            None
+        };
+        if *requires_sha1 && expected_sha1.is_none() {
+            last_err = format!("No se pudo obtener sidecar .sha1 oficial para {url}");
+            continue;
+        }
+        match download_verified_file(
+            &client,
+            url,
+            &installer_path,
+            expected_sha1.as_deref(),
+            None,
+        )
+        .await
+        {
             Ok((sz, _)) if sz >= 150_000 => {
                 downloaded = true;
                 break;
@@ -578,7 +633,7 @@ async fn ensure_forge_or_neoforge_profile(
     }
     if !downloaded {
         return Err(format!(
-            "No se pudo descargar el instalador de {loader} ({mc_version}/{loader_version}): {last_err}"
+            "No se pudo descargar/verificar el instalador de {loader} ({mc_version}/{loader_version}): {last_err}"
         ));
     }
 
@@ -658,11 +713,18 @@ async fn ensure_optifine_profile(
     }
 
     let java_exe = resolve_java_for_installer(mc_dir, mc_version).await?;
-    // Ejecutamos el instalador apuntando APPDATA al sandbox aislado (sin tocar el .minecraft real)
-    let _ = run_java_installer(
+    // Ejecutamos optifine.Installer en modo headless apuntando APPDATA y user.home al sandbox aislado
+    let optifine_args = vec![
+        "-Djava.awt.headless=true".to_string(),
+        format!("-Duser.home={}", fake_appdata.display()),
+        "-cp".to_string(),
+        installer_path.to_string_lossy().to_string(),
+        "optifine.Installer".to_string(),
+        "install".to_string(),
+    ];
+    let _ = run_java_process(
         &java_exe,
-        &installer_path,
-        &[],
+        &optifine_args,
         &temp_dir,
         Some(&fake_appdata),
     )

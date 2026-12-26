@@ -478,11 +478,15 @@ export async function installModrinthModpack(params: {
   projectId: string;
   versionId?: string | null;
   customName?: string | null;
+  mcVersion?: string | null;
+  loader?: string | null;
 }): Promise<ModpackImportResult> {
   return invoke<ModpackImportResult>("install_modrinth_modpack_cmd", {
     projectId: params.projectId,
     versionId: params.versionId ?? null,
     customName: params.customName ?? null,
+    mcVersion: params.mcVersion ?? null,
+    loader: params.loader ?? null,
   });
 }
 

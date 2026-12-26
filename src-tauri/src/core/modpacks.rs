@@ -12,10 +12,16 @@ use futures_util::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use tokio::fs;
 
 const BYTEBIN_BASE: &str = "https://bytebin.lucko.me";
+pub const MAX_SHARE_EMBEDDED_MOD_BYTES: u64 = 2 * 1024 * 1024;
+pub const MAX_SHARE_EMBEDDED_TOTAL_BYTES: u64 = 4 * 1024 * 1024;
+pub const MAX_SHARE_CONFIG_FILE_BYTES: u64 = 60_000;
+pub const MAX_SHARE_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_SHARE_MODS: usize = 300;
+pub const MAX_SHARE_CONFIGS: usize = 500;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -162,21 +168,17 @@ struct NebulaSharePayload {
     configs: HashMap<String, String>,
 }
 
-fn safe_relative_subpath(raw: &str) -> Option<PathBuf> {
-    let norm = raw.replace('\\', "/");
-    let mut clean = PathBuf::new();
-    for comp in Path::new(&norm).components() {
-        match comp {
-            Component::Normal(p) => clean.push(p),
-            Component::CurDir => {}
-            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
-        }
+fn require_safe_relative_subpath(raw: &str) -> Result<PathBuf, String> {
+    crate::core::zip_extract::validate_archive_entry_path(raw)?
+        .ok_or_else(|| format!("Ruta de archivo vacía en paquete: '{raw}'"))
+}
+
+fn validate_sha1_hex(raw: &str, label: &str) -> Result<String, String> {
+    let trimmed = raw.trim().to_lowercase();
+    if trimmed.len() != 40 || !trimmed.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(format!("SHA-1 ausente o inválido para '{label}'."));
     }
-    if clean.as_os_str().is_empty() {
-        None
-    } else {
-        Some(clean)
-    }
+    Ok(trimmed)
 }
 
 fn sanitize_instance_name(raw: &str, fallback: &str) -> String {
@@ -254,41 +256,52 @@ pub async fn install_mrpack_bytes(
             .strip_prefix("overrides/")
             .or_else(|| entry.path.strip_prefix("client-overrides/"));
         if let Some(sub) = rel {
-            if let Some(safe) = safe_relative_subpath(sub) {
-                let dest = inst_dir.join(safe);
-                if let Some(parent) = dest.parent() {
-                    let _ = fs::create_dir_all(parent).await;
-                }
-                fs::write(&dest, &entry.data)
-                    .await
-                    .map_err(|e| format!("Error extrayendo override {}: {e}", dest.display()))?;
-                extracted_overrides += 1;
+            let safe = require_safe_relative_subpath(sub)?;
+            let dest = inst_dir.join(safe);
+            if let Some(parent) = dest.parent() {
+                let _ = fs::create_dir_all(parent).await;
             }
+            fs::write(&dest, &entry.data)
+                .await
+                .map_err(|e| format!("Error extrayendo override {}: {e}", dest.display()))?;
+            extracted_overrides += 1;
         }
     }
 
-    let client = build_http_client()?;
-    let dl_tasks: Vec<(PathBuf, Vec<String>, Option<String>, Option<u64>)> = index
-        .files
-        .iter()
-        .filter(|f| {
-            f.env
-                .as_ref()
-                .and_then(|e| e.client.as_deref())
-                .map(|c| c != "unsupported")
-                .unwrap_or(true)
-        })
-        .filter_map(|f| {
-            let safe = safe_relative_subpath(&f.path)?;
-            Some((
-                inst_dir.join(safe),
-                f.downloads.clone(),
-                f.hashes.as_ref().and_then(|h| h.sha1.clone()),
-                if f.file_size > 0 { Some(f.file_size) } else { None },
-            ))
-        })
-        .collect();
+    // Validar estrictamente rutas y hashes SHA-1 de TODOS los archivos del .mrpack ANTES de crear/descargar
+    let mut dl_tasks: Vec<(PathBuf, Vec<String>, String, Option<u64>)> = Vec::new();
+    for f in &index.files {
+        let is_client = f
+            .env
+            .as_ref()
+            .and_then(|e| e.client.as_deref())
+            .map(|c| c != "unsupported")
+            .unwrap_or(true);
+        if !is_client {
+            continue;
+        }
+        let safe = require_safe_relative_subpath(&f.path)?;
+        let sha1 = validate_sha1_hex(
+            f.hashes.as_ref().and_then(|h| h.sha1.as_deref()).unwrap_or(""),
+            &f.path,
+        )?;
+        if f.downloads.is_empty() {
+            return Err(format!("Archivo .mrpack '{}' no define URL de descarga.", f.path));
+        }
+        for u in &f.downloads {
+            if !u.starts_with("https://") {
+                return Err(format!("URL no HTTPS rechazada en .mrpack para '{}': {u}", f.path));
+            }
+        }
+        dl_tasks.push((
+            inst_dir.join(safe),
+            f.downloads.clone(),
+            sha1,
+            if f.file_size > 0 { Some(f.file_size) } else { None },
+        ));
+    }
 
+    let client = build_http_client()?;
     let mut warnings = Vec::new();
     let results: Vec<Result<(), String>> = stream::iter(dl_tasks.into_iter().map(
         |(dest, urls, sha1, size)| {
@@ -296,7 +309,7 @@ pub async fn install_mrpack_bytes(
             async move {
                 let mut last_err = String::new();
                 for url in &urls {
-                    match download_verified_file(&client, url, &dest, sha1.as_deref(), size).await {
+                    match download_verified_file(&client, url, &dest, Some(&sha1), size).await {
                         Ok(_) => return Ok(()),
                         Err(e) => last_err = e,
                     }
@@ -418,27 +431,25 @@ pub async fn install_curseforge_zip_bytes(
     let mut bundled_mods = 0usize;
     for entry in &entries {
         if let Some(sub) = entry.path.strip_prefix(&overrides_prefix) {
-            if let Some(safe) = safe_relative_subpath(sub) {
-                let dest = inst_dir.join(safe);
-                if let Some(parent) = dest.parent() {
-                    let _ = fs::create_dir_all(parent).await;
-                }
-                fs::write(&dest, &entry.data)
-                    .await
-                    .map_err(|e| format!("Error extrayendo {}: {e}", dest.display()))?;
-                extracted_overrides += 1;
+            let safe = require_safe_relative_subpath(sub)?;
+            let dest = inst_dir.join(safe);
+            if let Some(parent) = dest.parent() {
+                let _ = fs::create_dir_all(parent).await;
             }
+            fs::write(&dest, &entry.data)
+                .await
+                .map_err(|e| format!("Error extrayendo {}: {e}", dest.display()))?;
+            extracted_overrides += 1;
         } else if entry.path.starts_with("mods/") && entry.path.ends_with(".jar") {
-            if let Some(safe) = safe_relative_subpath(&entry.path) {
-                let dest = inst_dir.join(safe);
-                if let Some(parent) = dest.parent() {
-                    let _ = fs::create_dir_all(parent).await;
-                }
-                fs::write(&dest, &entry.data)
-                    .await
-                    .map_err(|e| format!("Error extrayendo mod {}: {e}", dest.display()))?;
-                bundled_mods += 1;
+            let safe = require_safe_relative_subpath(&entry.path)?;
+            let dest = inst_dir.join(safe);
+            if let Some(parent) = dest.parent() {
+                let _ = fs::create_dir_all(parent).await;
             }
+            fs::write(&dest, &entry.data)
+                .await
+                .map_err(|e| format!("Error extrayendo mod {}: {e}", dest.display()))?;
+            bundled_mods += 1;
         }
     }
 
@@ -527,15 +538,19 @@ pub async fn install_modrinth_modpack(
     project_id: &str,
     version_id: Option<&str>,
     custom_name: Option<&str>,
+    mc_version: Option<&str>,
+    loader: Option<&str>,
 ) -> Result<ModpackImportResult, String> {
     let selected_ver = match version_id.map(|s| s.trim()).filter(|s| !s.is_empty()) {
         Some(vid) => get_modrinth_version_by_id(vid).await?,
         None => {
-            let versions = get_modrinth_project_versions(project_id, None, None).await?;
+            let versions = get_modrinth_project_versions(project_id, mc_version, loader).await?;
             versions
-                .into_iter()
+                .iter()
                 .find(|v| v.version_type == "release")
-                .ok_or_else(|| "No se encontró versión release del modpack en Modrinth.".to_string())?
+                .or_else(|| versions.first())
+                .cloned()
+                .ok_or_else(|| "No se encontró versión compatible del modpack en Modrinth.".to_string())?
         }
     };
     let file = selected_ver
@@ -671,14 +686,21 @@ pub fn encode_inline_share_code(raw_json: &str) -> Result<String, String> {
 
 pub fn decode_inline_share_code(code: &str) -> Result<String, String> {
     let b64 = code.strip_prefix("NEBULA:").unwrap_or(code).trim();
+    if b64.len() > (MAX_SHARE_PAYLOAD_BYTES * 4) / 3 + 16 {
+        return Err("El share code comprimido excede el límite permitido (8 MB).".to_string());
+    }
     let compressed = BASE64_STD
         .decode(b64)
         .map_err(|e| format!("Base64 de share code inválido: {e}"))?;
-    let mut dec = ZlibDecoder::new(compressed.as_slice());
-    let mut out = String::new();
-    dec.read_to_string(&mut out)
+    let dec = ZlibDecoder::new(compressed.as_slice());
+    let mut buf = Vec::new();
+    dec.take((MAX_SHARE_PAYLOAD_BYTES as u64) + 1)
+        .read_to_end(&mut buf)
         .map_err(|e| format!("No se pudo descomprimir share code: {e}"))?;
-    Ok(out)
+    if buf.len() > MAX_SHARE_PAYLOAD_BYTES {
+        return Err("El share code descomprimido excede el límite de 8 MB (posible zip bomb).".to_string());
+    }
+    String::from_utf8(buf).map_err(|e| format!("El share code no es UTF-8 válido: {e}"))
 }
 
 pub async fn generate_share_code(
@@ -855,13 +877,74 @@ pub async fn redeem_share_code(
                 resp.status()
             ));
         }
-        resp.text()
+        let bytes = resp
+            .bytes()
             .await
-            .map_err(|e| format!("Error leyendo respuesta de bytebin: {e}"))?
+            .map_err(|e| format!("Error leyendo respuesta de bytebin: {e}"))?;
+        if bytes.len() > MAX_SHARE_PAYLOAD_BYTES {
+            return Err("La receta descargada de bytebin excede el límite de 8 MB.".to_string());
+        }
+        String::from_utf8(bytes.to_vec())
+            .map_err(|e| format!("Respuesta de bytebin no es UTF-8 válido: {e}"))?
     };
 
     let payload: NebulaSharePayload = serde_json::from_str(&raw_json)
         .map_err(|e| format!("El contenido del share code es inválido: {e}"))?;
+
+    // Validación estricta ANTES de crear la instancia en disco
+    if payload.mods.len() + payload.embedded_mods.len() > MAX_SHARE_MODS {
+        return Err(format!(
+            "El share code excede el máximo de {} mods.",
+            MAX_SHARE_MODS
+        ));
+    }
+    if payload.configs.len() > MAX_SHARE_CONFIGS {
+        return Err(format!(
+            "El share code excede el máximo de {} archivos de configuración.",
+            MAX_SHARE_CONFIGS
+        ));
+    }
+    for (rel, content) in &payload.configs {
+        require_safe_relative_subpath(rel)?;
+        if content.len() as u64 > MAX_SHARE_CONFIG_FILE_BYTES {
+            return Err(format!(
+                "Archivo de config '{rel}' excede el límite de {} bytes.",
+                MAX_SHARE_CONFIG_FILE_BYTES
+            ));
+        }
+    }
+    for m in &payload.mods {
+        require_safe_relative_subpath(&m.name)?;
+        validate_sha1_hex(&m.sha1, &m.name)?;
+        if !m.url.starts_with("https://") {
+            return Err(format!("URL no HTTPS rechazada en share code para '{}'.", m.name));
+        }
+    }
+    let mut embedded_total = 0u64;
+    for em in &payload.embedded_mods {
+        require_safe_relative_subpath(&em.name)?;
+        let expected_sha1 = validate_sha1_hex(&em.sha1, &em.name)?;
+        let bytes = BASE64_STD
+            .decode(&em.data)
+            .map_err(|e| format!("Base64 inválido en mod incrustado '{}': {e}", em.name))?;
+        if bytes.len() as u64 > MAX_SHARE_EMBEDDED_MOD_BYTES {
+            return Err(format!(
+                "Mod incrustado '{}' excede el límite de 2 MB.",
+                em.name
+            ));
+        }
+        embedded_total = embedded_total.saturating_add(bytes.len() as u64);
+        if embedded_total > MAX_SHARE_EMBEDDED_TOTAL_BYTES {
+            return Err("El total de mods incrustados excede 4 MB.".to_string());
+        }
+        let actual = compute_sha1_bytes(&bytes);
+        if actual != expected_sha1 {
+            return Err(format!(
+                "SHA-1 inválido en mod incrustado '{}': esperado {expected_sha1}, obtenido {actual}.",
+                em.name
+            ));
+        }
+    }
 
     let base_name = sanitize_instance_name(&payload.name, "Nebula Share");
     let folder = allocate_unique_folder(mc_dir, &base_name);
@@ -873,15 +956,15 @@ pub async fn redeem_share_code(
 
     let mut extracted_overrides = 0usize;
     for (rel, content) in &payload.configs {
-        if let Some(safe) = safe_relative_subpath(rel) {
-            let dest = inst_dir.join("config").join(safe);
-            if let Some(parent) = dest.parent() {
-                let _ = fs::create_dir_all(parent).await;
-            }
-            if fs::write(&dest, content).await.is_ok() {
-                extracted_overrides += 1;
-            }
+        let safe = require_safe_relative_subpath(rel)?;
+        let dest = inst_dir.join("config").join(safe);
+        if let Some(parent) = dest.parent() {
+            let _ = fs::create_dir_all(parent).await;
         }
+        fs::write(&dest, content)
+            .await
+            .map_err(|e| format!("Error escribiendo config '{}': {e}", dest.display()))?;
+        extracted_overrides += 1;
     }
 
     let mut downloaded_mods = 0usize;
@@ -889,28 +972,24 @@ pub async fn redeem_share_code(
     let client = build_http_client()?;
 
     for m in &payload.mods {
-        if let Some(safe) = safe_relative_subpath(&m.name) {
-            let dest = mods_dir.join(safe);
-            match download_verified_file(&client, &m.url, &dest, Some(&m.sha1), None).await {
-                Ok(_) => downloaded_mods += 1,
-                Err(e) => warnings.push(format!("Mod {} falló: {e}", m.name)),
-            }
+        let safe = require_safe_relative_subpath(&m.name)?;
+        let expected_sha1 = validate_sha1_hex(&m.sha1, &m.name)?;
+        let dest = mods_dir.join(safe);
+        match download_verified_file(&client, &m.url, &dest, Some(&expected_sha1), None).await {
+            Ok(_) => downloaded_mods += 1,
+            Err(e) => warnings.push(format!("Mod {} falló: {e}", m.name)),
         }
     }
 
     for em in &payload.embedded_mods {
-        if let Some(safe) = safe_relative_subpath(&em.name) {
-            if let Ok(bytes) = BASE64_STD.decode(&em.data) {
-                let actual = compute_sha1_bytes(&bytes);
-                if actual.eq_ignore_ascii_case(&em.sha1) {
-                    if fs::write(mods_dir.join(safe), bytes).await.is_ok() {
-                        downloaded_mods += 1;
-                    }
-                } else {
-                    warnings.push(format!("SHA-1 inválido en mod incrustado {}", em.name));
-                }
-            }
-        }
+        let safe = require_safe_relative_subpath(&em.name)?;
+        let bytes = BASE64_STD
+            .decode(&em.data)
+            .map_err(|e| format!("Base64 inválido en '{}': {e}", em.name))?;
+        fs::write(mods_dir.join(safe), bytes)
+            .await
+            .map_err(|e| format!("Error escribiendo mod incrustado '{}': {e}", em.name))?;
+        downloaded_mods += 1;
     }
 
     if payload.loader != "vanilla" && !payload.loader_version.is_empty() {
@@ -1196,6 +1275,134 @@ mod tests {
         assert!(q.contains(".quarantine"));
         assert!(rt.block_on(list_instance_mods(&sandbox, "PackA")).unwrap().is_empty());
 
+        let _ = std::fs::remove_dir_all(&sandbox);
+    }
+
+    #[test]
+    fn rejects_malicious_mrpack_and_zip_paths_and_missing_sha1() {
+        let sandbox = tmp_dir("malicious");
+        let rt = tokio::runtime::Runtime::new().unwrap();
+
+        // 1. .mrpack con ../ en index.files[].path
+        let bad_mrpack_idx = r#"{
+            "name": "EvilPack",
+            "files": [{
+                "path": "../evil.jar",
+                "hashes": { "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709" },
+                "downloads": ["https://cdn.modrinth.com/evil.jar"]
+            }],
+            "dependencies": { "minecraft": "1.21.1" }
+        }"#;
+        let bad_mrpack = build_zip_bytes(&[ZipWriteEntry {
+            path: "modrinth.index.json".to_string(),
+            data: bad_mrpack_idx.as_bytes().to_vec(),
+        }])
+        .unwrap();
+        assert!(rt
+            .block_on(install_mrpack_bytes(&sandbox, &bad_mrpack, None, None, None))
+            .is_err());
+
+        // 2. .mrpack con ruta absoluta en index.files[].path
+        let abs_mrpack_idx = r#"{
+            "name": "AbsPack",
+            "files": [{
+                "path": "C:\\Windows\\System32\\evil.dll",
+                "hashes": { "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709" },
+                "downloads": ["https://cdn.modrinth.com/evil.jar"]
+            }],
+            "dependencies": { "minecraft": "1.21.1" }
+        }"#;
+        let abs_mrpack = build_zip_bytes(&[ZipWriteEntry {
+            path: "modrinth.index.json".to_string(),
+            data: abs_mrpack_idx.as_bytes().to_vec(),
+        }])
+        .unwrap();
+        assert!(rt
+            .block_on(install_mrpack_bytes(&sandbox, &abs_mrpack, None, None, None))
+            .is_err());
+
+        // 3. .mrpack sin hash SHA-1
+        let nosha_mrpack_idx = r#"{
+            "name": "NoShaPack",
+            "files": [{
+                "path": "mods/test.jar",
+                "downloads": ["https://cdn.modrinth.com/test.jar"]
+            }],
+            "dependencies": { "minecraft": "1.21.1" }
+        }"#;
+        let nosha_mrpack = build_zip_bytes(&[ZipWriteEntry {
+            path: "modrinth.index.json".to_string(),
+            data: nosha_mrpack_idx.as_bytes().to_vec(),
+        }])
+        .unwrap();
+        assert!(rt
+            .block_on(install_mrpack_bytes(&sandbox, &nosha_mrpack, None, None, None))
+            .is_err());
+
+        // 4. ZIP malicioso con entrada ../ y ruta absoluta Unix
+        let mut raw_traversal = Vec::new();
+        let mut cd = Vec::new();
+        for evil_name in ["../escape.txt", "/etc/evil.conf"] {
+            raw_traversal.clear();
+            cd.clear();
+            let nb = evil_name.as_bytes();
+            let data = b"boom";
+            raw_traversal.extend_from_slice(b"PK\x03\x04");
+            raw_traversal.extend_from_slice(&20u16.to_le_bytes());
+            raw_traversal.extend_from_slice(&0u16.to_le_bytes());
+            raw_traversal.extend_from_slice(&0u16.to_le_bytes());
+            raw_traversal.extend_from_slice(&0u16.to_le_bytes());
+            raw_traversal.extend_from_slice(&0u16.to_le_bytes());
+            raw_traversal.extend_from_slice(&0u32.to_le_bytes());
+            raw_traversal.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            raw_traversal.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            raw_traversal.extend_from_slice(&(nb.len() as u16).to_le_bytes());
+            raw_traversal.extend_from_slice(&0u16.to_le_bytes());
+            raw_traversal.extend_from_slice(nb);
+            raw_traversal.extend_from_slice(data);
+            let cd_off = raw_traversal.len() as u32;
+            cd.extend_from_slice(b"PK\x01\x02");
+            cd.extend_from_slice(&20u16.to_le_bytes());
+            cd.extend_from_slice(&20u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u32.to_le_bytes());
+            cd.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            cd.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            cd.extend_from_slice(&(nb.len() as u16).to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u16.to_le_bytes());
+            cd.extend_from_slice(&0u32.to_le_bytes());
+            cd.extend_from_slice(&0u32.to_le_bytes());
+            cd.extend_from_slice(nb);
+            let cd_sz = cd.len() as u32;
+            raw_traversal.extend_from_slice(&cd);
+            raw_traversal.extend_from_slice(b"PK\x05\x06");
+            raw_traversal.extend_from_slice(&0u16.to_le_bytes());
+            raw_traversal.extend_from_slice(&0u16.to_le_bytes());
+            raw_traversal.extend_from_slice(&1u16.to_le_bytes());
+            raw_traversal.extend_from_slice(&1u16.to_le_bytes());
+            raw_traversal.extend_from_slice(&cd_sz.to_le_bytes());
+            raw_traversal.extend_from_slice(&cd_off.to_le_bytes());
+            raw_traversal.extend_from_slice(&0u16.to_le_bytes());
+            assert!(rt
+                .block_on(import_local_modpack_bytes(&sandbox, &raw_traversal, None))
+                .is_err());
+        }
+
+        // 5. Share code con path traversal / http / SHA-1 inválido
+        let bad_share = encode_inline_share_code(
+            r#"{"v":2,"type":"nebula-share-package","name":"Bad","mcVersion":"1.21.1","loader":"fabric","loaderVersion":"0.20.1","mods":[{"name":"../bad.jar","url":"http://evil.com/a.jar","sha1":"1234"}]}"#,
+        )
+        .unwrap();
+        assert!(rt.block_on(redeem_share_code(&sandbox, &bad_share)).is_err());
+
+        assert!(!sandbox.join("evil.jar").exists());
+        assert!(!sandbox.join("escape.txt").exists());
         let _ = std::fs::remove_dir_all(&sandbox);
     }
 }

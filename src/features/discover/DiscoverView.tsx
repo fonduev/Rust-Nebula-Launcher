@@ -115,6 +115,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         const res = await installModrinthModpack({
           projectId: item.projectId,
           customName: item.title,
+          mcVersion: mcFilter.trim() || null,
+          loader: loaderFilter !== "all" ? loaderFilter : null,
         });
         setLastImport(res);
         await onRefreshBootstrap();

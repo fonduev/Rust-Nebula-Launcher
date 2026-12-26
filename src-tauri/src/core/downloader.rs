@@ -189,6 +189,16 @@ async fn run_parallel_downloads(
     ))
 }
 
+/// NeoForge (BootstrapLauncher) carga el JAR SRG de Minecraft como módulo `minecraft`.
+/// Si se añade `versions/<mc>/<mc>.jar` al classpath con nombre distinto a `ignoreList`,
+/// Java lo convierte en un módulo automático (`_1._21._1`) causando `ResolutionException`.
+pub fn should_include_client_jar_in_classpath(version_id: &str, main_class: &str) -> bool {
+    let id_low = version_id.to_lowercase();
+    let is_neoforge = id_low.contains("neoforge")
+        && main_class == "cpw.mods.bootstraplauncher.BootstrapLauncher";
+    !is_neoforge
+}
+
 pub async fn prepare_version_files(
     app: &AppHandle,
     mc_dir: &Path,
@@ -395,7 +405,9 @@ pub async fn prepare_version_files(
         .filter(|l| l.add_to_classpath)
         .map(|l| l.jar_path)
         .collect();
-    classpath.push(client_jar.clone());
+    if should_include_client_jar_in_classpath(&meta.id, &meta.main_class) {
+        classpath.push(client_jar.clone());
+    }
 
     emit_progress(
         app,
@@ -421,4 +433,25 @@ pub async fn prepare_version_files(
         downloaded_count,
         cached_count,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn omits_vanilla_client_jar_for_neoforge_bootstraplauncher() {
+        assert!(!should_include_client_jar_in_classpath(
+            "neoforge-21.1.268",
+            "cpw.mods.bootstraplauncher.BootstrapLauncher"
+        ));
+        assert!(should_include_client_jar_in_classpath(
+            "1.21.1",
+            "net.minecraft.client.main.Main"
+        ));
+        assert!(should_include_client_jar_in_classpath(
+            "fabric-loader-0.20.1-1.21.1",
+            "net.fabricmc.loader.impl.launch.knot.KnotClient"
+        ));
+    }
 }
