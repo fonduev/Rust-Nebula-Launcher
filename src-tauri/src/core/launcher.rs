@@ -1,7 +1,14 @@
-use crate::core::downloader::prepare_vanilla_files;
+use crate::core::auth::{resolve_microsoft_launch_session, MICROSOFT_CLIENT_ID};
+use crate::core::discord_rpc::DiscordRpcManager;
+use crate::core::downloader::prepare_version_files;
 use crate::core::java::{check_java_compatibility, detect_installed_javas};
+use crate::core::loaders::ensure_loader_profile_json;
 use crate::core::manifest::{expand_argument_values, substitute_vars, validate_version_id};
-use crate::core::{ensure_vanilla_instance_dir, resolve_sandbox_mc_dir};
+use crate::core::migration::load_launcher_config;
+use crate::core::vault::{has_verified_minecraft_account, load_accounts_store};
+use crate::core::{
+    resolve_instance_launch_target, resolve_launcher_data_dir, resolve_sandbox_mc_dir,
+};
 use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -22,11 +29,13 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[serde(tag = "mode", rename_all = "camelCase")]
 pub enum LaunchAccount {
     Offline { username: String },
+    #[serde(rename_all = "camelCase")]
+    Microsoft { account_id: String },
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct LaunchVanillaRequest {
+pub struct LaunchGameRequest {
     pub version_id: String,
     pub instance_folder: Option<String>,
     pub account: LaunchAccount,
@@ -42,6 +51,8 @@ pub struct LaunchStartedResponse {
     pub run_id: String,
     pub pid: u32,
     pub version_id: String,
+    pub mc_version: String,
+    pub loader: String,
     pub instance_folder: String,
     pub game_dir: String,
     pub java_path: String,
@@ -54,7 +65,7 @@ pub struct LaunchStartedResponse {
 pub struct GameLogEvent {
     pub run_id: String,
     pub version_id: String,
-    pub stream: String, // "stdout" | "stderr" | "system"
+    pub stream: String,
     pub line: String,
     pub timestamp_ms: u64,
 }
@@ -64,7 +75,7 @@ pub struct GameLogEvent {
 pub struct GameStateEvent {
     pub run_id: String,
     pub version_id: String,
-    pub status: String, // "preparing" | "running" | "stopped" | "exited" | "error"
+    pub status: String,
     pub exit_code: Option<i32>,
     pub message: String,
 }
@@ -78,6 +89,16 @@ pub struct ActiveGameEntry {
 #[derive(Default)]
 pub struct LauncherState {
     pub active_runs: Arc<Mutex<HashMap<String, ActiveGameEntry>>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ResolvedAuthParams {
+    pub username: String,
+    pub uuid_hex: String,
+    pub access_token: String,
+    pub xuid: String,
+    pub client_id: String,
+    pub user_type: String,
 }
 
 fn now_ms() -> u64 {
@@ -113,20 +134,28 @@ pub fn validate_offline_policy(
 ) -> Result<(), String> {
     if !has_verified_minecraft_ownership && is_release_build {
         return Err(
-            "El modo offline está bloqueado en compilaciones release hasta verificar una cuenta Microsoft con Minecraft."
+            "El modo offline está bloqueado en compilaciones release hasta verificar una cuenta Microsoft que posea Minecraft."
                 .to_string(),
         );
     }
     Ok(())
 }
 
+pub fn ensure_offline_account_allowed_with_ownership(
+    username: &str,
+    has_verified_minecraft_ownership: bool,
+) -> Result<String, String> {
+    let is_release_build = !cfg!(debug_assertions);
+    validate_offline_policy(is_release_build, has_verified_minecraft_ownership)?;
+    validate_offline_username(username)
+}
+
 pub fn ensure_launch_account_allowed(account: &LaunchAccount) -> Result<String, String> {
     match account {
         LaunchAccount::Offline { username } => {
-            let is_release_build = !cfg!(debug_assertions);
-            validate_offline_policy(is_release_build, false)?;
-            validate_offline_username(username)
+            ensure_offline_account_allowed_with_ownership(username, false)
         }
+        LaunchAccount::Microsoft { account_id } => Ok(account_id.clone()),
     }
 }
 
@@ -173,7 +202,7 @@ fn emit_state(
     );
 }
 
-pub fn build_vanilla_command_args(
+pub fn build_game_command_args(
     meta: &crate::core::manifest::VersionMetadata,
     mc_dir: &Path,
     game_dir: &Path,
@@ -181,9 +210,9 @@ pub fn build_vanilla_command_args(
     classpath: &[PathBuf],
     logging_xml_path: Option<&Path>,
     asset_index_id: &str,
-    username: &str,
-    uuid_hex: &str,
+    auth: &ResolvedAuthParams,
     ram_mb: u32,
+    extra_jvm_flags: &[String],
     width: Option<u32>,
     height: Option<u32>,
 ) -> Vec<String> {
@@ -200,7 +229,7 @@ pub fn build_vanilla_command_args(
     features.insert("has_quick_plays_support".to_string(), false);
 
     let mut vars = HashMap::new();
-    vars.insert("auth_player_name".to_string(), username.to_string());
+    vars.insert("auth_player_name".to_string(), auth.username.clone());
     vars.insert("version_name".to_string(), meta.id.clone());
     vars.insert(
         "game_directory".to_string(),
@@ -211,11 +240,11 @@ pub fn build_vanilla_command_args(
         mc_dir.join("assets").to_string_lossy().to_string(),
     );
     vars.insert("assets_index_name".to_string(), asset_index_id.to_string());
-    vars.insert("auth_uuid".to_string(), uuid_hex.to_string());
-    vars.insert("auth_access_token".to_string(), "0".to_string());
-    vars.insert("clientid".to_string(), "0".to_string());
-    vars.insert("auth_xuid".to_string(), "0".to_string());
-    vars.insert("user_type".to_string(), "legacy".to_string());
+    vars.insert("auth_uuid".to_string(), auth.uuid_hex.clone());
+    vars.insert("auth_access_token".to_string(), auth.access_token.clone());
+    vars.insert("clientid".to_string(), auth.client_id.clone());
+    vars.insert("auth_xuid".to_string(), auth.xuid.clone());
+    vars.insert("user_type".to_string(), auth.user_type.clone());
     vars.insert(
         "version_type".to_string(),
         meta.version_type
@@ -248,6 +277,17 @@ pub fn build_vanilla_command_args(
         format!("-Xms{}M", clamped_ram.min(512)),
         format!("-Xmx{}M", clamped_ram),
     ];
+
+    for flag in extra_jvm_flags {
+        let trimmed = flag.trim();
+        if !trimmed.is_empty()
+            && !trimmed.starts_with("-Xms")
+            && !trimmed.starts_with("-Xmx")
+            && trimmed != "-cp"
+        {
+            args.push(trimmed.to_string());
+        }
+    }
 
     if let Some(arg_block) = &meta.arguments {
         if !arg_block.jvm.is_empty() {
@@ -285,58 +325,120 @@ pub fn build_vanilla_command_args(
     args
 }
 
-pub async fn launch_vanilla_game(
+pub async fn launch_game_flow(
     app: AppHandle,
     state: Arc<Mutex<HashMap<String, ActiveGameEntry>>>,
-    req: LaunchVanillaRequest,
+    discord_rpc: Arc<DiscordRpcManager>,
+    req: LaunchGameRequest,
 ) -> Result<LaunchStartedResponse, String> {
     validate_version_id(&req.version_id)?;
-    let username = ensure_launch_account_allowed(&req.account)?;
-    let uuid_hex = compute_offline_uuid(&username);
 
     let mc_dir = resolve_sandbox_mc_dir();
     if !mc_dir.exists() {
         return Err(format!(
-            "No existe la carpeta sandbox: {}. Fase 1A nunca toca .minecraft original.",
+            "No existe la carpeta sandbox: {}. El lanzador nunca toca .minecraft original.",
             mc_dir.display()
         ));
     }
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    let launcher_cfg = load_launcher_config(&data_dir);
+    let accounts_store = load_accounts_store(&data_dir);
+    let has_verified_mc = has_verified_minecraft_account(&accounts_store);
 
-    let run_id = uuid::Uuid::new_v4().as_simple().to_string();
-    emit_state(
-        &app,
-        &run_id,
-        &req.version_id,
-        "preparing",
-        None,
-        format!("Preparando Minecraft Vanilla {}...", req.version_id),
-    );
-    emit_log(
-        &app,
-        &run_id,
-        &req.version_id,
-        "system",
-        format!(
-            "Iniciando preparación Vanilla {} en sandbox {}",
-            req.version_id,
-            mc_dir.display()
-        ),
-    );
+    let auth_params = match &req.account {
+        LaunchAccount::Offline { username } => {
+            let valid_name =
+                ensure_offline_account_allowed_with_ownership(username, has_verified_mc)?;
+            ResolvedAuthParams {
+                uuid_hex: compute_offline_uuid(&valid_name),
+                username: valid_name,
+                access_token: "0".to_string(),
+                xuid: "0".to_string(),
+                client_id: "0".to_string(),
+                user_type: "legacy".to_string(),
+            }
+        }
+        LaunchAccount::Microsoft { account_id } => {
+            let session = resolve_microsoft_launch_session(&app, &data_dir, account_id).await?;
+            ResolvedAuthParams {
+                username: session.username,
+                uuid_hex: session.uuid,
+                access_token: session.mc_access_token,
+                xuid: session.xuid,
+                client_id: MICROSOFT_CLIENT_ID.to_string(),
+                user_type: "msa".to_string(),
+            }
+        }
+    };
 
-    let (instance_folder, game_dir) = ensure_vanilla_instance_dir(
+    let target = resolve_instance_launch_target(
         &mc_dir,
         &req.version_id,
         req.instance_folder.as_deref(),
     )?;
 
-    let prepared = match prepare_vanilla_files(&app, &mc_dir, &run_id, &req.version_id).await {
-        Ok(p) => p,
-        Err(err) => {
-            emit_log(&app, &run_id, &req.version_id, "stderr", &err);
-            emit_state(&app, &run_id, &req.version_id, "error", None, &err);
-            return Err(err);
+    let run_id = uuid::Uuid::new_v4().as_simple().to_string();
+    emit_state(
+        &app,
+        &run_id,
+        &target.mc_version,
+        "preparing",
+        None,
+        format!(
+            "Preparando {} ({})...",
+            target.instance_display_name, target.loader
+        ),
+    );
+    emit_log(
+        &app,
+        &run_id,
+        &target.mc_version,
+        "system",
+        format!(
+            "Iniciando preparación {} {} (instancia '{}') en sandbox {}",
+            target.mc_version,
+            target.loader,
+            target.instance_folder,
+            mc_dir.display()
+        ),
+    );
+
+    let effective_version_id = match target.loader.as_str() {
+        "vanilla" => target.mc_version.clone(),
+        "fabric" | "quilt" => {
+            let loader_ver = target.loader_version.as_deref().ok_or_else(|| {
+                format!(
+                    "La instancia '{}' usa {} pero no define loaderVersion.",
+                    target.instance_folder, target.loader
+                )
+            })?;
+            ensure_loader_profile_json(&mc_dir, &target.loader, &target.mc_version, loader_ver)
+                .await
+                .map_err(|err| {
+                    emit_log(&app, &run_id, &target.mc_version, "stderr", &err);
+                    emit_state(&app, &run_id, &target.mc_version, "error", None, &err);
+                    err
+                })?
+        }
+        other => {
+            let msg = format!(
+                "El loader '{other}' de '{}' entra en Fase 2 (actualmente Vanilla/Fabric/Quilt).",
+                target.instance_folder
+            );
+            emit_state(&app, &run_id, &target.mc_version, "error", None, &msg);
+            return Err(msg);
         }
     };
+
+    let prepared =
+        match prepare_version_files(&app, &mc_dir, &run_id, &effective_version_id).await {
+            Ok(p) => p,
+            Err(err) => {
+                emit_log(&app, &run_id, &effective_version_id, "stderr", &err);
+                emit_state(&app, &run_id, &effective_version_id, "error", None, &err);
+                return Err(err);
+            }
+        };
 
     let required_java = prepared
         .version_meta
@@ -345,14 +447,44 @@ pub async fn launch_vanilla_game(
         .map(|j| j.major_version)
         .unwrap_or(8);
 
-    let java_console_path = if let Some(custom) = &req.custom_java_path {
+    let custom_java = req
+        .custom_java_path
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            if launcher_cfg.java_path.trim().is_empty() {
+                None
+            } else {
+                Some(launcher_cfg.java_path.as_str())
+            }
+        });
+
+    let java_console_path = if let Some(custom) = custom_java {
         let p = PathBuf::from(custom.trim());
-        if !p.is_file() {
-            let err = format!("Ruta de Java personalizada inválida: {}", p.display());
-            emit_state(&app, &run_id, &req.version_id, "error", None, &err);
+        let console_candidate = if p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.eq_ignore_ascii_case("javaw.exe"))
+            .unwrap_or(false)
+        {
+            let j_exe = p.with_file_name("java.exe");
+            if j_exe.is_file() {
+                j_exe
+            } else {
+                p
+            }
+        } else {
+            p
+        };
+        if !console_candidate.is_file() {
+            let err = format!(
+                "Ruta de Java configurada inválida: {}",
+                console_candidate.display()
+            );
+            emit_state(&app, &run_id, &effective_version_id, "error", None, &err);
             return Err(err);
         }
-        p.to_string_lossy().to_string()
+        console_candidate.to_string_lossy().to_string()
     } else {
         let detected = tokio::task::spawn_blocking({
             let sandbox = mc_dir.clone();
@@ -363,8 +495,15 @@ pub async fn launch_vanilla_game(
 
         let report = check_java_compatibility(required_java, &detected);
         if !report.compatible {
-            emit_log(&app, &run_id, &req.version_id, "stderr", &report.message);
-            emit_state(&app, &run_id, &req.version_id, "error", None, &report.message);
+            emit_log(&app, &run_id, &effective_version_id, "stderr", &report.message);
+            emit_state(
+                &app,
+                &run_id,
+                &effective_version_id,
+                "error",
+                None,
+                &report.message,
+            );
             return Err(report.message);
         }
         report
@@ -373,17 +512,22 @@ pub async fn launch_vanilla_game(
             .ok_or_else(|| "No se encontró binario java.exe compatible.".to_string())?
     };
 
-    let launch_args = build_vanilla_command_args(
+    let mut extra_jvm_flags = launcher_cfg.jvm_flags.clone();
+    for tok in launcher_cfg.jvm_args_raw.split_whitespace() {
+        extra_jvm_flags.push(tok.to_string());
+    }
+
+    let launch_args = build_game_command_args(
         &prepared.version_meta,
         &mc_dir,
-        &game_dir,
+        &target.game_dir,
         &prepared.natives_dir,
         &prepared.classpath,
         prepared.logging_xml_path.as_deref(),
         &prepared.asset_index_id,
-        &username,
-        &uuid_hex,
+        &auth_params,
         req.ram_mb,
+        &extra_jvm_flags,
         req.width,
         req.height,
     );
@@ -391,17 +535,22 @@ pub async fn launch_vanilla_game(
     emit_log(
         &app,
         &run_id,
-        &req.version_id,
+        &effective_version_id,
         "system",
         format!(
-            "Lanzando {} (Java {}, RAM {} MB, jugador {} [offline dev])",
-            req.version_id, required_java, req.ram_mb, username
+            "Lanzando {} (perfil {}, Java {}, RAM {} MB, jugador {} [{}])",
+            target.mc_version,
+            effective_version_id,
+            required_java,
+            req.ram_mb,
+            auth_params.username,
+            auth_params.user_type
         ),
     );
 
     let mut cmd = Command::new(&java_console_path);
     cmd.args(&launch_args)
-        .current_dir(&game_dir)
+        .current_dir(&target.game_dir)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .stdin(Stdio::null());
@@ -413,7 +562,7 @@ pub async fn launch_vanilla_game(
 
     let mut child = cmd.spawn().map_err(|e| {
         let msg = format!("No se pudo iniciar proceso Java ({java_console_path}): {e}");
-        emit_state(&app, &run_id, &req.version_id, "error", None, &msg);
+        emit_state(&app, &run_id, &effective_version_id, "error", None, &msg);
         msg
     })?;
 
@@ -427,26 +576,37 @@ pub async fn launch_vanilla_game(
         guard.insert(
             run_id.clone(),
             ActiveGameEntry {
-                version_id: req.version_id.clone(),
+                version_id: effective_version_id.clone(),
                 pid,
                 kill_tx: Some(kill_tx),
             },
         );
     }
 
+    discord_rpc
+        .set_playing(
+            &target.mc_version,
+            &target.loader,
+            Some(&target.instance_display_name),
+        )
+        .await;
+
     emit_state(
         &app,
         &run_id,
-        &req.version_id,
+        &effective_version_id,
         "running",
         None,
-        format!("Minecraft {} ejecutándose (PID {pid})", req.version_id),
+        format!(
+            "{} ejecutándose (PID {pid})",
+            target.instance_display_name
+        ),
     );
 
     if let Some(out) = stdout {
         let app_clone = app.clone();
         let rid = run_id.clone();
-        let vid = req.version_id.clone();
+        let vid = effective_version_id.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(out).lines();
             while let Ok(Some(line)) = lines.next_line().await {
@@ -458,7 +618,7 @@ pub async fn launch_vanilla_game(
     if let Some(err) = stderr {
         let app_clone = app.clone();
         let rid = run_id.clone();
-        let vid = req.version_id.clone();
+        let vid = effective_version_id.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(err).lines();
             while let Ok(Some(line)) = lines.next_line().await {
@@ -469,8 +629,9 @@ pub async fn launch_vanilla_game(
 
     let app_wait = app.clone();
     let state_wait = state.clone();
+    let rpc_wait = discord_rpc.clone();
     let rid_wait = run_id.clone();
-    let vid_wait = req.version_id.clone();
+    let vid_wait = effective_version_id.clone();
 
     tokio::spawn(async move {
         let mut stopped_by_user = false;
@@ -484,9 +645,14 @@ pub async fn launch_vanilla_game(
             }
         };
 
-        {
+        let remaining = {
             let mut guard = state_wait.lock().await;
             guard.remove(&rid_wait);
+            guard.len()
+        };
+
+        if remaining == 0 {
+            rpc_wait.set_idle().await;
         }
 
         match exit_status {
@@ -537,9 +703,11 @@ pub async fn launch_vanilla_game(
     Ok(LaunchStartedResponse {
         run_id,
         pid,
-        version_id: req.version_id,
-        instance_folder,
-        game_dir: game_dir.to_string_lossy().replace('\\', "/"),
+        version_id: effective_version_id,
+        mc_version: target.mc_version,
+        loader: target.loader,
+        instance_folder: target.instance_folder,
+        game_dir: target.game_dir.to_string_lossy().replace('\\', "/"),
         java_path: java_console_path,
         downloaded_count: prepared.downloaded_count,
         cached_count: prepared.cached_count,
@@ -591,7 +759,7 @@ mod tests {
     }
 
     #[test]
-    fn release_build_blocks_unverified_offline_launch() {
+    fn release_build_blocks_unverified_offline_launch_and_unlocks_when_verified() {
         assert!(validate_offline_policy(true, false).is_err());
         assert!(validate_offline_policy(false, false).is_ok());
         assert!(validate_offline_policy(true, true).is_ok());

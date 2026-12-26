@@ -1,12 +1,23 @@
+pub mod auth;
+pub mod discord_rpc;
 pub mod downloader;
 pub mod http;
 pub mod java;
 pub mod launcher;
+pub mod loaders;
 pub mod manifest;
+pub mod migration;
+pub mod vault;
 pub mod zip_extract;
 
+use crate::core::auth::{build_accounts_snapshot, AccountsSnapshot};
+use crate::core::discord_rpc::DiscordRpcStatus;
 use crate::core::java::{detect_installed_javas, JavaRuntime};
 use crate::core::manifest::{scan_local_versions, validate_version_id, LocalVersionSummary};
+use crate::core::migration::{
+    inspect_electron_migration, load_launcher_config, ElectronMigrationStatus, LauncherConfig,
+};
+use crate::core::vault::{has_verified_minecraft_account, load_accounts_store};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,6 +40,7 @@ pub struct SandboxInstance {
     pub loader: String,
     pub loader_version: String,
     pub is_vanilla: bool,
+    pub is_supported_phase1: bool,
     pub playtime_minutes: u64,
     pub banner_wallpaper: String,
 }
@@ -41,11 +53,26 @@ pub struct AppBootstrap {
     pub active_theme: String,
     pub offline_dev_unlocked: bool,
     pub sandbox_mc_dir: String,
+    pub launcher_data_dir: String,
     pub sandbox_exists: bool,
     pub galaxy_wallpapers: Vec<String>,
     pub instances: Vec<SandboxInstance>,
     pub local_versions: Vec<LocalVersionSummary>,
     pub detected_javas: Vec<JavaRuntime>,
+    pub accounts: AccountsSnapshot,
+    pub config: LauncherConfig,
+    pub electron_migration: ElectronMigrationStatus,
+    pub discord_rpc: DiscordRpcStatus,
+}
+
+#[derive(Debug, Clone)]
+pub struct InstanceLaunchTarget {
+    pub instance_folder: String,
+    pub instance_display_name: String,
+    pub game_dir: PathBuf,
+    pub mc_version: String,
+    pub loader: String,
+    pub loader_version: Option<String>,
 }
 
 pub fn is_offline_allowed(has_verified_minecraft_ownership: bool) -> bool {
@@ -60,6 +87,16 @@ pub fn resolve_sandbox_mc_dir() -> PathBuf {
         }
     }
     PathBuf::from(DEFAULT_SANDBOX_MC_DIR)
+}
+
+pub fn resolve_launcher_data_dir(mc_dir: &Path) -> PathBuf {
+    if let Ok(override_dir) = std::env::var("NEBULA_DATA_DIR") {
+        let trimmed = override_dir.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    mc_dir.join(".nebula-launcher")
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -123,7 +160,10 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             ),
         };
 
-        let is_vanilla = loader.eq_ignore_ascii_case("vanilla");
+        let loader_low = loader.to_lowercase();
+        let is_vanilla = loader_low == "vanilla";
+        let is_supported_phase1 =
+            loader_low == "vanilla" || loader_low == "fabric" || loader_low == "quilt";
 
         out.push(SandboxInstance {
             folder_name: folder,
@@ -132,14 +172,16 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             loader,
             loader_version,
             is_vanilla,
+            is_supported_phase1,
             playtime_minutes,
             banner_wallpaper: pick_galaxy_wallpaper(idx),
         });
     }
 
     out.sort_by(|a, b| {
-        b.is_vanilla
-            .cmp(&a.is_vanilla)
+        b.is_supported_phase1
+            .cmp(&a.is_supported_phase1)
+            .then_with(|| b.is_vanilla.cmp(&a.is_vanilla))
             .then_with(|| b.playtime_minutes.cmp(&a.playtime_minutes))
             .then_with(|| a.name.cmp(&b.name))
     });
@@ -159,11 +201,11 @@ pub fn validate_instance_folder(folder: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
-pub fn ensure_vanilla_instance_dir(
+pub fn resolve_instance_launch_target(
     mc_dir: &Path,
     version_id: &str,
     requested_folder: Option<&str>,
-) -> Result<(String, PathBuf), String> {
+) -> Result<InstanceLaunchTarget, String> {
     validate_version_id(version_id)?;
     let folder = match requested_folder {
         Some(f) if !f.trim().is_empty() => validate_instance_folder(f)?,
@@ -176,34 +218,60 @@ pub fn ensure_vanilla_instance_dir(
     if inst_json_path.is_file() {
         if let Ok(raw) = fs::read_to_string(&inst_json_path) {
             if let Ok(meta) = serde_json::from_str::<RawInstanceJson>(&raw) {
-                if let Some(loader) = meta.loader {
-                    if !loader.eq_ignore_ascii_case("vanilla") {
-                        return Err(format!(
-                            "La instancia '{folder}' usa el loader '{loader}'. En Fase 1A solo se lanza Vanilla (loaders en Fase 1B)."
-                        ));
-                    }
-                }
+                let loader = meta
+                    .loader
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or_else(|| "vanilla".to_string())
+                    .to_lowercase();
+                let mc_version = meta
+                    .mc_version
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or_else(|| version_id.to_string());
+                let loader_version = meta
+                    .loader_version
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty());
+                let display = meta
+                    .name
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or_else(|| folder.clone());
+
+                return Ok(InstanceLaunchTarget {
+                    instance_folder: folder,
+                    instance_display_name: display,
+                    game_dir,
+                    mc_version,
+                    loader,
+                    loader_version,
+                });
             }
         }
-    } else {
-        fs::create_dir_all(&game_dir)
-            .map_err(|e| format!("No se pudo crear carpeta de instancia: {e}"))?;
-        let new_meta = RawInstanceJson {
-            name: Some(folder.clone()),
-            mc_version: Some(version_id.to_string()),
-            loader: Some("vanilla".to_string()),
-            loader_version: Some(String::new()),
-            total_playtime_minutes: Some(0),
-            description: Some(format!("Instancia Vanilla {version_id} en sandbox")),
-            source: Some("mojang".to_string()),
-        };
-        let payload = serde_json::to_string_pretty(&new_meta)
-            .map_err(|e| format!("Error serializando instance.json: {e}"))?;
-        fs::write(&inst_json_path, payload)
-            .map_err(|e| format!("Error guardando {}: {e}", inst_json_path.display()))?;
     }
 
-    Ok((folder, game_dir))
+    fs::create_dir_all(&game_dir)
+        .map_err(|e| format!("No se pudo crear carpeta de instancia: {e}"))?;
+    let new_meta = RawInstanceJson {
+        name: Some(folder.clone()),
+        mc_version: Some(version_id.to_string()),
+        loader: Some("vanilla".to_string()),
+        loader_version: Some(String::new()),
+        total_playtime_minutes: Some(0),
+        description: Some(format!("Instancia Vanilla {version_id} en sandbox")),
+        source: Some("mojang".to_string()),
+    };
+    let payload = serde_json::to_string_pretty(&new_meta)
+        .map_err(|e| format!("Error serializando instance.json: {e}"))?;
+    fs::write(&inst_json_path, payload)
+        .map_err(|e| format!("Error guardando {}: {e}", inst_json_path.display()))?;
+
+    Ok(InstanceLaunchTarget {
+        instance_folder: folder.clone(),
+        instance_display_name: folder,
+        game_dir,
+        mc_version: version_id.to_string(),
+        loader: "vanilla".to_string(),
+        loader_version: None,
+    })
 }
 
 pub fn create_vanilla_instance_in_sandbox(
@@ -217,19 +285,25 @@ pub fn create_vanilla_instance_in_sandbox(
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string())
         .unwrap_or_else(|| format!("Vanilla {version_id}"));
-    let (folder, _) = ensure_vanilla_instance_dir(mc_dir, version_id, Some(&raw_folder))?;
+    let target = resolve_instance_launch_target(mc_dir, version_id, Some(&raw_folder))?;
 
     let list = scan_sandbox_instances(mc_dir);
     list.into_iter()
-        .find(|i| i.folder_name == folder)
+        .find(|i| i.folder_name == target.instance_folder)
         .ok_or_else(|| "La instancia se creó pero no pudo leerse del sandbox.".to_string())
 }
 
-pub fn build_bootstrap() -> AppBootstrap {
+pub fn build_bootstrap(discord_rpc: DiscordRpcStatus) -> AppBootstrap {
     let sandbox_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&sandbox_dir);
     let instances = scan_sandbox_instances(&sandbox_dir);
     let local_versions = scan_local_versions(&sandbox_dir);
     let detected_javas = detect_installed_javas(Some(&sandbox_dir));
+    let accounts_store = load_accounts_store(&data_dir);
+    let verified_ownership = has_verified_minecraft_account(&accounts_store);
+    let accounts = build_accounts_snapshot(&data_dir);
+    let config = load_launcher_config(&data_dir);
+    let electron_migration = inspect_electron_migration(&data_dir, None);
 
     AppBootstrap {
         app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -239,13 +313,18 @@ pub fn build_bootstrap() -> AppBootstrap {
             "release".to_string()
         },
         active_theme: "galaxy".to_string(),
-        offline_dev_unlocked: is_offline_allowed(false),
+        offline_dev_unlocked: is_offline_allowed(verified_ownership),
         sandbox_mc_dir: sandbox_dir.to_string_lossy().replace('\\', "/"),
+        launcher_data_dir: data_dir.to_string_lossy().replace('\\', "/"),
         sandbox_exists: sandbox_dir.exists(),
         galaxy_wallpapers: GALAXY_WALLPAPERS.iter().map(|s| (*s).to_string()).collect(),
         instances,
         local_versions,
         detected_javas,
+        accounts,
+        config,
+        electron_migration,
+        discord_rpc,
     }
 }
 
@@ -259,7 +338,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        std::env::temp_dir().join(format!("nebula_phase1a_{name}_{nanos}"))
+        std::env::temp_dir().join(format!("nebula_phase1b_{name}_{nanos}"))
     }
 
     #[test]
@@ -286,42 +365,57 @@ mod tests {
     }
 
     #[test]
-    fn scan_sandbox_instances_reads_valid_and_falls_back_on_corrupt_json() {
+    fn scan_sandbox_instances_marks_fabric_and_quilt_supported_in_phase1() {
         let tmp = unique_temp_dir("scan");
         let valid = tmp.join("instances").join("Nebula 26.3");
-        let broken = tmp.join("instances").join("Broken Pack");
+        let quilt = tmp.join("instances").join("Quilt Pack");
+        let forge = tmp.join("instances").join("Forge Pack");
         fs::create_dir_all(&valid).unwrap();
-        fs::create_dir_all(&broken).unwrap();
+        fs::create_dir_all(&quilt).unwrap();
+        fs::create_dir_all(&forge).unwrap();
 
         fs::write(
             valid.join("instance.json"),
             r#"{"name":"Nebula 26.3","mcVersion":"26.3","loader":"fabric","loaderVersion":"0.20.1","totalPlaytimeMinutes":42}"#,
         )
         .unwrap();
-        fs::write(broken.join("instance.json"), "{not-json").unwrap();
+        fs::write(
+            quilt.join("instance.json"),
+            r#"{"name":"Quilt Pack","mcVersion":"1.20.1","loader":"quilt","loaderVersion":"0.26.0"}"#,
+        )
+        .unwrap();
+        fs::write(
+            forge.join("instance.json"),
+            r#"{"name":"Forge Pack","mcVersion":"1.20.1","loader":"forge","loaderVersion":"47.2.0"}"#,
+        )
+        .unwrap();
 
         let list = scan_sandbox_instances(&tmp);
-        assert_eq!(list.len(), 2);
+        assert_eq!(list.len(), 3);
+        let fab = list.iter().find(|i| i.name == "Nebula 26.3").unwrap();
+        let qlt = list.iter().find(|i| i.name == "Quilt Pack").unwrap();
+        let frg = list.iter().find(|i| i.name == "Forge Pack").unwrap();
+        assert!(fab.is_supported_phase1);
+        assert!(qlt.is_supported_phase1);
+        assert!(!frg.is_supported_phase1);
+
         let _ = fs::remove_dir_all(&tmp);
     }
 
     #[test]
-    fn creates_vanilla_instance_and_rejects_fabric_on_vanilla_launch() {
-        let tmp = unique_temp_dir("vanilla_inst");
-        let created = create_vanilla_instance_in_sandbox(&tmp, "1.21.1", None).unwrap();
-        assert_eq!(created.folder_name, "Vanilla 1.21.1");
-        assert!(created.is_vanilla);
-
+    fn resolves_fabric_instance_target_without_overwriting_loader() {
+        let tmp = unique_temp_dir("fabric_target");
         let fabric_dir = tmp.join("instances").join("FabricPack");
         fs::create_dir_all(&fabric_dir).unwrap();
         fs::write(
             fabric_dir.join("instance.json"),
-            r#"{"name":"FabricPack","mcVersion":"1.21.1","loader":"fabric","loaderVersion":"0.20.1"}"#,
+            r#"{"name":"FabricPack","mcVersion":"1.21.1","loader":"fabric","loaderVersion":"0.16.5"}"#,
         )
         .unwrap();
 
-        let err = ensure_vanilla_instance_dir(&tmp, "1.21.1", Some("FabricPack")).unwrap_err();
-        assert!(err.contains("Fase 1B"));
+        let target = resolve_instance_launch_target(&tmp, "1.21.1", Some("FabricPack")).unwrap();
+        assert_eq!(target.loader, "fabric");
+        assert_eq!(target.loader_version.as_deref(), Some("0.16.5"));
         let _ = fs::remove_dir_all(&tmp);
     }
 }

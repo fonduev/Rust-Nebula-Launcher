@@ -1,6 +1,6 @@
 use crate::core::http::{build_http_client, download_verified_file};
 use crate::core::manifest::{
-    ensure_version_metadata, resolve_windows_libraries, VersionMetadata,
+    ensure_version_chain_merged, resolve_windows_libraries, VersionMetadata,
 };
 use crate::core::zip_extract::extract_zip_natives;
 use futures_util::stream::{self, StreamExt};
@@ -189,7 +189,7 @@ async fn run_parallel_downloads(
     ))
 }
 
-pub async fn prepare_vanilla_files(
+pub async fn prepare_version_files(
     app: &AppHandle,
     mc_dir: &Path,
     run_id: &str,
@@ -202,18 +202,20 @@ pub async fn prepare_vanilla_files(
         run_id,
         version_id,
         "manifest",
-        format!("Leyendo metadatos de Minecraft {version_id}..."),
+        format!("Leyendo metadatos y cadena inheritsFrom de {version_id}..."),
         0,
         1,
         0,
         0,
     );
 
-    let meta = ensure_version_metadata(&client, mc_dir, version_id).await?;
+    let merged = ensure_version_chain_merged(&client, mc_dir, version_id).await?;
+    let meta = merged.meta;
+    let client_jar_id = merged.client_jar_version_id;
     let mut downloaded_count = 0u64;
     let mut cached_count = 0u64;
 
-    // 1. Client JAR
+    // 1. Client JAR (usa el ID base heredado cuando es Fabric/Quilt)
     let client_dl = meta
         .downloads
         .as_ref()
@@ -221,15 +223,15 @@ pub async fn prepare_vanilla_files(
         .ok_or_else(|| format!("La versión '{version_id}' no define descarga de client.jar."))?;
     let client_jar = mc_dir
         .join("versions")
-        .join(&meta.id)
-        .join(format!("{}.jar", meta.id));
+        .join(&client_jar_id)
+        .join(format!("{client_jar_id}.jar"));
 
     emit_progress(
         app,
         run_id,
         version_id,
         "client",
-        format!("Verificando/descargando client.jar de {}...", meta.id),
+        format!("Verificando/descargando client.jar de {client_jar_id}..."),
         0,
         1,
         0,

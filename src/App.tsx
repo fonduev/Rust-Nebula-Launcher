@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   getAppBootstrap,
-  launchVanilla,
+  launchGame,
+  listenAuthProgress,
   listenGameLog,
   listenGameState,
   listenLaunchProgress,
   stopGame,
   type AppBootstrap,
+  type AuthProgressEvent,
   type GameLogEvent,
   type GameStateEvent,
   type LaunchProgressEvent,
@@ -17,6 +19,7 @@ import { PhasePlaceholderView } from "./components/layout/PhasePlaceholderView";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
 import { HomeView } from "./features/home/HomeView";
 import { InstancesView } from "./features/instances/InstancesView";
+import { SettingsView } from "./features/settings/SettingsView";
 
 const INITIAL_BOOTSTRAP: AppBootstrap = {
   appVersion: "0.1.0",
@@ -24,11 +27,49 @@ const INITIAL_BOOTSTRAP: AppBootstrap = {
   activeTheme: "galaxy",
   offlineDevUnlocked: true,
   sandboxMcDir: "C:/Users/renee/Documents/Web/Nebula-Minecraft-Sandbox",
+  launcherDataDir: "C:/Users/renee/Documents/Web/Nebula-Minecraft-Sandbox/.nebula-launcher",
   sandboxExists: false,
   galaxyWallpapers: ["nebula.jpg", "galaxy.jpg", "cosmos.jpg", "starry_night.jpg"],
   instances: [],
   localVersions: [],
   detectedJavas: [],
+  accounts: {
+    activeAccountId: null,
+    offlineUnlocked: true,
+    hasVerifiedMicrosoftOwnership: false,
+    accounts: [],
+  },
+  config: {
+    ramMb: 4096,
+    ramMinMb: 512,
+    javaPath: "",
+    jvmFlags: [],
+    jvmArgsRaw: "",
+    language: "es",
+    multiInstance: true,
+    gpuCompatMode: false,
+    discordRpc: true,
+    closeAction: "ask",
+    closeToTray: false,
+    autoCloseLauncher: false,
+    autoUpdate: true,
+    migratedFromElectronAt: null,
+    omittedPlaintextSecretsCount: 0,
+  },
+  electronMigration: {
+    electronDir: "",
+    electronDetected: false,
+    hasSettings: false,
+    hasStats: false,
+    hasPlaintextAuthTokens: false,
+    alreadyMigratedAt: null,
+  },
+  discordRpc: {
+    enabled: true,
+    connected: false,
+    clientId: "1492726711752851466",
+    currentDetails: "En el menú principal",
+  },
 };
 
 const MAX_LOG_LINES = 1500;
@@ -48,12 +89,16 @@ export function App() {
   const [logs, setLogs] = useState<GameLogEvent[]>([]);
   const [progress, setProgress] = useState<LaunchProgressEvent | null>(null);
   const [gameState, setGameState] = useState<GameStateEvent | null>(null);
+  const [authProgress, setAuthProgress] = useState<AuthProgressEvent | null>(null);
   const [isStopping, setIsStopping] = useState<boolean>(false);
 
   const refreshBootstrap = useCallback(async () => {
     try {
       const data = await getAppBootstrap();
       setBootstrap(data);
+      if (data.config?.ramMb) {
+        setRamMb((prev) => (prev === 4096 ? data.config.ramMb : prev));
+      }
       if (data.instances.length > 0) {
         setSelectedInstanceFolder((prev) => prev ?? data.instances[0].folderName);
       }
@@ -105,13 +150,18 @@ export function App() {
           setProgress(null);
         }
       });
+      const u4 = await listenAuthProgress((payload) => {
+        if (disposed) return;
+        setAuthProgress(payload);
+      });
 
       if (disposed) {
         u1();
         u2();
         u3();
+        u4();
       } else {
-        unlisteners.push(u1, u2, u3);
+        unlisteners.push(u1, u2, u3, u4);
       }
     };
 
@@ -123,13 +173,25 @@ export function App() {
     };
   }, []);
 
-  const handleLaunchVanilla = async (versionId: string, instanceFolder: string | null) => {
+  const activeMicrosoftAccount = useMemo(() => {
+    const activeId = bootstrap.accounts.activeAccountId;
+    if (!activeId) return null;
+    const found = bootstrap.accounts.accounts.find((a) => a.id === activeId);
+    if (!found || found.accountType !== "microsoft" || !found.ownsMinecraft || found.needsReauth) {
+      return null;
+    }
+    return found;
+  }, [bootstrap.accounts]);
+
+  const canLaunchNow = Boolean(activeMicrosoftAccount) || bootstrap.offlineDevUnlocked;
+
+  const handleLaunchGame = async (versionId: string, instanceFolder: string | null) => {
     setLaunchError(null);
     setProgress({
       runId: "pending",
       versionId,
       stage: "manifest",
-      message: `Iniciando verificación SHA-1 de Minecraft ${versionId}...`,
+      message: `Iniciando verificación SHA-1 de ${instanceFolder || versionId}...`,
       completed: 0,
       total: 1,
       bytesDownloaded: 0,
@@ -140,15 +202,19 @@ export function App() {
       runId: "pending",
       versionId,
       status: "preparing",
-      message: `Preparando Vanilla ${versionId}...`,
+      message: `Preparando ${instanceFolder || versionId}...`,
     });
     setConsoleOpen(true);
 
     try {
-      const res = await launchVanilla({
+      const account = activeMicrosoftAccount
+        ? { mode: "microsoft" as const, accountId: activeMicrosoftAccount.id }
+        : { mode: "offline" as const, username: offlineUsername };
+
+      const res = await launchGame({
         versionId,
         instanceFolder,
-        account: { mode: "offline", username: offlineUsername },
+        account,
         ramMb,
       });
       setSelectedInstanceFolder(res.instanceFolder);
@@ -195,6 +261,7 @@ export function App() {
         onCycleWallpaper={() => setWallpaperIndex((prev) => (prev + 1) % wallpapers.length)}
         buildMode={bootstrap.buildMode}
         offlineDevUnlocked={bootstrap.offlineDevUnlocked}
+        activeMicrosoftAccount={activeMicrosoftAccount}
         isGameRunning={isGameRunning}
         onOpenConsole={() => setConsoleOpen(true)}
         logCount={logs.length}
@@ -209,6 +276,7 @@ export function App() {
       {activeTab === "home" ? (
         <HomeView
           bootstrap={bootstrap}
+          activeMicrosoftAccount={activeMicrosoftAccount}
           selectedInstanceFolder={selectedInstanceFolder}
           onSelectInstance={setSelectedInstanceFolder}
           selectedVanillaVersion={selectedVanillaVersion}
@@ -217,7 +285,7 @@ export function App() {
           onChangeOfflineUsername={setOfflineUsername}
           ramMb={ramMb}
           onChangeRamMb={setRamMb}
-          onLaunchVanilla={handleLaunchVanilla}
+          onLaunchGame={handleLaunchGame}
           onStopGame={handleStopGame}
           onOpenConsole={() => setConsoleOpen(true)}
           onNavigate={setActiveTab}
@@ -232,10 +300,17 @@ export function App() {
           selectedInstanceFolder={selectedInstanceFolder}
           onSelectInstance={setSelectedInstanceFolder}
           onRefreshBootstrap={refreshBootstrap}
-          onLaunchVanilla={handleLaunchVanilla}
+          onLaunchGame={handleLaunchGame}
           onStopGame={handleStopGame}
           isGameRunning={isGameRunning}
           isPreparing={isPreparing}
+          canLaunchNow={canLaunchNow}
+        />
+      ) : activeTab === "settings" ? (
+        <SettingsView
+          bootstrap={bootstrap}
+          authProgress={authProgress}
+          onRefreshBootstrap={refreshBootstrap}
         />
       ) : (
         <PhasePlaceholderView

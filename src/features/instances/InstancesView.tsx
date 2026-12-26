@@ -15,10 +15,13 @@ import {
   checkVersionJava,
   createVanillaInstance,
   detectJavas,
+  fetchLoaderVersions,
   fetchVanillaVersions,
+  installLoaderInstance,
   type AppBootstrap,
   type JavaCompatibilityReport,
   type JavaRuntime,
+  type LoaderVersionOption,
   type RemoteVersionSummary,
   type SandboxInstance,
   type VersionManifestOverview,
@@ -29,10 +32,11 @@ interface InstancesViewProps {
   selectedInstanceFolder: string | null;
   onSelectInstance: (folderName: string) => void;
   onRefreshBootstrap: () => Promise<void>;
-  onLaunchVanilla: (versionId: string, instanceFolder: string | null) => Promise<void>;
+  onLaunchGame: (versionId: string, instanceFolder: string | null) => Promise<void>;
   onStopGame: () => Promise<void>;
   isGameRunning: boolean;
   isPreparing: boolean;
+  canLaunchNow: boolean;
 }
 
 export const InstancesView: React.FC<InstancesViewProps> = ({
@@ -40,10 +44,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   selectedInstanceFolder,
   onSelectInstance,
   onRefreshBootstrap,
-  onLaunchVanilla,
+  onLaunchGame,
   onStopGame,
   isGameRunning,
   isPreparing,
+  canLaunchNow,
 }) => {
   const [subTab, setSubTab] = useState<"instances" | "versions" | "java">("instances");
   const [manifest, setManifest] = useState<VersionManifestOverview | null>(null);
@@ -52,6 +57,12 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [showSnapshots, setShowSnapshots] = useState(false);
   const [searchVersion, setSearchVersion] = useState("");
   const [selectedVersionId, setSelectedVersionId] = useState<string>("1.21.1");
+  const [selectedLoader, setSelectedLoader] = useState<"vanilla" | "fabric" | "quilt">("vanilla");
+  const [loaderOptions, setLoaderOptions] = useState<LoaderVersionOption[]>([]);
+  const [selectedLoaderVer, setSelectedLoaderVer] = useState<string>("");
+  const [loadingLoaders, setLoadingLoaders] = useState(false);
+  const [loaderError, setLoaderError] = useState<string | null>(null);
+  const [instanceNameDraft, setInstanceNameDraft] = useState<string>("");
   const [javaReport, setJavaReport] = useState<JavaCompatibilityReport | null>(null);
   const [javas, setJavas] = useState<JavaRuntime[]>(bootstrap.detectedJavas);
   const [creatingInstance, setCreatingInstance] = useState(false);
@@ -82,6 +93,41 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     }
   }, [subTab, manifest]);
 
+  useEffect(() => {
+    if (subTab !== "versions" || selectedLoader === "vanilla") {
+      setLoaderOptions([]);
+      setSelectedLoaderVer("");
+      setLoaderError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingLoaders(true);
+    setLoaderError(null);
+    void fetchLoaderVersions(selectedLoader, selectedVersionId)
+      .then((opts) => {
+        if (cancelled) return;
+        setLoaderOptions(opts);
+        const preferred = opts.find((o) => o.stable) ?? opts[0];
+        setSelectedLoaderVer(preferred?.version ?? "");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLoaderOptions([]);
+        setSelectedLoaderVer("");
+        setLoaderError(
+          err instanceof Error ? err.message : `Error cargando versiones de ${selectedLoader}.`
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingLoaders(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [subTab, selectedLoader, selectedVersionId]);
+
   const selectedLocalMeta = useMemo(
     () => bootstrap.localVersions.find((v) => v.id === selectedVersionId),
     [bootstrap.localVersions, selectedVersionId]
@@ -106,14 +152,28 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       .slice(0, 80);
   }, [manifest, showSnapshots, searchVersion]);
 
-  const handleCreateVanillaInstance = async (versionId: string) => {
+  const handleCreateInstance = async () => {
     setCreatingInstance(true);
     setFeedback(null);
     try {
-      const created: SandboxInstance = await createVanillaInstance(versionId, null);
+      let created: SandboxInstance;
+      const customName = instanceNameDraft.trim() || null;
+      if (selectedLoader === "vanilla") {
+        created = await createVanillaInstance(selectedVersionId, customName);
+      } else {
+        created = await installLoaderInstance({
+          loader: selectedLoader,
+          mcVersion: selectedVersionId,
+          loaderVersion: selectedLoaderVer || null,
+          instanceName: customName,
+        });
+      }
       await onRefreshBootstrap();
       onSelectInstance(created.folderName);
-      setFeedback(`Instancia "${created.name}" lista en ${bootstrap.sandboxMcDir}/instances/${created.folderName}`);
+      setInstanceNameDraft("");
+      setFeedback(
+        `Instancia "${created.name}" (${created.loader} ${created.mcVersion}) lista en ${bootstrap.sandboxMcDir}/instances/${created.folderName}`
+      );
       setSubTab("instances");
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "No se pudo crear la instancia.");
@@ -128,6 +188,19 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     await onRefreshBootstrap();
   };
 
+  const loaderBadgeClass = (inst: SandboxInstance) => {
+    if (inst.isVanilla) {
+      return "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+    }
+    if (inst.loader.toLowerCase() === "fabric") {
+      return "bg-sky-500/20 text-sky-200 border border-sky-400/30";
+    }
+    if (inst.loader.toLowerCase() === "quilt") {
+      return "bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/30";
+    }
+    return "bg-amber-500/15 text-amber-200 border border-amber-400/25";
+  };
+
   return (
     <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3">
       <div className="galaxy-glass flex flex-1 flex-col overflow-hidden rounded-3xl p-5 shadow-2xl">
@@ -135,11 +208,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
           <div>
             <h1 className="text-lg font-bold text-white">
-              Instancias, Versiones Vanilla y Java (Sandbox)
+              Instancias, Loaders (Vanilla / Fabric / Quilt) y Java
             </h1>
             <p className="font-mono text-[11px] text-slate-400">
               {bootstrap.sandboxMcDir} · {bootstrap.instances.length} instancias ·{" "}
-              {bootstrap.localVersions.length} versiones en disco
+              {bootstrap.localVersions.length} perfiles en disco
             </p>
           </div>
 
@@ -164,7 +237,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   : "text-slate-300/80 hover:text-white"
               }`}
             >
-              Versiones Vanilla ({bootstrap.localVersions.filter((v) => v.isVanilla).length} loc.)
+              Crear / Versiones
             </button>
             <button
               type="button"
@@ -191,7 +264,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-300/85">
-                En Fase 1A puedes lanzar instancias <strong>Vanilla</strong> en modo offline (solo dev). Los packs Fabric/Quilt quedan listados aquí para Fase 1B.
+                Fase 1B habilita lanzamiento nativo para <strong>Vanilla, Fabric y Quilt</strong> mediante fusión <code>inheritsFrom</code> y verificación SHA-1. Forge, NeoForge y OptiFine entran en Fase 2.
               </p>
               <button
                 type="button"
@@ -199,7 +272,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600/85 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-violet-500"
               >
                 <FolderPlus className="h-3.5 w-3.5" />
-                <span>Nueva instancia Vanilla</span>
+                <span>Nueva instancia Vanilla / Fabric / Quilt</span>
               </button>
             </div>
 
@@ -219,13 +292,13 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     <div>
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                            inst.isVanilla
-                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
-                              : "bg-amber-500/15 text-amber-200 border border-amber-400/25"
-                          }`}
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${loaderBadgeClass(inst)}`}
                         >
-                          {inst.isVanilla ? "Vanilla" : `${inst.loader} · Fase 1B`}
+                          {inst.isSupportedPhase1
+                            ? inst.loaderVersion
+                              ? `${inst.loader} ${inst.loaderVersion}`
+                              : inst.loader
+                            : `${inst.loader} · Fase 2`}
                         </span>
                         <span className="font-mono text-xs text-slate-300">{inst.mcVersion}</span>
                       </div>
@@ -239,7 +312,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       <span className="text-[11px] text-slate-400">
                         {inst.playtimeMinutes} min jugados
                       </span>
-                      {inst.isVanilla ? (
+                      {inst.isSupportedPhase1 ? (
                         isGameRunning ? (
                           <button
                             type="button"
@@ -255,10 +328,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         ) : (
                           <button
                             type="button"
-                            disabled={!bootstrap.offlineDevUnlocked || isPreparing}
+                            disabled={!canLaunchNow || isPreparing}
                             onClick={(e) => {
                               e.stopPropagation();
-                              void onLaunchVanilla(inst.mcVersion, inst.folderName);
+                              void onLaunchGame(inst.mcVersion, inst.folderName);
                             }}
                             className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
                           >
@@ -268,7 +341,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         )
                       ) : (
                         <span className="text-[11px] text-amber-200/80">
-                          Loader en Fase 1B
+                          Loader en Fase 2
                         </span>
                       )}
                     </div>
@@ -279,7 +352,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           </div>
         )}
 
-        {/* TAB 2: VERSIONES VANILLA + VERSION_MANIFEST_V2 */}
+        {/* TAB 2: VERSIONES + INSTALADOR FABRIC / QUILT */}
         {subTab === "versions" && (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Izquierda: Locales + Remotas */}
@@ -291,7 +364,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     type="text"
                     value={searchVersion}
                     onChange={(e) => setSearchVersion(e.target.value)}
-                    placeholder="Buscar versión (ej. 1.21.1, 1.20.1, 26.3)..."
+                    placeholder="Buscar versión (ej. 1.21.1, 1.21.11, 1.20.1)..."
                     className="w-full rounded-xl border border-white/10 bg-black/35 py-2 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-violet-400/50 focus:outline-none"
                   />
                 </div>
@@ -322,7 +395,6 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               )}
 
               <div className="galaxy-scrollbar flex-1 space-y-2 overflow-y-auto pr-1">
-                {/* Versiones Vanilla ya detectadas en sandbox/versions */}
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-violet-300">
                   Detectadas en sandbox/versions
                 </div>
@@ -346,7 +418,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             <div className="font-bold">Minecraft {v.id}</div>
                             <div className="text-[10px] text-slate-400">
                               Java {v.javaMajorVersion} ·{" "}
-                              {v.clientJarExists ? "client.jar listo" : "Solo JSON (descarga al lanzar)"}
+                              {v.clientJarExists ? "client.jar listo" : "Solo JSON"}
                             </div>
                           </div>
                           <Layers className="h-4 w-4 text-violet-300" />
@@ -355,7 +427,6 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     })}
                 </div>
 
-                {/* Catálogo Mojang version_manifest_v2 */}
                 <div className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-sky-300">
                   Catálogo Mojang version_manifest_v2{" "}
                   {manifest ? `(Última release: ${manifest.latestRelease})` : ""}
@@ -396,12 +467,12 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               </div>
             </div>
 
-            {/* Derecha: Panel de lanzamiento y compatibilidad Java */}
+            {/* Derecha: Panel de creación con Vanilla / Fabric / Quilt */}
             <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/35 p-4 lg:col-span-4">
               <div className="space-y-3">
                 <div>
                   <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-violet-200">
-                    Versión Vanilla seleccionada
+                    Versión base seleccionada
                   </span>
                   <h2 className="mt-1.5 text-2xl font-bold text-white">
                     Minecraft {selectedVersionId}
@@ -410,10 +481,70 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     Requisito Java:{" "}
                     <strong className="text-slate-200">
                       Java {selectedLocalMeta?.javaMajorVersion ?? 21}
-                    </strong>{" "}
-                    · descarga verificada SHA-1 al sandbox.
+                    </strong>
                   </p>
                 </div>
+
+                {/* Selector de Loader */}
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold text-slate-300">Loader</span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(["vanilla", "fabric", "quilt"] as const).map((ldr) => (
+                      <button
+                        key={ldr}
+                        type="button"
+                        onClick={() => setSelectedLoader(ldr)}
+                        className={`cursor-pointer rounded-xl border px-2 py-2 text-xs font-semibold capitalize transition ${
+                          selectedLoader === ldr
+                            ? "border-violet-400 bg-violet-500/30 text-white"
+                            : "border-white/10 bg-black/30 text-slate-300 hover:border-white/25"
+                        }`}
+                      >
+                        {ldr}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {selectedLoader !== "vanilla" && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-300">
+                      Versión de {selectedLoader === "fabric" ? "Fabric Loader" : "Quilt Loader"}
+                    </span>
+                    {loadingLoaders ? (
+                      <div className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-[11px] text-slate-400">
+                        Consultando meta API de {selectedLoader}...
+                      </div>
+                    ) : loaderError ? (
+                      <div className="rounded-xl border border-rose-400/30 bg-rose-500/15 px-3 py-2 text-[11px] text-rose-100">
+                        {loaderError}
+                      </div>
+                    ) : (
+                      <select
+                        value={selectedLoaderVer}
+                        onChange={(e) => setSelectedLoaderVer(e.target.value)}
+                        className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                      >
+                        {loaderOptions.slice(0, 40).map((opt) => (
+                          <option key={opt.version} value={opt.version} className="bg-[#0b0d1d]">
+                            {opt.version} {opt.stable ? "(estable)" : "(beta)"}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-slate-300">Nombre de instancia (opcional)</span>
+                  <input
+                    type="text"
+                    value={instanceNameDraft}
+                    onChange={(e) => setInstanceNameDraft(e.target.value)}
+                    placeholder={`${selectedLoader.charAt(0).toUpperCase() + selectedLoader.slice(1)} ${selectedVersionId}`}
+                    className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                  />
+                </label>
 
                 {javaReport && (
                   <div
@@ -436,39 +567,40 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     <p className="text-[11px] leading-relaxed opacity-90">{javaReport.message}</p>
                   </div>
                 )}
-
-                {!bootstrap.offlineDevUnlocked && (
-                  <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 p-3 text-xs text-rose-100">
-                    Modo offline bloqueado en build release hasta habilitar Microsoft OAuth en Fase 1B.
-                  </div>
-                )}
               </div>
 
               <div className="mt-4 space-y-2 border-t border-white/10 pt-3">
                 <button
                   type="button"
-                  disabled={creatingInstance}
-                  onClick={() => void handleCreateVanillaInstance(selectedVersionId)}
+                  disabled={
+                    creatingInstance ||
+                    (selectedLoader !== "vanilla" && (!selectedLoaderVer || !!loaderError))
+                  }
+                  onClick={() => void handleCreateInstance()}
                   className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/15 disabled:opacity-50"
                 >
                   <FolderPlus className="h-4 w-4 text-violet-300" />
-                  Crear instancia "Vanilla {selectedVersionId}"
+                  {creatingInstance
+                    ? "Instalando perfil..."
+                    : `Crear instancia ${selectedLoader} ${selectedVersionId}`}
                 </button>
 
-                <button
-                  type="button"
-                  disabled={
-                    !bootstrap.offlineDevUnlocked ||
-                    isPreparing ||
-                    isGameRunning ||
-                    (javaReport ? !javaReport.compatible : false)
-                  }
-                  onClick={() => void onLaunchVanilla(selectedVersionId, null)}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-[0_6px_24px_rgba(124,58,237,0.4)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  <Download className="h-4 w-4" />
-                  Descargar SHA-1 y Lanzar Vanilla {selectedVersionId}
-                </button>
+                {selectedLoader === "vanilla" && (
+                  <button
+                    type="button"
+                    disabled={
+                      !canLaunchNow ||
+                      isPreparing ||
+                      isGameRunning ||
+                      (javaReport ? !javaReport.compatible : false)
+                    }
+                    onClick={() => void onLaunchGame(selectedVersionId, null)}
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-[0_6px_24px_rgba(124,58,237,0.4)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <Download className="h-4 w-4" />
+                    Descargar SHA-1 y Lanzar Vanilla {selectedVersionId}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -479,7 +611,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="mb-3 flex items-center justify-between">
               <p className="text-xs text-slate-300">
-                Detección automática en Registro de Windows, <code className="text-violet-300">JAVA_HOME</code>, directorios estándar y PATH (descarga automática de Java queda para Fase 1B).
+                Detección automática en Registro de Windows, <code className="text-violet-300">JAVA_HOME</code>, directorios estándar y PATH.
               </p>
               <button
                 type="button"

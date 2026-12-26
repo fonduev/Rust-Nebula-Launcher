@@ -9,7 +9,7 @@ interface PhasePlaceholderViewProps {
 }
 
 const TAB_DETAILS: Record<
-  Exclude<NavTab, "home" | "instances">,
+  Exclude<NavTab, "home" | "instances" | "settings">,
   { title: string; phase: string; summary: string }
 > = {
   discover: {
@@ -36,12 +36,6 @@ const TAB_DETAILS: Record<
     summary:
       "Listado de servidores favoritos y patrocinados con ping TCP SLP nativo en Rust en paralelo.",
   },
-  settings: {
-    title: "Ajustes, Auth PKCE, Migración y Galaxia",
-    phase: "Fases 1B, 3 y 4",
-    summary:
-      "OAuth2 + PKCE en navegador del sistema (client ID d8340ae5-ec14-4827-a0dd-7cff7a3f8090), tokens DPAPI/CredMan, migración segura desde Electron, Java/RAM/GPU compat, limpiador, donaciones y Términos/Privacidad.",
-  },
 };
 
 export const PhasePlaceholderView: React.FC<PhasePlaceholderViewProps> = ({
@@ -49,7 +43,7 @@ export const PhasePlaceholderView: React.FC<PhasePlaceholderViewProps> = ({
   sandboxDir,
   onBackHome,
 }) => {
-  if (tab === "home" || tab === "instances") return null;
+  if (tab === "home" || tab === "instances" || tab === "settings") return null;
   const info = TAB_DETAILS[tab];
 
   return (

@@ -104,6 +104,8 @@ pub struct VersionLibrary {
     pub name: String,
     pub downloads: Option<LibraryDownloads>,
     pub url: Option<String>,
+    pub sha1: Option<String>,
+    pub size: Option<u64>,
     pub rules: Option<Vec<MojangRule>>,
     pub natives: Option<HashMap<String, String>>,
     pub extract: Option<LibraryExtract>,
@@ -329,6 +331,75 @@ async fn save_manifest_cache(cache_path: &Path, body: &str) {
     let _ = fs::write(cache_path, body).await;
 }
 
+#[derive(Debug, Clone)]
+pub struct MergedVersionResult {
+    pub meta: VersionMetadata,
+    pub client_jar_version_id: String,
+}
+
+fn maven_identity_key(name: &str) -> String {
+    let parts: Vec<&str> = name.split(':').collect();
+    if parts.len() >= 3 {
+        let group = parts[0];
+        let artifact = parts[1];
+        let classifier = parts.get(3).copied().unwrap_or("");
+        format!("{group}:{artifact}:{classifier}").to_lowercase()
+    } else {
+        name.to_lowercase()
+    }
+}
+
+pub fn merge_version_metadata(
+    parent: VersionMetadata,
+    child: VersionMetadata,
+    parent_client_jar_id: String,
+) -> MergedVersionResult {
+    let mut merged_libs = Vec::new();
+    let mut seen_keys = HashSet::new();
+
+    // Las librerías del loader hijo (Fabric/Quilt) tienen prioridad en caso de conflicto de versión
+    for lib in child.libraries.into_iter().chain(parent.libraries.into_iter()) {
+        let key = maven_identity_key(&lib.name);
+        if seen_keys.insert(key) {
+            merged_libs.push(lib);
+        }
+    }
+
+    let merged_arguments = match (parent.arguments, child.arguments) {
+        (Some(p_args), Some(c_args)) => {
+            let mut jvm = p_args.jvm;
+            jvm.extend(c_args.jvm);
+            let mut game = p_args.game;
+            game.extend(c_args.game);
+            Some(VersionArguments { jvm, game })
+        }
+        (Some(p_args), None) => Some(p_args),
+        (None, Some(c_args)) => Some(c_args),
+        (None, None) => None,
+    };
+
+    let meta = VersionMetadata {
+        id: child.id,
+        version_type: child.version_type.or(parent.version_type),
+        release_time: child.release_time.or(parent.release_time),
+        main_class: child.main_class,
+        assets: child.assets.or(parent.assets),
+        asset_index: child.asset_index.or(parent.asset_index),
+        downloads: child.downloads.or(parent.downloads),
+        java_version: child.java_version.or(parent.java_version),
+        libraries: merged_libs,
+        arguments: merged_arguments,
+        minecraft_arguments: child.minecraft_arguments.or(parent.minecraft_arguments),
+        logging: child.logging.or(parent.logging),
+        inherits_from: None,
+    };
+
+    MergedVersionResult {
+        meta,
+        client_jar_version_id: parent_client_jar_id,
+    }
+}
+
 pub async fn ensure_version_metadata(
     client: &reqwest::Client,
     mc_dir: &Path,
@@ -347,7 +418,15 @@ pub async fn ensure_version_metadata(
         .and_then(|m| m.versions.iter().find(|v| v.id == version_id).cloned());
 
     if local_path.is_file() {
-        let sha1_matches = match (&manifest_entry, crate::core::http::file_matches_expected(&local_path, manifest_entry.as_ref().map(|e| e.sha1.as_str()), None).await) {
+        let sha1_matches = match (
+            &manifest_entry,
+            crate::core::http::file_matches_expected(
+                &local_path,
+                manifest_entry.as_ref().map(|e| e.sha1.as_str()),
+                None,
+            )
+            .await,
+        ) {
             (Some(_), None) => false,
             _ => true,
         };
@@ -355,11 +434,6 @@ pub async fn ensure_version_metadata(
         if sha1_matches {
             if let Ok(raw) = fs::read_to_string(&local_path).await {
                 if let Ok(meta) = serde_json::from_str::<VersionMetadata>(&raw) {
-                    if let Some(parent) = meta.inherits_from {
-                        return Err(format!(
-                            "La versión '{version_id}' hereda de un loader ({parent}); Fase 1A solo lanza Vanilla."
-                        ));
-                    }
                     return Ok(meta);
                 }
             }
@@ -394,6 +468,45 @@ pub async fn ensure_version_metadata(
         .map_err(|e| format!("Error leyendo {}: {e}", local_path.display()))?;
     serde_json::from_str::<VersionMetadata>(&raw)
         .map_err(|e| format!("JSON de versión '{version_id}' inválido: {e}"))
+}
+
+pub async fn ensure_version_chain_merged(
+    client: &reqwest::Client,
+    mc_dir: &Path,
+    version_id: &str,
+) -> Result<MergedVersionResult, String> {
+    let mut chain = Vec::new();
+    let mut current_id = version_id.to_string();
+    let mut visited = HashSet::new();
+
+    loop {
+        if !visited.insert(current_id.clone()) {
+            return Err(format!("Ciclo inheritsFrom detectado en '{current_id}'."));
+        }
+        let meta = ensure_version_metadata(client, mc_dir, &current_id).await?;
+        let next = meta.inherits_from.clone();
+        chain.push(meta);
+        match next {
+            Some(parent_id) => current_id = parent_id,
+            None => break,
+        }
+    }
+
+    let base = chain
+        .pop()
+        .ok_or_else(|| "Cadena de versión vacía.".to_string())?;
+    let base_jar_id = base.id.clone();
+    let mut merged = MergedVersionResult {
+        meta: base,
+        client_jar_version_id: base_jar_id,
+    };
+
+    while let Some(child) = chain.pop() {
+        let client_id = merged.client_jar_version_id.clone();
+        merged = merge_version_metadata(merged.meta, child, client_id);
+    }
+
+    Ok(merged)
 }
 
 pub fn evaluate_rules(
@@ -544,8 +657,8 @@ pub fn resolve_windows_libraries(
                         name: lib.name.clone(),
                         jar_path: full_path,
                         url: Some(url),
-                        sha1: None,
-                        size: None,
+                        sha1: lib.sha1.clone(),
+                        size: lib.size,
                         add_to_classpath: true,
                         extract_natives: has_extract,
                         extract_excludes: extract_excludes.clone(),
@@ -727,6 +840,60 @@ mod tests {
         assert_eq!(
             expanded,
             vec!["--username", "Steve", "--width", "1280", "--height", "720"]
+        );
+    }
+
+    #[test]
+    fn merges_fabric_child_with_vanilla_parent_keeping_child_libs_priority() {
+        let parent_json = r#"{
+            "id": "1.21.11",
+            "mainClass": "net.minecraft.client.main.Main",
+            "javaVersion": {"majorVersion": 21},
+            "arguments": {
+                "jvm": ["-cp", "${classpath}"],
+                "game": ["--username", "${auth_player_name}"]
+            },
+            "libraries": [
+                {"name": "org.ow2.asm:asm:9.6", "url": "https://libraries.minecraft.net/"},
+                {"name": "org.lwjgl:lwjgl:3.3.3", "url": "https://libraries.minecraft.net/"}
+            ]
+        }"#;
+        let child_json = r#"{
+            "id": "fabric-loader-0.19.3-1.21.11",
+            "inheritsFrom": "1.21.11",
+            "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+            "arguments": {
+                "jvm": ["-DFabricMcEmu= net.minecraft.client.main.Main "],
+                "game": ["--userProperties", "${user_properties}"]
+            },
+            "libraries": [
+                {"name": "org.ow2.asm:asm:9.10.1", "sha1": "ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236", "size": 126151, "url": "https://maven.fabricmc.net/"},
+                {"name": "net.fabricmc:fabric-loader:0.19.3", "url": "https://maven.fabricmc.net/"}
+            ]
+        }"#;
+
+        let parent: VersionMetadata = serde_json::from_str(parent_json).unwrap();
+        let child: VersionMetadata = serde_json::from_str(child_json).unwrap();
+        let merged = merge_version_metadata(parent, child, "1.21.11".to_string());
+
+        assert_eq!(merged.client_jar_version_id, "1.21.11");
+        assert_eq!(
+            merged.meta.main_class,
+            "net.fabricmc.loader.impl.launch.knot.KnotClient"
+        );
+        let libs = resolve_windows_libraries(Path::new("C:/NebulaSandbox"), &merged.meta);
+        let names: Vec<&str> = libs.iter().map(|l| l.name.as_str()).collect();
+        assert_eq!(
+            names,
+            vec![
+                "org.ow2.asm:asm:9.10.1",
+                "net.fabricmc:fabric-loader:0.19.3",
+                "org.lwjgl:lwjgl:3.3.3"
+            ]
+        );
+        assert_eq!(
+            libs[0].sha1.as_deref(),
+            Some("ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236")
         );
     }
 }

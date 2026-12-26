@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { isTauriRuntime } from "../../lib/tauri";
+import { isTauriRuntime, type StoredAccountMeta } from "../../lib/tauri";
 
 export type NavTab =
   | "home"
@@ -32,6 +32,7 @@ interface TopNavProps {
   onCycleWallpaper: () => void;
   buildMode: string;
   offlineDevUnlocked: boolean;
+  activeMicrosoftAccount: StoredAccountMeta | null;
   isGameRunning: boolean;
   onOpenConsole: () => void;
   logCount: number;
@@ -54,6 +55,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   onCycleWallpaper,
   buildMode,
   offlineDevUnlocked,
+  activeMicrosoftAccount,
   isGameRunning,
   onOpenConsole,
   logCount,
@@ -91,7 +93,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               Rust · {buildMode}
             </span>
           </div>
-          <p className="text-[11px] text-slate-400">Tema Galaxia · Fase 1A (Vanilla)</p>
+          <p className="text-[11px] text-slate-400">Tema Galaxia · Fase 1B</p>
         </div>
       </div>
 
@@ -152,18 +154,30 @@ export const TopNav: React.FC<TopNavProps> = ({
           type="button"
           onClick={() => onSelectTab("settings")}
           title={
-            offlineDevUnlocked
-              ? "Offline dev desbloqueado temporalmente hasta Fase 1B (Microsoft OAuth)"
-              : "Modo offline bloqueado en release hasta verificar licencia Microsoft"
+            activeMicrosoftAccount
+              ? `Cuenta Microsoft verificada: ${activeMicrosoftAccount.username}`
+              : offlineDevUnlocked
+                ? "Offline dev desbloqueado temporalmente hasta verificar licencia Microsoft"
+                : "Modo offline bloqueado en release hasta verificar licencia Microsoft"
           }
           className="galaxy-glass flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1 text-xs text-slate-200 transition hover:border-white/25"
         >
           <span
             className={`h-2 w-2 rounded-full ${
-              offlineDevUnlocked ? "bg-amber-400" : "bg-rose-400"
+              activeMicrosoftAccount
+                ? "bg-emerald-400"
+                : offlineDevUnlocked
+                  ? "bg-amber-400"
+                  : "bg-rose-400"
             }`}
           />
-          <span>{offlineDevUnlocked ? "Offline Dev" : "OAuth Req."}</span>
+          <span className="max-w-[110px] truncate">
+            {activeMicrosoftAccount
+              ? activeMicrosoftAccount.username
+              : offlineDevUnlocked
+                ? "Offline Dev"
+                : "OAuth Req."}
+          </span>
         </button>
 
         <div className="ml-1 flex items-center gap-1 rounded-xl border border-white/10 bg-black/25 p-0.5">

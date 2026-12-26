@@ -1,20 +1,35 @@
+use crate::core::auth::{
+    build_accounts_snapshot, remove_account, set_active_account, start_microsoft_pkce_login,
+    AccountsSnapshot, AuthFlowState,
+};
+use crate::core::discord_rpc::{DiscordRpcManager, DiscordRpcStatus};
 use crate::core::java::{
     check_java_compatibility, detect_installed_javas, JavaCompatibilityReport, JavaRuntime,
 };
 use crate::core::launcher::{
-    launch_vanilla_game, stop_running_game, LaunchStartedResponse, LaunchVanillaRequest,
-    LauncherState,
+    launch_game_flow, stop_running_game, LaunchGameRequest, LaunchStartedResponse, LauncherState,
+};
+use crate::core::loaders::{
+    fetch_loader_versions, install_loader_instance, InstallLoaderRequest, LoaderVersionOption,
 };
 use crate::core::manifest::{fetch_version_manifest_v2, VersionManifestOverview};
-use crate::core::{
-    self, create_vanilla_instance_in_sandbox, resolve_sandbox_mc_dir, AppBootstrap,
-    SandboxInstance,
+use crate::core::migration::{
+    inspect_electron_migration, migrate_from_electron, save_launcher_config,
+    ElectronMigrationResult, ElectronMigrationStatus, LauncherConfig,
 };
+use crate::core::{
+    self, create_vanilla_instance_in_sandbox, resolve_launcher_data_dir, resolve_sandbox_mc_dir,
+    AppBootstrap, SandboxInstance,
+};
+use std::sync::Arc;
 use tauri::{AppHandle, State};
 
 #[tauri::command]
-pub async fn get_app_bootstrap() -> Result<AppBootstrap, String> {
-    tokio::task::spawn_blocking(core::build_bootstrap)
+pub async fn get_app_bootstrap(
+    rpc: State<'_, Arc<DiscordRpcManager>>,
+) -> Result<AppBootstrap, String> {
+    let rpc_status = rpc.status().await;
+    tokio::task::spawn_blocking(move || core::build_bootstrap(rpc_status))
         .await
         .map_err(|e| format!("Error construyendo bootstrap: {e}"))
 }
@@ -61,12 +76,23 @@ pub async fn create_vanilla_instance(
 }
 
 #[tauri::command]
+pub async fn launch_game(
+    app: AppHandle,
+    state: State<'_, LauncherState>,
+    rpc: State<'_, Arc<DiscordRpcManager>>,
+    req: LaunchGameRequest,
+) -> Result<LaunchStartedResponse, String> {
+    launch_game_flow(app, state.active_runs.clone(), rpc.inner().clone(), req).await
+}
+
+#[tauri::command]
 pub async fn launch_vanilla(
     app: AppHandle,
     state: State<'_, LauncherState>,
-    req: LaunchVanillaRequest,
+    rpc: State<'_, Arc<DiscordRpcManager>>,
+    req: LaunchGameRequest,
 ) -> Result<LaunchStartedResponse, String> {
-    launch_vanilla_game(app, state.active_runs.clone(), req).await
+    launch_game_flow(app, state.active_runs.clone(), rpc.inner().clone(), req).await
 }
 
 #[tauri::command]
@@ -75,4 +101,109 @@ pub async fn stop_game(
     run_id: Option<String>,
 ) -> Result<usize, String> {
     stop_running_game(state.active_runs.clone(), run_id).await
+}
+
+#[tauri::command]
+pub async fn start_microsoft_login(
+    app: AppHandle,
+    flow: State<'_, AuthFlowState>,
+) -> Result<AccountsSnapshot, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    start_microsoft_pkce_login(&app, &flow, &data_dir).await
+}
+
+#[tauri::command]
+pub async fn cancel_microsoft_login(flow: State<'_, AuthFlowState>) -> Result<(), String> {
+    let mut guard = flow.cancel_tx.lock().await;
+    if let Some(tx) = guard.take() {
+        let _ = tx.send(());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_accounts_snapshot() -> Result<AccountsSnapshot, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    Ok(build_accounts_snapshot(&data_dir))
+}
+
+#[tauri::command]
+pub async fn select_active_account(account_id: Option<String>) -> Result<AccountsSnapshot, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    set_active_account(&data_dir, account_id)
+}
+
+#[tauri::command]
+pub async fn remove_saved_account(account_id: String) -> Result<AccountsSnapshot, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    remove_account(&data_dir, &account_id)
+}
+
+#[tauri::command]
+pub async fn get_electron_migration_status() -> Result<ElectronMigrationStatus, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    Ok(inspect_electron_migration(&data_dir, None))
+}
+
+#[tauri::command]
+pub async fn run_electron_migration() -> Result<ElectronMigrationResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    tokio::task::spawn_blocking(move || migrate_from_electron(&data_dir, None))
+        .await
+        .map_err(|e| format!("Error migrando datos desde Electron: {e}"))?
+}
+
+#[tauri::command]
+pub async fn update_launcher_config(
+    rpc: State<'_, Arc<DiscordRpcManager>>,
+    config: LauncherConfig,
+) -> Result<LauncherConfig, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    save_launcher_config(&data_dir, &config)?;
+    rpc.set_enabled(config.discord_rpc).await;
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn fetch_loader_versions_cmd(
+    loader: String,
+    mc_version: String,
+) -> Result<Vec<LoaderVersionOption>, String> {
+    fetch_loader_versions(&loader, &mc_version).await
+}
+
+#[tauri::command]
+pub async fn install_loader_instance_cmd(
+    req: InstallLoaderRequest,
+) -> Result<SandboxInstance, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    install_loader_instance(&mc_dir, req).await
+}
+
+#[tauri::command]
+pub async fn get_discord_rpc_status(
+    rpc: State<'_, Arc<DiscordRpcManager>>,
+) -> Result<DiscordRpcStatus, String> {
+    Ok(rpc.status().await)
+}
+
+#[tauri::command]
+pub async fn set_discord_rpc_enabled(
+    rpc: State<'_, Arc<DiscordRpcManager>>,
+    enabled: bool,
+) -> Result<DiscordRpcStatus, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    let mut cfg = crate::core::migration::load_launcher_config(&data_dir);
+    cfg.discord_rpc = enabled;
+    save_launcher_config(&data_dir, &cfg)?;
+    rpc.set_enabled(enabled).await;
+    Ok(rpc.status().await)
 }

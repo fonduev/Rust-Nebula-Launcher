@@ -3,6 +3,7 @@ import {
   Clock,
   Cpu,
   FolderCheck,
+  Gamepad2,
   LayoutGrid,
   Play,
   Shield,
@@ -17,12 +18,14 @@ import type {
   GameStateEvent,
   LaunchProgressEvent,
   SandboxInstance,
+  StoredAccountMeta,
 } from "../../lib/tauri";
 import type { NavTab } from "../../components/layout/TopNav";
 import { HeroSkinCanvas, type SkinPose } from "../../components/skin/HeroSkinCanvas";
 
 interface HomeViewProps {
   bootstrap: AppBootstrap;
+  activeMicrosoftAccount: StoredAccountMeta | null;
   selectedInstanceFolder: string | null;
   onSelectInstance: (folderName: string) => void;
   selectedVanillaVersion: string;
@@ -31,7 +34,7 @@ interface HomeViewProps {
   onChangeOfflineUsername: (name: string) => void;
   ramMb: number;
   onChangeRamMb: (ram: number) => void;
-  onLaunchVanilla: (versionId: string, instanceFolder: string | null) => Promise<void>;
+  onLaunchGame: (versionId: string, instanceFolder: string | null) => Promise<void>;
   onStopGame: () => Promise<void>;
   onOpenConsole: () => void;
   onNavigate: (tab: NavTab) => void;
@@ -63,6 +66,7 @@ function formatBytesShort(bytes: number): string {
 
 export const HomeView: React.FC<HomeViewProps> = ({
   bootstrap,
+  activeMicrosoftAccount,
   selectedInstanceFolder,
   onSelectInstance,
   selectedVanillaVersion,
@@ -71,7 +75,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onChangeOfflineUsername,
   ramMb,
   onChangeRamMb,
-  onLaunchVanilla,
+  onLaunchGame,
   onStopGame,
   onOpenConsole,
   onNavigate,
@@ -95,16 +99,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
     return ["1.21.1", "1.20.1", "1.21.11"];
   }, [bootstrap.localVersions]);
 
-  const effectiveIsVanilla = activeInstance ? activeInstance.isVanilla : true;
-  const targetVersion = effectiveIsVanilla
-    ? activeInstance?.mcVersion || selectedVanillaVersion
-    : selectedVanillaVersion;
-  const targetFolder = effectiveIsVanilla && activeInstance ? activeInstance.folderName : null;
+  const effectiveSupported = activeInstance ? activeInstance.isSupportedPhase1 : true;
+  const targetVersion =
+    effectiveSupported && activeInstance ? activeInstance.mcVersion : selectedVanillaVersion;
+  const targetFolder =
+    effectiveSupported && activeInstance ? activeInstance.folderName : null;
+  const canLaunchNow = Boolean(activeMicrosoftAccount) || bootstrap.offlineDevUnlocked;
 
   const primaryJava = bootstrap.detectedJavas[0];
-  const accountStatus = bootstrap.offlineDevUnlocked
-    ? "Offline dev · Solo desarrollo"
-    : "Bloqueado en release · OAuth req.";
+  const displayName = activeMicrosoftAccount
+    ? activeMicrosoftAccount.username
+    : offlineUsername.trim() || "Steve";
+  const skinUrl = activeMicrosoftAccount?.skinUrl || "/textures/default_skin.png";
+  const accountStatus = activeMicrosoftAccount
+    ? "Microsoft verificada · DPAPI"
+    : bootstrap.accounts.hasVerifiedMicrosoftOwnership
+      ? "Offline habilitado (MC verificado)"
+      : bootstrap.offlineDevUnlocked
+        ? "Offline dev · Solo desarrollo"
+        : "Bloqueado en release · OAuth req.";
 
   return (
     <div className="relative z-10 flex flex-1 flex-col justify-between overflow-hidden px-6 pb-5 pt-3">
@@ -114,10 +127,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="col-span-4 flex flex-col justify-center gap-3 pr-2">
           <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-[11px] font-medium text-violet-200 backdrop-blur-md">
             <Sparkles className="h-3 w-3 text-violet-300" />
-            <span>Tema Galaxia · Fase 1A Vanilla</span>
+            <span>Tema Galaxia · Fase 1B</span>
           </div>
 
-          {activeInstance && activeInstance.isVanilla ? (
+          {activeInstance && activeInstance.isSupportedPhase1 ? (
             <div className="space-y-1">
               <h1 className="line-clamp-2 text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
                 {activeInstance.name}
@@ -126,7 +139,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <span className="rounded-md bg-white/10 px-2 py-0.5 font-semibold text-white">
                   {activeInstance.mcVersion}
                 </span>
-                <span className="text-emerald-300">Vanilla</span>
+                <span
+                  className={
+                    activeInstance.isVanilla
+                      ? "text-emerald-300"
+                      : activeInstance.loader.toLowerCase() === "fabric"
+                        ? "text-sky-300"
+                        : "text-fuchsia-300"
+                  }
+                >
+                  {formatLoaderLabel(activeInstance.loader, activeInstance.loaderVersion)}
+                </span>
                 <span className="text-slate-400">·</span>
                 <span className="inline-flex items-center gap-1 text-slate-300">
                   <Clock className="h-3.5 w-3.5 text-sky-300" />
@@ -152,29 +175,42 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   ))}
                 </select>
                 <span className="text-emerald-300">Vanilla · Sandbox</span>
-                {activeInstance && !activeInstance.isVanilla && (
+                {activeInstance && !activeInstance.isSupportedPhase1 && (
                   <span className="rounded-md border border-amber-400/25 bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200">
-                    {activeInstance.name} ({activeInstance.loader}) entra en Fase 1B
+                    {activeInstance.name} ({activeInstance.loader}) entra en Fase 2
                   </span>
                 )}
               </div>
             </div>
           )}
 
-          {/* Controles rápidos Offline Dev + RAM */}
+          {/* Controles rápidos Cuenta + RAM */}
           <div className="galaxy-glass flex flex-wrap items-center gap-2 rounded-2xl p-2.5 text-xs">
-            <div className="flex min-w-[145px] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-2.5 py-1.5">
-              <User className="h-3.5 w-3.5 shrink-0 text-violet-300" />
-              <input
-                type="text"
-                maxLength={16}
-                value={offlineUsername}
-                disabled={!bootstrap.offlineDevUnlocked || isPreparing || isRunning}
-                onChange={(e) => onChangeOfflineUsername(e.target.value)}
-                placeholder={bootstrap.offlineDevUnlocked ? "Jugador offline" : "Bloqueado (release)"}
-                className="w-full bg-transparent text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-400"
-              />
-            </div>
+            {activeMicrosoftAccount ? (
+              <button
+                type="button"
+                onClick={() => onNavigate("settings")}
+                className="flex min-w-[145px] flex-1 cursor-pointer items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1.5 text-left"
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                <span className="truncate font-semibold text-emerald-100">
+                  {activeMicrosoftAccount.username} (MSA)
+                </span>
+              </button>
+            ) : (
+              <div className="flex min-w-[145px] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-2.5 py-1.5">
+                <User className="h-3.5 w-3.5 shrink-0 text-violet-300" />
+                <input
+                  type="text"
+                  maxLength={16}
+                  value={offlineUsername}
+                  disabled={!bootstrap.offlineDevUnlocked || isPreparing || isRunning}
+                  onChange={(e) => onChangeOfflineUsername(e.target.value)}
+                  placeholder={bootstrap.offlineDevUnlocked ? "Jugador offline" : "Bloqueado (release)"}
+                  className="w-full bg-transparent text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-400"
+                />
+              </div>
+            )}
 
             <select
               value={ramMb}
@@ -206,16 +242,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
             ) : (
               <button
                 type="button"
-                disabled={!bootstrap.offlineDevUnlocked || isPreparing}
-                onClick={() => void onLaunchVanilla(targetVersion, targetFolder)}
+                disabled={!canLaunchNow || isPreparing}
+                onClick={() => void onLaunchGame(targetVersion, targetFolder)}
                 className="group inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(124,58,237,0.45)] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Play className="h-4 w-4 fill-white transition-transform group-hover:translate-x-0.5" />
                 <span>
                   {isPreparing
                     ? "Descargando / Verificando..."
-                    : bootstrap.offlineDevUnlocked
-                      ? `Jugar Vanilla ${targetVersion}`
+                    : canLaunchNow
+                      ? `Jugar ${activeInstance && activeInstance.isSupportedPhase1 ? activeInstance.loader.charAt(0).toUpperCase() + activeInstance.loader.slice(1) : "Vanilla"} ${targetVersion}`
                       : "Offline Bloqueado"}
                 </span>
               </button>
@@ -232,8 +268,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
             <button
               type="button"
-              onClick={() => onNavigate("instances")}
-              title="Explorar instancias y versiones Vanilla"
+              onClick={() => onNavigate("settings")}
+              title="Cuentas Microsoft PKCE, Migración y Discord RPC"
               className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition hover:border-violet-400/40 hover:bg-white/15 hover:text-white"
             >
               <SlidersHorizontal className="h-4 w-4" />
@@ -268,15 +304,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
         {/* Columna central: Skin 3D centrada */}
         <div className="col-span-5 flex h-full min-h-0 items-center justify-center">
           <HeroSkinCanvas
-            skinUrl="/textures/default_skin.png"
-            playerName={offlineUsername.trim() || "Steve"}
+            skinUrl={skinUrl}
+            playerName={displayName}
             accountStatus={accountStatus}
             pose={pose}
             onChangePose={setPose}
           />
         </div>
 
-        {/* Columna derecha: Sandbox + Java detectado */}
+        {/* Columna derecha: Sandbox + Java + Discord RPC */}
         <div className="col-span-3 flex flex-col items-end justify-center gap-2.5">
           <div className="galaxy-glass w-full max-w-[270px] rounded-2xl p-3.5 text-xs shadow-xl">
             <div className="mb-2 flex items-center justify-between">
@@ -311,11 +347,36 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1">
+                  <Gamepad2 className="h-3 w-3 text-indigo-300" />
+                  Discord RPC
+                </span>
+                <span className={bootstrap.discordRpc.connected ? "text-emerald-300" : "text-slate-400"}>
+                  {bootstrap.discordRpc.enabled
+                    ? bootstrap.discordRpc.connected
+                      ? "Conectado"
+                      : "En espera"
+                    : "Desactivado"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1">
                   <Shield className="h-3 w-3 text-violet-300" />
                   Modo {bootstrap.buildMode === "development" ? "Dev" : "Release"}
                 </span>
-                <span className={bootstrap.offlineDevUnlocked ? "text-amber-300" : "text-rose-300"}>
-                  {bootstrap.offlineDevUnlocked ? "Offline dev OK" : "Offline bloqueado"}
+                <span
+                  className={
+                    bootstrap.accounts.hasVerifiedMicrosoftOwnership
+                      ? "text-emerald-300"
+                      : bootstrap.offlineDevUnlocked
+                        ? "text-amber-300"
+                        : "text-rose-300"
+                  }
+                >
+                  {bootstrap.accounts.hasVerifiedMicrosoftOwnership
+                    ? "MC Verificado"
+                    : bootstrap.offlineDevUnlocked
+                      ? "Offline dev OK"
+                      : "Offline bloqueado"}
                 </span>
               </div>
             </div>
@@ -359,12 +420,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       className={`rounded-md px-2 py-0.5 text-[10px] font-medium backdrop-blur-sm ${
                         instance.isVanilla
                           ? "bg-emerald-500/30 text-emerald-200"
-                          : "bg-black/50 text-amber-200"
+                          : instance.loader.toLowerCase() === "fabric"
+                            ? "bg-sky-500/30 text-sky-100"
+                            : instance.loader.toLowerCase() === "quilt"
+                              ? "bg-fuchsia-500/30 text-fuchsia-100"
+                              : "bg-black/50 text-amber-200"
                       }`}
                     >
-                      {instance.isVanilla
-                        ? "Vanilla"
-                        : `${formatLoaderLabel(instance.loader, "")} · 1B`}
+                      {instance.isSupportedPhase1
+                        ? formatLoaderLabel(instance.loader, "")
+                        : `${formatLoaderLabel(instance.loader, "")} · F2`}
                     </span>
                     <span className="text-[10px] text-slate-300/90">
                       {instance.mcVersion}
@@ -389,7 +454,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate("instances")}
-          title="Ver todas las instancias y versiones Vanilla"
+          title="Ver todas las instancias y loaders"
           className="galaxy-glass flex h-[112px] w-[76px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl text-slate-200 transition hover:border-violet-400/45 hover:bg-white/12 hover:text-white"
         >
           <LayoutGrid className="h-6 w-6 text-violet-300" />

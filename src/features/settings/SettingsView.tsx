@@ -1,0 +1,468 @@
+import React, { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  CheckCircle2,
+  ExternalLink,
+  Gamepad2,
+  KeyRound,
+  Lock,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  XCircle,
+} from "lucide-react";
+import {
+  cancelMicrosoftLogin,
+  removeSavedAccount,
+  runElectronMigration,
+  selectActiveAccount,
+  setDiscordRpcEnabled,
+  startMicrosoftLogin,
+  updateLauncherConfig,
+  type AppBootstrap,
+  type AuthProgressEvent,
+  type LauncherConfig,
+} from "../../lib/tauri";
+
+interface SettingsViewProps {
+  bootstrap: AppBootstrap;
+  authProgress: AuthProgressEvent | null;
+  onRefreshBootstrap: () => Promise<void>;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  bootstrap,
+  authProgress,
+  onRefreshBootstrap,
+}) => {
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [migrating, setMigrating] = useState(false);
+  const [migrationBanner, setMigrationBanner] = useState<string | null>(null);
+  const [configDraft, setConfigDraft] = useState<LauncherConfig>(bootstrap.config);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [configFeedback, setConfigFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    setConfigDraft(bootstrap.config);
+  }, [bootstrap.config]);
+
+  const handleMicrosoftLogin = async () => {
+    setLoggingIn(true);
+    setAuthError(null);
+    try {
+      await startMicrosoftLogin();
+      await onRefreshBootstrap();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleCancelLogin = async () => {
+    await cancelMicrosoftLogin();
+    setLoggingIn(false);
+  };
+
+  const handleSelectAccount = async (id: string | null) => {
+    await selectActiveAccount(id);
+    await onRefreshBootstrap();
+  };
+
+  const handleRemoveAccount = async (id: string) => {
+    await removeSavedAccount(id);
+    await onRefreshBootstrap();
+  };
+
+  const handleRunMigration = async () => {
+    setMigrating(true);
+    setMigrationBanner(null);
+    try {
+      const res = await runElectronMigration();
+      await onRefreshBootstrap();
+      setMigrationBanner(
+        `Migración completada: preferencias=${res.migratedSettings ? "sí" : "no"}, stats=${res.migratedStats ? "sí" : "no"}, tokens planos descartados por seguridad=${res.omittedPlaintextSecretsCount}${res.migratedReferenceAccount ? ` (referencia: ${res.migratedReferenceAccount} pendiente de PKCE)` : ""}.`
+      );
+    } catch (err) {
+      setMigrationBanner(err instanceof Error ? err.message : String(err));
+    } finally {
+      setMigrating(false);
+    }
+  };
+
+  const handleToggleDiscord = async (enabled: boolean) => {
+    setConfigDraft((prev) => ({ ...prev, discordRpc: enabled }));
+    await setDiscordRpcEnabled(enabled);
+    await onRefreshBootstrap();
+  };
+
+  const handleSaveConfig = async () => {
+    setSavingConfig(true);
+    setConfigFeedback(null);
+    try {
+      await updateLauncherConfig(configDraft);
+      await onRefreshBootstrap();
+      setConfigFeedback("Configuración guardada en el entorno sandbox.");
+    } catch (err) {
+      setConfigFeedback(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const mig = bootstrap.electronMigration;
+
+  return (
+    <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3">
+      <div className="galaxy-scrollbar grid flex-1 grid-cols-1 gap-4 overflow-y-auto pr-1 lg:grid-cols-12">
+        {/* Columna izquierda: Autenticación Microsoft OAuth2 + PKCE y Bóveda DPAPI */}
+        <section className="galaxy-glass flex flex-col gap-4 rounded-3xl p-5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/20">
+                <KeyRound className="h-4 w-4 text-violet-200" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-white">
+                  Cuentas Microsoft (OAuth 2.0 + PKCE) y DPAPI Vault
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  Client ID <code className="text-violet-300">d8340ae5-...-7cff7a3f8090</code> · navegador del sistema · endpoint <code className="text-sky-300">consumers</code>
+                </p>
+              </div>
+            </div>
+
+            {loggingIn ? (
+              <button
+                type="button"
+                onClick={() => void handleCancelLogin()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/20 px-3.5 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                Cancelar login
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleMicrosoftLogin()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition hover:brightness-110"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Iniciar sesión con Microsoft (PKCE)
+              </button>
+            )}
+          </div>
+
+          {authProgress && loggingIn && (
+            <div className="rounded-xl border border-sky-400/30 bg-sky-500/15 px-3.5 py-2.5 text-xs text-sky-100">
+              <strong>[{authProgress.stage}]</strong> {authProgress.message}
+            </div>
+          )}
+
+          {authError && (
+            <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 px-3.5 py-2.5 text-xs text-rose-100">
+              {authError}
+            </div>
+          )}
+
+          {/* Estado de Política Offline */}
+          <div
+            className={`flex items-start gap-2.5 rounded-2xl border p-3.5 text-xs ${
+              bootstrap.accounts.hasVerifiedMicrosoftOwnership
+                ? "border-emerald-400/35 bg-emerald-500/10 text-emerald-100"
+                : bootstrap.offlineDevUnlocked
+                  ? "border-amber-400/35 bg-amber-500/10 text-amber-100"
+                  : "border-rose-400/35 bg-rose-500/10 text-rose-100"
+            }`}
+          >
+            {bootstrap.accounts.hasVerifiedMicrosoftOwnership ? (
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+            ) : (
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+            )}
+            <div className="space-y-0.5">
+              <div className="font-semibold">
+                {bootstrap.accounts.hasVerifiedMicrosoftOwnership
+                  ? "Cuenta Microsoft con licencia Minecraft verificada (Offline desbloqueado)"
+                  : bootstrap.offlineDevUnlocked
+                    ? "Modo Offline desbloqueado temporalmente solo por build de desarrollo"
+                    : "Modo Offline bloqueado (build release sin cuenta Microsoft verificada)"}
+              </div>
+              <p className="text-[11px] opacity-85">
+                Los tokens <code className="font-mono">refresh_token</code> se cifran exclusivamente con Windows DPAPI (<code className="font-mono">CryptProtectData</code>) en{" "}
+                <code className="font-mono">vault/*.dpapi</code> y jamás se escriben en JSON plano.
+              </p>
+            </div>
+          </div>
+
+          {/* Lista de cuentas */}
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Cuentas guardadas ({bootstrap.accounts.accounts.length})
+            </div>
+
+            {bootstrap.accounts.accounts.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-black/25 p-4 text-xs text-slate-400">
+                Aún no hay cuentas Microsoft vinculadas mediante PKCE.
+              </div>
+            ) : (
+              bootstrap.accounts.accounts.map((acc) => {
+                const isActive = bootstrap.accounts.activeAccountId === acc.id;
+                return (
+                  <div
+                    key={acc.id}
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 text-xs ${
+                      isActive
+                        ? "border-violet-400 bg-violet-500/15"
+                        : "border-white/10 bg-black/30"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={`https://mc-heads.net/avatar/${acc.uuid || acc.username}/40`}
+                        alt={acc.username}
+                        className="h-9 w-9 rounded-lg border border-white/15 bg-black/40"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = "/textures/default_skin.png";
+                        }}
+                      />
+                      <div>
+                        <div className="flex items-center gap-2 font-bold text-white">
+                          <span>{acc.username}</span>
+                          {acc.ownsMinecraft ? (
+                            <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                              Licencia MC ✓ · DPAPI
+                            </span>
+                          ) : (
+                            <span className="rounded-md bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                              Migrada · Requiere PKCE
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-mono text-[10px] text-slate-400">UUID: {acc.uuid || "—"}</div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {acc.needsReauth ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleMicrosoftLogin()}
+                          className="cursor-pointer rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500"
+                        >
+                          Re-autenticar PKCE
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleSelectAccount(isActive ? null : acc.id)
+                          }
+                          className={`cursor-pointer rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                            isActive
+                              ? "border border-white/20 bg-white/10 text-white"
+                              : "bg-violet-600 text-white hover:bg-violet-500"
+                          }`}
+                        >
+                          {isActive ? "Usar Offline" : "Seleccionar"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleRemoveAccount(acc.id)}
+                        title="Eliminar cuenta y borrar archivo DPAPI"
+                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-400 hover:border-rose-400/40 hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        {/* Columna derecha: Migración segura desde Electron + Discord RPC + Preferencias */}
+        <div className="flex flex-col gap-4 lg:col-span-5">
+          {/* Migración Electron */}
+          <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5">
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15">
+                  <ArrowRightLeft className="h-4 w-4 text-sky-300" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-white">Migración desde Electron</h2>
+                  <p className="truncate font-mono text-[10px] text-slate-400">
+                    {mig.electronDir || "AppData/Roaming/astral-nebula-launcher"}
+                  </p>
+                </div>
+              </div>
+              {mig.alreadyMigratedAt && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Migrado
+                </span>
+              )}
+            </div>
+
+            {mig.electronDetected ? (
+              <div className="space-y-2.5 text-xs">
+                <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-black/30 p-3 text-[11px]">
+                  <div>
+                    <span className="text-slate-400">RAM detectada:</span>{" "}
+                    <strong className="text-white">{mig.detectedRamMb ?? "—"} MB</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Tiempo jugado:</span>{" "}
+                    <strong className="text-white">{mig.detectedPlaytimeMinutes ?? 0} min</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Sesiones:</span>{" "}
+                    <strong className="text-white">{mig.detectedSessions ?? 0}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Cuenta previa:</span>{" "}
+                    <strong className="text-white">{mig.lastAuthUsername || "Ninguna"}</strong>
+                  </div>
+                </div>
+
+                {mig.hasPlaintextAuthTokens && (
+                  <div className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-100">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span>
+                      Electron guarda <code>refreshToken</code> en JSON plano. Al migrar, ese secreto se <strong>omite</strong> y se solicita re-login seguro por PKCE.
+                    </span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={migrating}
+                  onClick={() => void handleRunMigration()}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-sky-400/40 bg-sky-500/20 px-4 py-2.5 text-xs font-semibold text-sky-100 transition hover:bg-sky-500/30 disabled:opacity-60"
+                >
+                  <ArrowRightLeft className="h-3.5 w-3.5" />
+                  {migrating ? "Migrando..." : mig.alreadyMigratedAt ? "Volver a migrar (sin tokens)" : "Migrar datos desde Electron"}
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400">
+                No se detectaron archivos previos en astral-nebula-launcher.
+              </p>
+            )}
+
+            {migrationBanner && (
+              <div className="rounded-xl border border-violet-400/30 bg-violet-500/15 px-3 py-2 text-[11px] text-violet-100">
+                {migrationBanner}
+              </div>
+            )}
+          </section>
+
+          {/* Discord RPC + Preferencias base */}
+          <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-400/35 bg-indigo-500/20">
+                  <Gamepad2 className="h-4 w-4 text-indigo-200" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-white">Discord Rich Presence</h2>
+                  <p className="text-[11px] text-slate-400">
+                    ID {bootstrap.discordRpc.clientId} ·{" "}
+                    {bootstrap.discordRpc.connected ? "Conectado a Discord IPC" : "Esperando Discord"}
+                  </p>
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-white">
+                <input
+                  type="checkbox"
+                  checked={configDraft.discordRpc}
+                  onChange={(e) => void handleToggleDiscord(e.target.checked)}
+                  className="h-4 w-4 accent-violet-500"
+                />
+                Activo
+              </label>
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="space-y-1">
+                  <span className="text-[11px] text-slate-300">RAM predeterminada (MB)</span>
+                  <input
+                    type="number"
+                    min={512}
+                    max={32768}
+                    step={256}
+                    value={configDraft.ramMb}
+                    onChange={(e) =>
+                      setConfigDraft((p) => ({ ...p, ramMb: Number(e.target.value) || 4096 }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-[11px] text-slate-300">Idioma</span>
+                  <select
+                    value={configDraft.language}
+                    onChange={(e) =>
+                      setConfigDraft((p) => ({ ...p, language: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                  >
+                    <option value="es">Español</option>
+                    <option value="en">English</option>
+                    <option value="pt">Português</option>
+                  </select>
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] text-slate-300">
+                  Flags JVM adicionales (migrados o personalizados)
+                </span>
+                <input
+                  type="text"
+                  value={configDraft.jvmArgsRaw}
+                  onChange={(e) =>
+                    setConfigDraft((p) => ({ ...p, jvmArgsRaw: e.target.value }))
+                  }
+                  placeholder="-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions"
+                  className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-2 font-mono text-[11px] text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                />
+              </label>
+
+              <div className="flex items-center justify-between pt-1">
+                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                  <Sparkles className="h-3 w-3 text-violet-300" />
+                  Tema único Galaxia activo
+                </span>
+                <button
+                  type="button"
+                  disabled={savingConfig}
+                  onClick={() => void handleSaveConfig()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:opacity-60"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingConfig ? "Guardando..." : "Guardar preferencias"}
+                </button>
+              </div>
+
+              {configFeedback && (
+                <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-100">
+                  {configFeedback}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};
