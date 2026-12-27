@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, Search, Square, Terminal, Trash2, X } from "lucide-react";
-import type { GameLogEvent, GameStateEvent, LaunchProgressEvent } from "../../lib/tauri";
+import { AlertTriangle, ArrowDownToLine, Search, Square, Terminal, Trash2, X } from "lucide-react";
+import type { CrashReport, GameLogEvent, GameStateEvent, LaunchProgressEvent } from "../../lib/tauri";
 
 interface ConsoleDrawerProps {
   open: boolean;
@@ -9,6 +9,8 @@ interface ConsoleDrawerProps {
   onClearLogs: () => void;
   gameState: GameStateEvent | null;
   progress: LaunchProgressEvent | null;
+  crashReport?: CrashReport | null;
+  onDismissCrash?: () => void;
   onStopGame: () => void;
   isStopping: boolean;
 }
@@ -128,6 +130,8 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
   onClearLogs,
   gameState,
   progress,
+  crashReport = null,
+  onDismissCrash,
   onStopGame,
   isStopping,
 }) => {
@@ -135,7 +139,12 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
   const [streamFilter, setStreamFilter] = useState<"all" | "stdout" | "stderr" | "system">("all");
   const [autoScroll, setAutoScroll] = useState(true);
   const [showRawXml, setShowRawXml] = useState(false);
+  const [showCrashDetails, setShowCrashDetails] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setShowCrashDetails(false);
+  }, [crashReport?.runId]);
 
   const parsedLogs = useMemo(() => parseLog4jEvents(logs, showRawXml), [logs, showRawXml]);
 
@@ -217,6 +226,85 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Banner de diagnóstico de crash (solo sugerencia, sin arreglos automáticos) */}
+        {crashReport && (
+          <div className="border-b border-rose-400/35 bg-rose-950/45 px-5 py-3 text-xs">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-rose-100">Crash detectado</span>
+                    <span
+                      className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                        crashReport.category === "openGlGpu"
+                          ? "border-amber-400/40 bg-amber-500/20 text-amber-200"
+                          : crashReport.category === "ram"
+                            ? "border-sky-400/40 bg-sky-500/20 text-sky-200"
+                            : crashReport.category === "modConflict"
+                              ? "border-fuchsia-400/40 bg-fuchsia-500/20 text-fuchsia-200"
+                              : "border-white/20 bg-white/10 text-slate-200"
+                      }`}
+                    >
+                      {crashReport.categoryLabel}
+                    </span>
+                    {crashReport.exitCode != null && (
+                      <span className="font-mono text-[10px] text-rose-200/80">
+                        exit {crashReport.exitCode}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-rose-50">{crashReport.summary}</p>
+                  <p className="text-[11px] text-rose-100/80">
+                    <strong>Sugerencia:</strong> {crashReport.suggestion}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowCrashDetails((v) => !v)}
+                  className="cursor-pointer rounded-lg border border-rose-300/35 bg-rose-500/20 px-3 py-1.5 text-[11px] font-semibold text-rose-100 transition hover:bg-rose-500/30"
+                >
+                  {showCrashDetails ? "Ocultar detalles" : "Ver detalles"}
+                </button>
+                {onDismissCrash && (
+                  <button
+                    type="button"
+                    onClick={onDismissCrash}
+                    aria-label="Cerrar diagnóstico"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {showCrashDetails && (
+              <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/50 p-3">
+                {crashReport.hsErrPath && (
+                  <div className="font-mono text-[10px] text-amber-200">
+                    Archivo hs_err: {crashReport.hsErrPath}
+                  </div>
+                )}
+                {crashReport.duplicateMods.length > 0 && (
+                  <div className="text-[11px] text-fuchsia-200">
+                    <strong>Duplicados en mods/:</strong>{" "}
+                    {crashReport.duplicateMods
+                      .map((d) => `${d.modKey} (${d.files.join(", ")})`)
+                      .join(" · ")}
+                  </div>
+                )}
+                <pre className="galaxy-scrollbar max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[10.5px] leading-relaxed text-rose-100/90 select-text">
+                  {crashReport.logExcerpt || "Sin fragmento adicional de log."}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Barra de progreso de descarga y verificación SHA-1 */}
         {progress && progress.stage !== "ready" && (

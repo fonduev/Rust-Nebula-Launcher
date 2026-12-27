@@ -1,4 +1,5 @@
 use crate::core::auth::{resolve_microsoft_launch_session, MICROSOFT_CLIENT_ID};
+use crate::core::crash_analyzer::analyze_crash_in_instance;
 use crate::core::discord_rpc::DiscordRpcManager;
 use crate::core::downloader::prepare_version_files;
 use crate::core::java::{check_java_compatibility, detect_installed_javas};
@@ -15,7 +16,7 @@ use crate::core::{
 };
 use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
@@ -714,29 +715,46 @@ pub async fn launch_game_flow(
         ),
     );
 
-    if let Some(out) = stdout {
+    let captured_lines: Arc<Mutex<VecDeque<String>>> = Arc::new(Mutex::new(VecDeque::with_capacity(400)));
+    let stdout_task = stdout.map(|out| {
         let app_clone = app.clone();
         let rid = run_id.clone();
         let vid = effective_version_id.clone();
+        let buf = captured_lines.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(out).lines();
             while let Ok(Some(line)) = lines.next_line().await {
+                {
+                    let mut guard = buf.lock().await;
+                    if guard.len() >= 400 {
+                        guard.pop_front();
+                    }
+                    guard.push_back(line.clone());
+                }
                 emit_log(&app_clone, &rid, &vid, "stdout", line);
             }
-        });
-    }
+        })
+    });
 
-    if let Some(err) = stderr {
+    let stderr_task = stderr.map(|err| {
         let app_clone = app.clone();
         let rid = run_id.clone();
         let vid = effective_version_id.clone();
+        let buf = captured_lines.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(err).lines();
             while let Ok(Some(line)) = lines.next_line().await {
+                {
+                    let mut guard = buf.lock().await;
+                    if guard.len() >= 400 {
+                        guard.pop_front();
+                    }
+                    guard.push_back(line.clone());
+                }
                 emit_log(&app_clone, &rid, &vid, "stderr", line);
             }
-        });
-    }
+        })
+    });
 
     let app_wait = app.clone();
     let state_wait = state.clone();
@@ -745,8 +763,11 @@ pub async fn launch_game_flow(
     let vid_wait = effective_version_id.clone();
     let session_start_ms = now_ms();
     let data_dir_wait = data_dir.clone();
+    let game_dir_wait = target.game_dir.clone();
     let inst_name_wait = target.instance_display_name.clone();
+    let inst_folder_wait = target.instance_folder.clone();
     let tz_offset_wait = req.tz_offset_minutes.unwrap_or(0);
+    let captured_wait = captured_lines.clone();
 
     tokio::spawn(async move {
         let mut stopped_by_user = false;
@@ -760,6 +781,14 @@ pub async fn launch_game_flow(
             }
         };
 
+        // Esperar brevemente a que stdout/stderr vuelquen las últimas líneas del crash.
+        if let Some(t) = stdout_task {
+            let _ = tokio::time::timeout(std::time::Duration::from_millis(400), t).await;
+        }
+        if let Some(t) = stderr_task {
+            let _ = tokio::time::timeout(std::time::Duration::from_millis(400), t).await;
+        }
+
         let remaining = {
             let mut guard = state_wait.lock().await;
             guard.remove(&rid_wait);
@@ -772,10 +801,11 @@ pub async fn launch_game_flow(
 
         // Hook de cierre (reutilizado de Fase 1A): actualiza stats.json en el sandbox.
         let session_end_ms = now_ms();
+        let inst_name_stats = inst_name_wait.clone();
         let rec = tokio::task::spawn_blocking(move || {
             record_game_session(
                 &data_dir_wait,
-                &inst_name_wait,
+                &inst_name_stats,
                 session_start_ms,
                 session_end_ms,
                 tz_offset_wait,
@@ -819,6 +849,41 @@ pub async fn launch_game_flow(
                         "Minecraft se cerró normalmente.",
                     );
                 } else {
+                    let lines_snapshot: Vec<String> = {
+                        let guard = captured_wait.lock().await;
+                        guard.iter().cloned().collect()
+                    };
+                    let rid_c = rid_wait.clone();
+                    let vid_c = vid_wait.clone();
+                    let gdir_c = game_dir_wait.clone();
+                    let iname_c = inst_name_wait.clone();
+                    let ifolder_c = inst_folder_wait.clone();
+                    if let Ok(Some(report)) = tokio::task::spawn_blocking(move || {
+                        analyze_crash_in_instance(
+                            &rid_c,
+                            &gdir_c,
+                            &iname_c,
+                            &ifolder_c,
+                            &vid_c,
+                            code,
+                            &lines_snapshot,
+                            session_start_ms,
+                        )
+                    })
+                    .await
+                    {
+                        emit_log(
+                            &app_wait,
+                            &rid_wait,
+                            &vid_wait,
+                            "system",
+                            format!(
+                                "Analizador de crashes [{}]: {} — {}",
+                                report.category_label, report.summary, report.suggestion
+                            ),
+                        );
+                        let _ = app_wait.emit("game-crash-detected", &report);
+                    }
                     emit_state(
                         &app_wait,
                         &rid_wait,
@@ -830,6 +895,28 @@ pub async fn launch_game_flow(
                 }
             }
             Err(e) => {
+                let lines_snapshot: Vec<String> = {
+                    let guard = captured_wait.lock().await;
+                    guard.iter().cloned().collect()
+                };
+                let rid_c = rid_wait.clone();
+                let vid_c = vid_wait.clone();
+                if let Ok(Some(report)) = tokio::task::spawn_blocking(move || {
+                    analyze_crash_in_instance(
+                        &rid_c,
+                        &game_dir_wait,
+                        &inst_name_wait,
+                        &inst_folder_wait,
+                        &vid_c,
+                        None,
+                        &lines_snapshot,
+                        session_start_ms,
+                    )
+                })
+                .await
+                {
+                    let _ = app_wait.emit("game-crash-detected", &report);
+                }
                 emit_state(
                     &app_wait,
                     &rid_wait,

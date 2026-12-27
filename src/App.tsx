@@ -6,12 +6,14 @@ import {
   launchGame,
   listenAuthProgress,
   listenAutoLaunchInstance,
+  listenGameCrash,
   listenGameLog,
   listenGameState,
   listenLaunchProgress,
   stopGame,
   type AppBootstrap,
   type AuthProgressEvent,
+  type CrashReport,
   type GameLogEvent,
   type GameStateEvent,
   type LaunchProgressEvent,
@@ -98,6 +100,7 @@ export function App() {
 
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
+  const [crashReport, setCrashReport] = useState<CrashReport | null>(null);
   const [consoleOpen, setConsoleOpen] = useState<boolean>(false);
   const [logs, setLogs] = useState<GameLogEvent[]>([]);
   const [progress, setProgress] = useState<LaunchProgressEvent | null>(null);
@@ -199,6 +202,11 @@ export function App() {
         setSelectedInstanceFolder(payload.folderName);
         void triggerAutoLaunchRef.current(payload.folderName);
       });
+      const u6 = await listenGameCrash((payload) => {
+        if (disposed) return;
+        setCrashReport(payload);
+        setConsoleOpen(true);
+      });
 
       if (disposed) {
         u1();
@@ -206,8 +214,9 @@ export function App() {
         u3();
         u4();
         u5();
+        u6();
       } else {
-        unlisteners.push(u1, u2, u3, u4, u5);
+        unlisteners.push(u1, u2, u3, u4, u5, u6);
       }
     };
 
@@ -246,6 +255,7 @@ export function App() {
 
   const handleLaunchGame = useCallback(async (versionId: string, instanceFolder: string | null) => {
     setLaunchError(null);
+    setCrashReport(null);
     setProgress({
       runId: "pending",
       versionId,
@@ -574,6 +584,8 @@ export function App() {
         onClearLogs={() => setLogs([])}
         gameState={gameState}
         progress={progress}
+        crashReport={crashReport}
+        onDismissCrash={() => setCrashReport(null)}
         onStopGame={() => void handleStopGame()}
         isStopping={isStopping}
       />

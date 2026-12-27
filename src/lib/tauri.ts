@@ -1040,3 +1040,33 @@ export async function listenAuthProgress(
   if (!isTauriRuntime()) return () => {};
   return listen<AuthProgressEvent>("auth-progress", (ev) => handler(ev.payload));
 }
+
+export type CrashCategory = "openGlGpu" | "ram" | "modConflict" | "unknown";
+
+export interface DuplicateModPair {
+  modKey: string;
+  files: string[];
+}
+
+export interface CrashReport {
+  runId: string;
+  instanceName: string;
+  instanceFolder: string;
+  versionId: string;
+  exitCode?: number | null;
+  category: CrashCategory;
+  categoryLabel: string;
+  summary: string;
+  suggestion: string;
+  logExcerpt: string;
+  hsErrPath?: string | null;
+  duplicateMods: DuplicateModPair[];
+  detectedAtMs: number;
+}
+
+export async function listenGameCrash(
+  handler: (payload: CrashReport) => void
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<CrashReport>("game-crash-detected", (ev) => handler(ev.payload));
+}
