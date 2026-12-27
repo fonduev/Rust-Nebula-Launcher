@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import type { InstanceModalTab } from "../instances/WorldsOptionsModal";
+import { VersionIconBadge } from "../../components/instances/VersionIconBadge";
 import type {
   AppBootstrap,
   GameStateEvent,
@@ -503,13 +504,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </span>
                   </div>
 
-                  <div>
-                    <div className="truncate text-[15px] font-bold text-white drop-shadow">
-                      {instance.name}
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[15px] font-bold text-white drop-shadow">
+                        {instance.name}
+                      </div>
+                      <div className="text-[11px] text-slate-300/80">
+                        {formatPlaytime(instance.playtimeMinutes)}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-300/80">
-                      {formatPlaytime(instance.playtimeMinutes)}
-                    </div>
+                    <VersionIconBadge
+                      mcVersion={instance.mcVersion}
+                      iconUrl={instance.versionIconUrl}
+                      eraLabel={instance.versionEraLabel}
+                      eraColor={instance.versionEraColor}
+                      size="sm"
+                    />
                   </div>
                 </div>
               </button>

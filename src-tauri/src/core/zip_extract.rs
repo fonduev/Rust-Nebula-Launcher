@@ -1,8 +1,8 @@
 use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
 use flate2::Compression;
-use std::fs;
-use std::io::{Read, Write};
+use std::fs::{self, File};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 
 /// Calcula CRC-32 (IEEE 802.3) en Rust puro sin añadir dependencias externas.
@@ -370,6 +370,145 @@ pub fn extract_zip_bytes(
     }
 
     Ok(extracted)
+}
+
+/// Busca el primer nombre coincidente (en el orden de `candidates`) dentro de un ZIP/JAR
+/// en disco usando `Seek` (sin cargar el archivo entero en memoria) y devuelve `(entrada, bytes)`.
+pub fn read_first_matching_zip_entry_from_file(
+    archive_path: &Path,
+    candidates: &[&str],
+) -> Result<Option<(String, Vec<u8>)>, String> {
+    if candidates.is_empty() {
+        return Ok(None);
+    }
+    let mut file = File::open(archive_path)
+        .map_err(|e| format!("No se pudo abrir archivo {}: {e}", archive_path.display()))?;
+    let file_len = file
+        .metadata()
+        .map_err(|e| format!("Error leyendo tamaño de {}: {e}", archive_path.display()))?
+        .len();
+    if file_len < 22 {
+        return Err("Archivo ZIP/JAR inválido (menor a 22 bytes)".to_string());
+    }
+
+    let tail_len = file_len.min(22 + 65_535) as usize;
+    let tail_start = file_len - tail_len as u64;
+    file.seek(SeekFrom::Start(tail_start))
+        .map_err(|e| format!("Error posicionando en EOCD: {e}"))?;
+    let mut tail = vec![0u8; tail_len];
+    file.read_exact(&mut tail)
+        .map_err(|e| format!("Error leyendo cola ZIP: {e}"))?;
+
+    let mut eocd_rel = None;
+    for i in (0..=tail.len() - 22).rev() {
+        if &tail[i..i + 4] == b"PK\x05\x06" {
+            let comment_len = read_u16_le(&tail, i + 20)? as usize;
+            if i + 22 + comment_len == tail.len() {
+                eocd_rel = Some(i);
+                break;
+            }
+        }
+    }
+    let eocd = eocd_rel.ok_or_else(|| "No se encontró End of Central Directory ZIP".to_string())?;
+    let entry_count = read_u16_le(&tail, eocd + 10)? as usize;
+    let cd_size = read_u32_le(&tail, eocd + 12)? as usize;
+    let cd_offset = read_u32_le(&tail, eocd + 16)? as u64;
+    if cd_offset.saturating_add(cd_size as u64) > file_len {
+        return Err("Central Directory ZIP fuera de rango".to_string());
+    }
+
+    file.seek(SeekFrom::Start(cd_offset))
+        .map_err(|e| format!("Error posicionando en Central Directory: {e}"))?;
+    let mut cd = vec![0u8; cd_size];
+    file.read_exact(&mut cd)
+        .map_err(|e| format!("Error leyendo Central Directory: {e}"))?;
+
+    struct MatchEntry {
+        name: String,
+        method: u16,
+        compressed_size: usize,
+        uncompressed_size: usize,
+        local_offset: u64,
+    }
+
+    let mut best: Option<(usize, MatchEntry)> = None;
+    let mut cursor = 0usize;
+    for _ in 0..entry_count {
+        if cd.get(cursor..cursor + 4) != Some(b"PK\x01\x02") {
+            return Err("Cabecera Central Directory ZIP inválida".to_string());
+        }
+        let method = read_u16_le(&cd, cursor + 10)?;
+        let compressed_size = read_u32_le(&cd, cursor + 20)? as usize;
+        let uncompressed_size = read_u32_le(&cd, cursor + 24)? as usize;
+        let name_len = read_u16_le(&cd, cursor + 28)? as usize;
+        let extra_len = read_u16_le(&cd, cursor + 30)? as usize;
+        let comment_len = read_u16_le(&cd, cursor + 32)? as usize;
+        let local_offset = read_u32_le(&cd, cursor + 42)? as u64;
+        let name_start = cursor + 46;
+        let name_end = name_start + name_len;
+        let name = String::from_utf8_lossy(
+            cd.get(name_start..name_end)
+                .ok_or_else(|| "Nombre de entrada ZIP truncado".to_string())?,
+        )
+        .to_string();
+        cursor = name_end + extra_len + comment_len;
+
+        if let Some(priority) = candidates.iter().position(|c| *c == name) {
+            if best.as_ref().map(|(bp, _)| priority < *bp).unwrap_or(true) {
+                if validate_archive_entry_path(&name)?.is_some() {
+                    best = Some((
+                        priority,
+                        MatchEntry {
+                            name,
+                            method,
+                            compressed_size,
+                            uncompressed_size,
+                            local_offset,
+                        },
+                    ));
+                }
+            }
+        }
+    }
+
+    let Some((_, entry)) = best else {
+        return Ok(None);
+    };
+    if entry.uncompressed_size > 2 * 1024 * 1024 {
+        return Err(format!("Entrada '{}' excede 2 MB permitidos", entry.name));
+    }
+
+    file.seek(SeekFrom::Start(entry.local_offset))
+        .map_err(|e| format!("Error posicionando en entrada '{}': {e}", entry.name))?;
+    let mut local_hdr = [0u8; 30];
+    file.read_exact(&mut local_hdr)
+        .map_err(|e| format!("Error leyendo cabecera local ZIP: {e}"))?;
+    if &local_hdr[0..4] != b"PK\x03\x04" {
+        return Err("Cabecera local ZIP inválida".to_string());
+    }
+    let local_name_len = read_u16_le(&local_hdr, 26)? as u64;
+    let local_extra_len = read_u16_le(&local_hdr, 28)? as u64;
+    let data_start = entry.local_offset + 30 + local_name_len + local_extra_len;
+    file.seek(SeekFrom::Start(data_start))
+        .map_err(|e| format!("Error posicionando en datos de '{}': {e}", entry.name))?;
+    let mut raw = vec![0u8; entry.compressed_size];
+    file.read_exact(&mut raw)
+        .map_err(|e| format!("Error leyendo datos comprimidos de '{}': {e}", entry.name))?;
+
+    let bytes = match entry.method {
+        0 => raw,
+        8 => {
+            let mut decoder = DeflateDecoder::new(raw.as_slice());
+            let mut out = Vec::with_capacity(entry.uncompressed_size);
+            decoder
+                .read_to_end(&mut out)
+                .map_err(|e| format!("Error descomprimiendo '{}': {e}", entry.name))?;
+            out
+        }
+        other => return Err(format!("Método ZIP no soportado ({other}) en '{}'", entry.name)),
+    };
+
+    Ok(Some((entry.name, bytes)))
 }
 
 #[cfg(test)]

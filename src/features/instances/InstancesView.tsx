@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { WorldsOptionsModal } from "./WorldsOptionsModal";
+import { VersionIconBadge } from "../../components/instances/VersionIconBadge";
 import {
   checkVersionJava,
   createVanillaInstance,
@@ -424,10 +425,21 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         </span>
                         <span className="font-mono text-xs text-slate-300">{inst.mcVersion}</span>
                       </div>
-                      <h3 className="truncate text-base font-bold text-white">{inst.name}</h3>
-                      <p className="truncate font-mono text-[11px] text-slate-400">
-                        instances/{inst.folderName}
-                      </p>
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="truncate text-base font-bold text-white">{inst.name}</h3>
+                          <p className="truncate font-mono text-[11px] text-slate-400">
+                            instances/{inst.folderName}
+                          </p>
+                        </div>
+                        <VersionIconBadge
+                          mcVersion={inst.mcVersion}
+                          iconUrl={inst.versionIconUrl}
+                          eraLabel={inst.versionEraLabel}
+                          eraColor={inst.versionEraColor}
+                          size="md"
+                        />
+                      </div>
                     </div>
 
                     <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/10 pt-3">

@@ -23,6 +23,7 @@ pub mod stats;
 pub mod supabase;
 pub mod updater;
 pub mod vault;
+pub mod version_icons;
 pub mod worlds;
 pub mod zip_extract;
 
@@ -37,6 +38,7 @@ use crate::core::migration::{
 };
 use crate::core::stats::{compute_recommended_ram_mb, read_total_ram_mb};
 use crate::core::vault::{has_verified_minecraft_account, load_accounts_store};
+use crate::core::version_icons::{load_version_icon_data_url, version_era_info};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
@@ -66,6 +68,12 @@ pub struct SandboxInstance {
     #[serde(default)]
     pub java_path: Option<String>,
     pub required_java_major: u32,
+    #[serde(default)]
+    pub version_icon_url: Option<String>,
+    #[serde(default)]
+    pub version_era_label: String,
+    #[serde(default)]
+    pub version_era_color: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -201,6 +209,9 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             "vanilla" | "fabric" | "quilt" | "forge" | "neoforge" | "optifine"
         );
         let required_java_major = infer_required_java_major(Some(mc_dir), &mc_version);
+        let data_dir = resolve_launcher_data_dir(mc_dir);
+        let era = version_era_info(&mc_version);
+        let version_icon_url = load_version_icon_data_url(mc_dir, &data_dir, &mc_version);
 
         out.push(SandboxInstance {
             folder_name: folder,
@@ -214,6 +225,9 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             banner_wallpaper: pick_galaxy_wallpaper(idx),
             java_path,
             required_java_major,
+            version_icon_url,
+            version_era_label: era.label,
+            version_era_color: era.color_hex,
         });
     }
 

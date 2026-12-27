@@ -450,6 +450,9 @@ export interface SandboxInstance {
   bannerWallpaper: string;
   javaPath?: string | null;
   requiredJavaMajor: number;
+  versionIconUrl?: string | null;
+  versionEraLabel?: string;
+  versionEraColor?: string;
 }
 
 export interface LocalVersionSummary {
