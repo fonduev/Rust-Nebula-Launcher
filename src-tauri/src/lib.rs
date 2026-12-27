@@ -39,6 +39,7 @@ pub fn run() {
     let initial_auto_launch = parse_launch_instance_arg(&startup_args).ok().flatten();
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             focus_main_window(app);
             if let Ok(Some(folder)) = parse_launch_instance_arg(&argv) {

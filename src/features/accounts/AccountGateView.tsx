@@ -19,6 +19,7 @@ import {
   isTauriRuntime,
   nebulaLogin,
   nebulaSignup,
+  openExternalUrl,
   type StoredAccountMeta,
 } from "../../lib/tauri";
 import { LegalModal, type LegalTab } from "../../components/legal/LegalModal";
@@ -445,15 +446,14 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
         <footer className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px] text-slate-400/85">
           <span>No afiliado con Mojang Studios ni Microsoft Corporation.</span>
           <span className="text-slate-600">·</span>
-          <a
-            href={MINECRAFT_OFFICIAL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-0.5 text-slate-300 underline decoration-white/30 transition hover:text-white"
+          <button
+            type="button"
+            onClick={() => void openExternalUrl(MINECRAFT_OFFICIAL_URL)}
+            className="inline-flex cursor-pointer items-center gap-0.5 text-slate-300 underline decoration-white/30 transition hover:text-white"
           >
             minecraft.net
             <ExternalLink className="h-3 w-3" />
-          </a>
+          </button>
           <span className="text-slate-600">·</span>
           <button
             type="button"

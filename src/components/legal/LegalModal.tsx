@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { ExternalLink, FileText, ShieldCheck, X } from "lucide-react";
 import { GITHUB_ISSUES_URL, MINECRAFT_OFFICIAL_URL } from "../../data/changelog";
+import { openExternalUrl } from "../../lib/tauri";
 
 export type LegalTab = "terms" | "privacy";
 
@@ -95,15 +96,14 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                 Nebula Launcher es un proyecto independiente y{" "}
                 <strong>no está afiliado, respaldado ni asociado con Mojang Studios ni Microsoft Corporation</strong>.
                 Minecraft es marca registrada de Mojang Studios. Para jugar de forma oficial, compra el juego en{" "}
-                <a
-                  href={MINECRAFT_OFFICIAL_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-0.5 font-semibold text-amber-200 underline decoration-amber-300/60 hover:text-white"
+                <button
+                  type="button"
+                  onClick={() => void openExternalUrl(MINECRAFT_OFFICIAL_URL)}
+                  className="inline-flex cursor-pointer items-center gap-0.5 font-semibold text-amber-200 underline decoration-amber-300/60 hover:text-white"
                 >
                   minecraft.net
                   <ExternalLink className="h-3 w-3" />
-                </a>
+                </button>
                 .
               </p>
 
@@ -135,15 +135,14 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                 <h3 className="text-sm font-bold text-white">3. Garantías y copias de seguridad</h3>
                 <p className="text-slate-300">
                   El software se ofrece &ldquo;tal cual&rdquo;, sin garantías. Eres responsable de respaldar tus mundos y configuraciones antes de instalar mods o cambiar versiones. Puedes reportar errores en{" "}
-                  <a
-                    href={GITHUB_ISSUES_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-0.5 font-medium text-violet-300 underline hover:text-violet-200"
+                  <button
+                    type="button"
+                    onClick={() => void openExternalUrl(GITHUB_ISSUES_URL)}
+                    className="inline-flex cursor-pointer items-center gap-0.5 font-medium text-violet-300 underline hover:text-violet-200"
                   >
                     GitHub Issues
                     <ExternalLink className="h-3 w-3" />
-                  </a>
+                  </button>
                   .
                 </p>
               </div>

@@ -31,6 +31,7 @@ import {
 import {
   cancelMicrosoftLogin,
   checkForUpdates,
+  openExternalUrl,
   removeSavedAccount,
   runElectronMigration,
   selectActiveAccount,
@@ -711,28 +712,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div className="flex flex-wrap gap-2 text-xs">
-            <a
-              href={GITHUB_ISSUES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3.5 py-2 font-semibold text-rose-100 transition hover:bg-rose-500/25"
+            <button
+              type="button"
+              onClick={() => void openExternalUrl(GITHUB_ISSUES_URL)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3.5 py-2 font-semibold text-rose-100 transition hover:bg-rose-500/25"
             >
               <Bug className="h-3.5 w-3.5" />
               <span>Reportar un problema</span>
               <ExternalLink className="h-3 w-3 opacity-80" />
-            </a>
+            </button>
 
             {DISCORD_INVITE_URL && (
-              <a
-                href={DISCORD_INVITE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/20 px-3.5 py-2 font-semibold text-indigo-100 transition hover:bg-indigo-500/30"
+              <button
+                type="button"
+                onClick={() => void openExternalUrl(DISCORD_INVITE_URL!)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/20 px-3.5 py-2 font-semibold text-indigo-100 transition hover:bg-indigo-500/30"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 <span>Discord</span>
                 <ExternalLink className="h-3 w-3 opacity-80" />
-              </a>
+              </button>
             )}
 
             <button
@@ -795,15 +794,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span className="font-medium text-slate-300">Nebula Launcher v{bootstrap.appVersion}</span>
             <span className="text-slate-600">·</span>
             <span>No afiliado con Mojang ni Microsoft.</span>
-            <a
-              href={MINECRAFT_OFFICIAL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 text-slate-300 underline decoration-white/30 hover:text-white"
+            <button
+              type="button"
+              onClick={() => void openExternalUrl(MINECRAFT_OFFICIAL_URL)}
+              className="inline-flex cursor-pointer items-center gap-0.5 text-slate-300 underline decoration-white/30 hover:text-white"
             >
               minecraft.net
               <ExternalLink className="h-3 w-3" />
-            </a>
+            </button>
           </div>
           <div className="flex items-center gap-3">
             <button

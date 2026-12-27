@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { openUrl } from "@tauri-apps/plugin-opener";
 
 export type SavedAccountType = "microsoft" | "migratedMicrosoftReauth" | "nebula" | "offline";
 
@@ -586,6 +587,17 @@ export interface GameStateEvent {
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!/^https?:\/\//i.test(url)) {
+    throw new Error(`URL externa rechazada: ${url}`);
+  }
+  if (isTauriRuntime()) {
+    await openUrl(url);
+  } else {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
 }
 
 const DEFAULT_CONFIG: LauncherConfig = {
