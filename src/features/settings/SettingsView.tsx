@@ -2,14 +2,18 @@ import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowRightLeft,
+  Bug,
   CheckCircle2,
   Cpu,
   Download,
   ExternalLink,
+  FileText,
   FolderCheck,
   Gamepad2,
+  History,
   KeyRound,
   Lock,
+  MessageSquare,
   RefreshCw,
   Save,
   Shield,
@@ -17,6 +21,13 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
+import { LegalModal, type LegalTab } from "../../components/legal/LegalModal";
+import {
+  CHANGELOG_RELEASES,
+  DISCORD_INVITE_URL,
+  GITHUB_ISSUES_URL,
+  MINECRAFT_OFFICIAL_URL,
+} from "../../data/changelog";
 import {
   cancelMicrosoftLogin,
   checkForUpdates,
@@ -58,6 +69,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [configFeedback, setConfigFeedback] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const [legalModal, setLegalModal] = useState<{ open: boolean; tab: LegalTab }>({
+    open: false,
+    tab: "terms",
+  });
 
   const handleCheckUpdates = async () => {
     setCheckingUpdate(true);
@@ -681,14 +696,143 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
-        {/* Pie de Ajustes con versión real */}
-        <footer className="flex items-center justify-between px-1 pt-1 text-[11px] text-slate-400/80 lg:col-span-12">
-          <span>Nebula Launcher v{bootstrap.appVersion}</span>
-          <span className="font-mono text-[10px] text-slate-500">
-            Compilación: {bootstrap.buildMode}
-          </span>
+        {/* Comunidad y soporte */}
+        <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5 lg:col-span-6">
+          <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/15">
+              <MessageSquare className="h-4 w-4 text-violet-200" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-white">Comunidad y soporte</h2>
+              <p className="text-[11px] text-slate-400">
+                Reporta fallos, consulta el aviso legal o revisa cómo tratamos tus datos
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 text-xs">
+            <a
+              href={GITHUB_ISSUES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3.5 py-2 font-semibold text-rose-100 transition hover:bg-rose-500/25"
+            >
+              <Bug className="h-3.5 w-3.5" />
+              <span>Reportar un problema</span>
+              <ExternalLink className="h-3 w-3 opacity-80" />
+            </a>
+
+            {DISCORD_INVITE_URL && (
+              <a
+                href={DISCORD_INVITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/20 px-3.5 py-2 font-semibold text-indigo-100 transition hover:bg-indigo-500/30"
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span>Discord</span>
+                <ExternalLink className="h-3 w-3 opacity-80" />
+              </a>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setLegalModal({ open: true, tab: "terms" })}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 font-semibold text-slate-100 transition hover:border-violet-400/40 hover:bg-white/12"
+            >
+              <FileText className="h-3.5 w-3.5 text-violet-300" />
+              <span>Términos de Servicio</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLegalModal({ open: true, tab: "privacy" })}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 font-semibold text-slate-100 transition hover:border-emerald-400/40 hover:bg-white/12"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
+              <span>Política de Privacidad</span>
+            </button>
+          </div>
+
+          {!DISCORD_INVITE_URL && (
+            <p className="text-[11px] text-slate-400">
+              Servidor oficial de Discord próximamente (botón oculto hasta configurar una invitación válida).
+            </p>
+          )}
+        </section>
+
+        {/* Registro de cambios (Changelog) */}
+        <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5 lg:col-span-6">
+          <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15">
+              <History className="h-4 w-4 text-sky-300" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-white">Registro de cambios</h2>
+              <p className="text-[11px] text-slate-400">
+                Leído directamente desde <code>CHANGELOG.md</code>
+              </p>
+            </div>
+          </div>
+
+          <div className="galaxy-scrollbar max-h-[210px] space-y-3 overflow-y-auto pr-1 text-xs">
+            {CHANGELOG_RELEASES.map((rel) => (
+              <div key={rel.heading} className="rounded-2xl border border-white/10 bg-black/25 p-3">
+                <div className="mb-1.5 font-bold text-white">{rel.heading}</div>
+                <ul className="list-disc space-y-1 pl-4 text-[11px] text-slate-300">
+                  {rel.items.map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Pie de Ajustes con versión real y aviso legal */}
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-1 pt-3 text-[11px] text-slate-400/90 lg:col-span-12">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-slate-300">Nebula Launcher v{bootstrap.appVersion}</span>
+            <span className="text-slate-600">·</span>
+            <span>No afiliado con Mojang ni Microsoft.</span>
+            <a
+              href={MINECRAFT_OFFICIAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 text-slate-300 underline decoration-white/30 hover:text-white"
+            >
+              minecraft.net
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setLegalModal({ open: true, tab: "terms" })}
+              className="cursor-pointer text-slate-300 underline decoration-white/25 hover:text-white"
+            >
+              Términos
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalModal({ open: true, tab: "privacy" })}
+              className="cursor-pointer text-slate-300 underline decoration-white/25 hover:text-white"
+            >
+              Privacidad
+            </button>
+            <span className="font-mono text-[10px] text-slate-500">
+              {bootstrap.buildMode}
+            </span>
+          </div>
         </footer>
       </div>
+
+      <LegalModal
+        open={legalModal.open}
+        tab={legalModal.tab}
+        onChangeTab={(tab) => setLegalModal((prev) => ({ ...prev, tab }))}
+        onClose={() => setLegalModal((prev) => ({ ...prev, open: false }))}
+      />
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Cloud,
+  ExternalLink,
   KeyRound,
   Lock,
   LogIn,
@@ -20,6 +21,8 @@ import {
   nebulaSignup,
   type StoredAccountMeta,
 } from "../../lib/tauri";
+import { LegalModal, type LegalTab } from "../../components/legal/LegalModal";
+import { MINECRAFT_OFFICIAL_URL } from "../../data/changelog";
 
 interface AccountGateViewProps {
   offlineUsername: string;
@@ -41,11 +44,23 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
   const [password, setPassword] = useState("");
   const [nebulaUsername, setNebulaUsername] = useState("");
   const [busy, setBusy] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [legalModal, setLegalModal] = useState<{ open: boolean; tab: LegalTab }>({
+    open: false,
+    tab: "terms",
+  });
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [offlineError, setOfflineError] = useState<string | null>(null);
 
   const handleNebulaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (nebulaMode === "signup" && !acceptedTerms) {
+      setFeedback({
+        ok: false,
+        text: "Debes aceptar los Términos de Servicio y la Política de Privacidad para crear una cuenta.",
+      });
+      return;
+    }
     setBusy(true);
     setFeedback(null);
     try {
@@ -307,10 +322,50 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                 placeholder="Contraseña (mín. 6 caracteres)"
                 className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
               />
+              {nebulaMode === "signup" && (
+                <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-white/10 bg-black/25 px-2.5 py-2 text-[11px] leading-snug text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(e) => {
+                      setAcceptedTerms(e.target.checked);
+                      if (e.target.checked && feedback && !feedback.ok) {
+                        setFeedback(null);
+                      }
+                    }}
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-white/20 accent-violet-500"
+                  />
+                  <span>
+                    Acepto los{" "}
+                    <button
+                      type="button"
+                      onClick={(ev) => {
+                        ev.preventDefault();
+                        setLegalModal({ open: true, tab: "terms" });
+                      }}
+                      className="cursor-pointer font-semibold text-violet-300 underline hover:text-violet-200"
+                    >
+                      Términos de Servicio
+                    </button>{" "}
+                    y la{" "}
+                    <button
+                      type="button"
+                      onClick={(ev) => {
+                        ev.preventDefault();
+                        setLegalModal({ open: true, tab: "privacy" });
+                      }}
+                      className="cursor-pointer font-semibold text-violet-300 underline hover:text-violet-200"
+                    >
+                      Política de Privacidad
+                    </button>
+                    .
+                  </span>
+                </label>
+              )}
               <button
                 type="submit"
-                disabled={busy}
-                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:brightness-110 disabled:opacity-55"
+                disabled={busy || (nebulaMode === "signup" && !acceptedTerms)}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? (
                   <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -385,8 +440,38 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
             </form>
           </section>
         </div>
+
+        {/* Aviso legal al pie */}
+        <footer className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px] text-slate-400/85">
+          <span>No afiliado con Mojang Studios ni Microsoft Corporation.</span>
+          <span className="text-slate-600">·</span>
+          <a
+            href={MINECRAFT_OFFICIAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 text-slate-300 underline decoration-white/30 transition hover:text-white"
+          >
+            minecraft.net
+            <ExternalLink className="h-3 w-3" />
+          </a>
+          <span className="text-slate-600">·</span>
+          <button
+            type="button"
+            onClick={() => setLegalModal({ open: true, tab: "terms" })}
+            className="cursor-pointer text-slate-300 underline decoration-white/30 transition hover:text-white"
+          >
+            Términos y Privacidad
+          </button>
+        </footer>
       </div>
+
+      <LegalModal
+        open={legalModal.open}
+        tab={legalModal.tab}
+        onChangeTab={(tab) => setLegalModal((prev) => ({ ...prev, tab }))}
+        onClose={() => setLegalModal((prev) => ({ ...prev, open: false }))}
+      />
     </div>
-  </div>
+    </div>
   );
 };
