@@ -29,9 +29,6 @@ use tokio::process::Command;
 use tokio::sync::{oneshot, Mutex};
 use uuid::Builder;
 
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "mode", rename_all = "camelCase")]
 pub enum LaunchAccount {

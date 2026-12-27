@@ -107,9 +107,22 @@ pub fn set_windows_gpu_preference(exe_path: &Path, high_perf: bool) -> Result<Op
             .map_err(|e| format!("No se pudo escribir preferencia GPU en Registro: {e}"))?;
         Ok(Some(val))
     } else {
-        if let Ok(cur) = key.get_value::<String, _>(&key_name) {
-            if cur.eq_ignore_ascii_case("GpuPreference=2;") {
-                let _ = key.delete_value(&key_name);
+        match key.get_value::<String, _>(&key_name) {
+            Ok(cur) if cur.eq_ignore_ascii_case("GpuPreference=2;") => {
+                if let Err(err) = key.delete_value(&key_name) {
+                    if err.kind() != std::io::ErrorKind::NotFound {
+                        return Err(format!(
+                            "No se pudo eliminar preferencia GPU del Registro: {err}"
+                        ));
+                    }
+                }
+            }
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(format!(
+                    "No se pudo leer preferencia GPU existente en Registro: {err}"
+                ));
             }
         }
         Ok(None)

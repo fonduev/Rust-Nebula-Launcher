@@ -148,13 +148,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       const val = await setLauncherHighPerfGpu(next);
       setConfigDraft((p) => ({ ...p, gpuHighPerf: next }));
       setGpuDiag(await getGpuDiagnostics());
-      await onRefreshBootstrap();
       setGpuMsg({
         ok: true,
         text: next
           ? `Registro actualizado (${val ?? "GpuPreference=2;"}) para nebula-launcher.exe; se aplicará también a java.exe al lanzar.`
           : "Preferencia GPU de alto rendimiento eliminada del Registro para nebula-launcher.exe.",
       });
+      void onRefreshBootstrap();
     } catch (err) {
       setGpuMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -435,7 +435,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <div>
                         <div className="flex items-center gap-2 font-bold text-white">
                           <span>{acc.username}</span>
-                          {acc.ownsMinecraft ? (
+                          {acc.accountType === "nebula" ? (
+                            <span className="rounded-md bg-violet-500/25 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+                              Nebula Account · DPAPI
+                            </span>
+                          ) : acc.ownsMinecraft ? (
                             <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                               Licencia MC ✓ · DPAPI
                             </span>

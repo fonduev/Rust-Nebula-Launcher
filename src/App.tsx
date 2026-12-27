@@ -318,8 +318,16 @@ export function App() {
     );
   }, [bootstrap.accounts]);
 
-  const activeNebulaAccount =
-    accountGateMode === "nebula" ? activeNebulaOverride ?? savedNebulaAccount : null;
+  const activeNebulaAccount = useMemo(() => {
+    if (accountGateMode !== "nebula") return null;
+    if (activeNebulaOverride) {
+      const fresh = bootstrap.accounts.accounts.find(
+        (a) => a.accountType === "nebula" && a.id === activeNebulaOverride.id
+      );
+      return fresh ?? activeNebulaOverride;
+    }
+    return savedNebulaAccount;
+  }, [accountGateMode, activeNebulaOverride, bootstrap.accounts.accounts, savedNebulaAccount]);
 
   const handleDownloadJava = useCallback(
     async (majorVersion: number) => {
