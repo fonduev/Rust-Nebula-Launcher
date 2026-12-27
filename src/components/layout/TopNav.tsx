@@ -120,11 +120,14 @@ export const TopNav: React.FC<TopNavProps> = ({
             <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
           </svg>
         </div>
-        <div data-tauri-drag-region className="flex items-center gap-1.5 leading-tight">
-          <span className="whitespace-nowrap text-xs font-bold tracking-[0.09em] text-white">
+        <div data-tauri-drag-region className="flex shrink-0 flex-nowrap items-center gap-1.5 leading-none">
+          <span className="shrink-0 whitespace-nowrap text-xs font-bold tracking-[0.09em] text-white">
             NEBULA
           </span>
-          <span className="shrink-0 whitespace-nowrap rounded-md border border-sky-400/30 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-sky-300">
+          <span
+            style={{ whiteSpace: "nowrap" }}
+            className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-sky-400/30 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-wide text-sky-300"
+          >
             Rust · {buildMode}
           </span>
         </div>

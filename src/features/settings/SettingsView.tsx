@@ -36,6 +36,7 @@ interface SettingsViewProps {
   bootstrap: AppBootstrap;
   authProgress: AuthProgressEvent | null;
   onRefreshBootstrap: () => Promise<void>;
+  onActiveAccountRemoved?: () => void;
   updateInfo?: UpdateCheckResult | null;
   onUpdateInfoChange?: (info: UpdateCheckResult) => void;
 }
@@ -44,6 +45,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   bootstrap,
   authProgress,
   onRefreshBootstrap,
+  onActiveAccountRemoved,
   updateInfo = null,
   onUpdateInfoChange,
 }) => {
@@ -98,8 +100,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleRemoveAccount = async (id: string) => {
+    const wasActive = bootstrap.accounts.activeAccountId === id;
     await removeSavedAccount(id);
     await onRefreshBootstrap();
+    if (wasActive) {
+      onActiveAccountRemoved?.();
+    }
   };
 
   const handleRunMigration = async () => {
@@ -456,14 +462,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <span className="text-[11px] text-slate-300">
                   Flags JVM adicionales (migrados o personalizados)
                 </span>
-                <input
-                  type="text"
+                <textarea
+                  rows={3}
                   value={configDraft.jvmArgsRaw}
                   onChange={(e) =>
                     setConfigDraft((p) => ({ ...p, jvmArgsRaw: e.target.value }))
                   }
                   placeholder="-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions"
-                  className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-2 font-mono text-[11px] text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                  className="galaxy-scrollbar w-full resize-y break-all rounded-xl border border-white/10 bg-black/35 px-3 py-2 font-mono text-[11px] leading-relaxed text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
                 />
               </label>
 

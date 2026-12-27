@@ -4,13 +4,18 @@ import {
   KeyRound,
   Lock,
   LogIn,
+  Minus,
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Square,
   User,
   UserPlus,
+  X,
 } from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  isTauriRuntime,
   nebulaLogin,
   nebulaSignup,
   type StoredAccountMeta,
@@ -76,9 +81,70 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
     onEnterOffline(trimmed);
   };
 
+  const handleMinimize = () => {
+    if (isTauriRuntime()) void getCurrentWindow().minimize();
+  };
+
+  const handleToggleMaximize = () => {
+    if (isTauriRuntime()) void getCurrentWindow().toggleMaximize();
+  };
+
+  const handleClose = () => {
+    if (isTauriRuntime()) void getCurrentWindow().close();
+  };
+
   return (
-    <div className="relative z-10 flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-6">
-      <div className="w-full max-w-5xl space-y-6">
+    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#050611] text-slate-100">
+      {/* Fondo autónomo exclusivo de la pantalla de acceso (sin BackgroundStage compartido) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-55"
+        style={{ backgroundImage: 'url("/wallpapers/nebula.jpg")' }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(circle at 50% 25%, rgba(99,102,241,0.18), rgba(5,6,17,0.88) 70%)",
+        }}
+      />
+
+      {/* Barra superior mínima propia (arrastre + controles de ventana) */}
+      <div
+        data-tauri-drag-region
+        className="relative z-20 flex h-11 shrink-0 items-center justify-end px-3"
+      >
+        <div className="flex items-center gap-0.5 rounded-xl border border-white/10 bg-black/30 p-0.5 backdrop-blur-md">
+          <button
+            type="button"
+            onClick={handleMinimize}
+            aria-label="Minimizar"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleMaximize}
+            aria-label="Maximizar"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            <Square className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Cerrar"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-rose-500/80 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="galaxy-scrollbar relative z-10 flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-8 pt-2">
+        <div className="w-full max-w-5xl space-y-6">
         {/* Encabezado de bienvenida con mayor jerarquía */}
         <div className="flex flex-col items-center text-center">
           <div className="relative mb-3">
@@ -321,5 +387,6 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
         </div>
       </div>
     </div>
+  </div>
   );
 };

@@ -349,23 +349,48 @@ export function App() {
     bootstrap.instances[0] ??
     null;
 
+  const returnToAccountGate = useCallback(() => {
+    setActiveNebulaOverride(null);
+    setConsoleOpen(false);
+    setHomeModalState(null);
+    setAccountGateMode("gate");
+  }, []);
+
+  if (accountGateMode === "gate") {
+    return (
+      <AccountGateView
+        offlineUsername={offlineUsername}
+        onChangeOfflineUsername={setOfflineUsername}
+        savedNebulaAccount={savedNebulaAccount}
+        onEnterOffline={(name) => {
+          setOfflineUsername(name);
+          setAccountGateMode("offline");
+          setActiveTab("home");
+        }}
+        onEnterNebula={(acc) => {
+          setActiveNebulaOverride(acc);
+          setAccountGateMode("nebula");
+          setActiveTab("home");
+          void refreshBootstrap();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#050611] text-slate-100">
       <BackgroundStage wallpaper={activeWallpaper} />
 
       <TopNav
         activeTab={activeTab}
-        onSelectTab={(tab) => {
-          if (accountGateMode === "gate") return;
-          setActiveTab(tab);
-        }}
+        onSelectTab={setActiveTab}
         activeWallpaper={activeWallpaper}
         onCycleWallpaper={() => setWallpaperIndex((prev) => (prev + 1) % wallpapers.length)}
         buildMode={bootstrap.buildMode}
         activeMicrosoftAccount={activeMicrosoftAccount}
         activeNebulaAccount={activeNebulaAccount}
         offlineUsername={offlineUsername}
-        onSwitchAccount={() => setAccountGateMode("gate")}
+        onSwitchAccount={returnToAccountGate}
         isGameRunning={isGameRunning}
         onOpenConsole={() => setConsoleOpen(true)}
         logCount={logs.length}
@@ -405,24 +430,7 @@ export function App() {
         </div>
       )}
 
-      {accountGateMode === "gate" ? (
-        <AccountGateView
-          offlineUsername={offlineUsername}
-          onChangeOfflineUsername={setOfflineUsername}
-          savedNebulaAccount={savedNebulaAccount}
-          onEnterOffline={(name) => {
-            setOfflineUsername(name);
-            setAccountGateMode("offline");
-            setActiveTab("home");
-          }}
-          onEnterNebula={(acc) => {
-            setActiveNebulaOverride(acc);
-            setAccountGateMode("nebula");
-            setActiveTab("home");
-            void refreshBootstrap();
-          }}
-        />
-      ) : activeTab === "home" ? (
+      {activeTab === "home" ? (
         <HomeView
           bootstrap={bootstrap}
           activeMicrosoftAccount={activeMicrosoftAccount}
@@ -550,6 +558,7 @@ export function App() {
           bootstrap={bootstrap}
           authProgress={authProgress}
           onRefreshBootstrap={refreshBootstrap}
+          onActiveAccountRemoved={returnToAccountGate}
           updateInfo={updateInfo}
           onUpdateInfoChange={(res) => {
             setUpdateInfo(res);
