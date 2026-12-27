@@ -20,9 +20,9 @@ use url::Url;
 
 pub const MICROSOFT_CLIENT_ID: &str = "d8340ae5-ec14-4827-a0dd-7cff7a3f8090";
 pub const MICROSOFT_AUTHORIZE_ENDPOINT: &str =
-    "https://login.microsoftonline.com/consumers/oauth2.0/authorize";
+    "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize";
 pub const MICROSOFT_TOKEN_ENDPOINT: &str =
-    "https://login.microsoftonline.com/consumers/oauth2.0/token";
+    "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
 pub const MICROSOFT_SCOPES: &str = "XboxLive.signin offline_access";
 
 #[derive(Debug, Clone, Serialize)]
@@ -275,6 +275,7 @@ pub async fn start_microsoft_pkce_login(
 
     let (code_verifier, code_challenge, expected_state) = generate_pkce_pair();
     let auth_url = build_authorize_url(&redirect_uri, &code_challenge, &expected_state)?;
+    eprintln!("[auth] Microsoft PKCE authorize URL: {auth_url}");
 
     let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
     {
@@ -752,7 +753,8 @@ mod tests {
         assert_eq!(state.len(), 32);
 
         let url = build_authorize_url("http://localhost:54321", &challenge, &state).unwrap();
-        assert!(url.starts_with("https://login.microsoftonline.com/consumers/oauth2.0/authorize"));
+        assert!(url.starts_with("https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?"));
+        assert!(!url.contains("/consumers/oauth2.0/"));
         assert!(url.contains("d8340ae5-ec14-4827-a0dd-7cff7a3f8090"));
         assert!(url.contains("code_challenge_method=S256"));
         assert!(url.contains("XboxLive.signin"));
