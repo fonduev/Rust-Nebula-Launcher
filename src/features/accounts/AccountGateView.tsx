@@ -23,12 +23,14 @@ import {
   type StoredAccountMeta,
 } from "../../lib/tauri";
 import { LegalModal, type LegalTab } from "../../components/legal/LegalModal";
+import { NebulaCanvasBackground } from "../../components/layout/NebulaCanvasBackground";
 import { MINECRAFT_OFFICIAL_URL } from "../../data/changelog";
 
 interface AccountGateViewProps {
   offlineUsername: string;
   onChangeOfflineUsername: (value: string) => void;
   savedNebulaAccount: StoredAccountMeta | null;
+  performanceMode?: boolean;
   onEnterOffline: (username: string) => void;
   onEnterNebula: (account: StoredAccountMeta) => void;
 }
@@ -37,6 +39,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
   offlineUsername,
   onChangeOfflineUsername,
   savedNebulaAccount,
+  performanceMode = false,
   onEnterOffline,
   onEnterNebula,
 }) => {
@@ -111,18 +114,24 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#050611] text-slate-100">
-      {/* Fondo autónomo exclusivo de la pantalla de acceso (sin BackgroundStage compartido) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-55"
-        style={{ backgroundImage: 'url("/wallpapers/nebula.jpg")' }}
-      />
+      {/* Fondo autónomo exclusivo de la pantalla de acceso (Canvas animado o estático en Modo rendimiento) */}
+      {performanceMode ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-55"
+          style={{ backgroundImage: 'url("/wallpapers/nebula.jpg")' }}
+        />
+      ) : (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <NebulaCanvasBackground />
+        </div>
+      )}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(circle at 50% 25%, rgba(99,102,241,0.18), rgba(5,6,17,0.88) 70%)",
+            "radial-gradient(circle at 50% 25%, rgba(99,102,241,0.12), rgba(5,6,17,0.72) 72%)",
         }}
       />
 

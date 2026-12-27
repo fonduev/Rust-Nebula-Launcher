@@ -1,16 +1,21 @@
 import React, { useEffect, useRef, useState } from "react";
+import { NebulaCanvasBackground } from "./NebulaCanvasBackground";
 
 interface BackgroundStageProps {
   wallpaper: string;
   backgroundUrl?: string | null;
+  performanceMode?: boolean;
 }
+
+const CANVAS_TOKEN = "__NEBULA_CANVAS__";
 
 export const BackgroundStage: React.FC<BackgroundStageProps> = ({
   wallpaper,
   backgroundUrl = null,
+  performanceMode = false,
 }) => {
-  const fallbackSrc = `/wallpapers/${wallpaper}`;
-  const targetSrc = backgroundUrl || fallbackSrc;
+  const fallbackToken = performanceMode ? `/wallpapers/${wallpaper}` : CANVAS_TOKEN;
+  const targetSrc = backgroundUrl || fallbackToken;
 
   const [layers, setLayers] = useState<[string, string]>([targetSrc, targetSrc]);
   const [activeLayer, setActiveLayer] = useState<0 | 1>(0);
@@ -31,31 +36,53 @@ export const BackgroundStage: React.FC<BackgroundStageProps> = ({
 
   const handleImgError = (idx: 0 | 1) => {
     setLayers((prev) => {
-      if (prev[idx] === fallbackSrc) return prev;
+      if (prev[idx] === fallbackToken) return prev;
       const next: [string, string] = [prev[0], prev[1]];
-      next[idx] = fallbackSrc;
+      next[idx] = fallbackToken;
       return next;
     });
   };
 
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden bg-[#050611]">
-      {([0, 1] as const).map((idx) => (
-        <img
-          key={idx}
-          src={layers[idx]}
-          alt=""
-          aria-hidden="true"
-          onError={() => handleImgError(idx)}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${
-            activeLayer === idx ? "opacity-100" : "opacity-0"
-          }`}
-          style={{
-            transform: "scale(1.04)",
-            filter: "brightness(0.68) saturate(1.12)",
-          }}
-        />
-      ))}
+      {([0, 1] as const).map((idx) => {
+        const src = layers[idx];
+        const isActive = activeLayer === idx;
+        // Montar el Canvas animado únicamente cuando es la capa activa o saliente visible,
+        // para no consumir CPU/GPU mientras un panorama o banner real lo cubre.
+        if (src === CANVAS_TOKEN) {
+          if (!isActive && targetSrc !== CANVAS_TOKEN) {
+            return null;
+          }
+          return (
+            <div
+              key={idx}
+              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                isActive ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              <NebulaCanvasBackground />
+            </div>
+          );
+        }
+
+        return (
+          <img
+            key={idx}
+            src={src}
+            alt=""
+            aria-hidden="true"
+            onError={() => handleImgError(idx)}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${
+              isActive ? "opacity-100" : "opacity-0"
+            }`}
+            style={{
+              transform: "scale(1.04)",
+              filter: "brightness(0.68) saturate(1.12)",
+            }}
+          />
+        );
+      })}
 
       {/* Viñeta oscura lateral e inferior estilo cinemático para contraste */}
       <div

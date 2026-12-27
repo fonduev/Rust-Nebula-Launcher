@@ -42,6 +42,7 @@ export interface LauncherConfig {
   closeToTray: boolean;
   autoCloseLauncher: boolean;
   autoUpdate: boolean;
+  performanceMode: boolean;
   migratedFromElectronAt?: number | null;
   omittedPlaintextSecretsCount: number;
 }
@@ -630,6 +631,7 @@ const DEFAULT_CONFIG: LauncherConfig = {
   closeToTray: false,
   autoCloseLauncher: false,
   autoUpdate: true,
+  performanceMode: false,
   migratedFromElectronAt: null,
   omittedPlaintextSecretsCount: 0,
 };

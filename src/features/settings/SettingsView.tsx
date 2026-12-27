@@ -628,6 +628,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </span>
               </button>
 
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(configDraft.performanceMode)}
+                onClick={() => {
+                  const nextCfg = {
+                    ...configDraft,
+                    performanceMode: !configDraft.performanceMode,
+                  };
+                  setConfigDraft(nextCfg);
+                  void updateLauncherConfig(nextCfg)
+                    .then(() => onRefreshBootstrap())
+                    .catch(() => {});
+                }}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-left text-xs text-slate-200 transition hover:border-white/20"
+              >
+                <span>Modo rendimiento (wallpaper estático de galaxia en vez del Canvas animado)</span>
+                <span
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all ${
+                    configDraft.performanceMode
+                      ? "border-violet-300/50 bg-gradient-to-r from-violet-600 to-indigo-500 shadow-[0_0_12px_rgba(139,92,246,0.45)]"
+                      : "border-white/15 bg-white/10"
+                  }`}
+                >
+                  <span
+                    className={`h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                      configDraft.performanceMode ? "translate-x-4" : "translate-x-0.5"
+                    }`}
+                  />
+                </span>
+              </button>
+
               <div className="flex items-center justify-end pt-1">
                 <button
                   type="button"

@@ -75,6 +75,7 @@ const INITIAL_BOOTSTRAP: AppBootstrap = {
     closeToTray: false,
     autoCloseLauncher: false,
     autoUpdate: true,
+    performanceMode: false,
     migratedFromElectronAt: null,
     omittedPlaintextSecretsCount: 0,
   },
@@ -469,6 +470,7 @@ export function App() {
         offlineUsername={offlineUsername}
         onChangeOfflineUsername={setOfflineUsername}
         savedNebulaAccount={savedNebulaAccount}
+        performanceMode={bootstrap.config.performanceMode}
         onEnterOffline={(name) => {
           setOfflineUsername(name);
           setAccountGateMode("offline");
@@ -486,7 +488,11 @@ export function App() {
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#050611] text-slate-100">
-      <BackgroundStage wallpaper={activeWallpaper} backgroundUrl={activeHomeBackgroundUrl} />
+      <BackgroundStage
+        wallpaper={activeWallpaper}
+        backgroundUrl={activeHomeBackgroundUrl}
+        performanceMode={bootstrap.config.performanceMode}
+      />
 
       <TopNav
         activeTab={activeTab}

@@ -23,6 +23,8 @@ pub struct LauncherConfig {
     pub close_to_tray: bool,
     pub auto_close_launcher: bool,
     pub auto_update: bool,
+    #[serde(default)]
+    pub performance_mode: bool,
     pub migrated_from_electron_at: Option<u64>,
     pub omitted_plaintext_secrets_count: usize,
 }
@@ -43,6 +45,7 @@ impl Default for LauncherConfig {
             close_to_tray: false,
             auto_close_launcher: false,
             auto_update: true,
+            performance_mode: false,
             migrated_from_electron_at: None,
             omitted_plaintext_secrets_count: 0,
         }
