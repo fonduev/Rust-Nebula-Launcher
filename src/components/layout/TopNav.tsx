@@ -42,15 +42,17 @@ interface TopNavProps {
   logCount: number;
 }
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
+const PLAY_NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
   { id: "home", label: "Inicio", icon: <Home className="h-3.5 w-3.5" /> },
   { id: "instances", label: "Instancias", icon: <FolderGit2 className="h-3.5 w-3.5" /> },
   { id: "discover", label: "Explorar", icon: <Compass className="h-3.5 w-3.5" /> },
   { id: "wardrobe", label: "Armario 3D", icon: <Shirt className="h-3.5 w-3.5" /> },
+];
+
+const COMMUNITY_NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
   { id: "social", label: "Social", icon: <Users className="h-3.5 w-3.5" /> },
   { id: "servers", label: "Servidores", icon: <Server className="h-3.5 w-3.5" /> },
   { id: "stats", label: "Estadísticas", icon: <BarChart3 className="h-3.5 w-3.5" /> },
-  { id: "settings", label: "Ajustes", icon: <Settings className="h-3.5 w-3.5" /> },
 ];
 
 export const TopNav: React.FC<TopNavProps> = ({
@@ -79,10 +81,37 @@ export const TopNav: React.FC<TopNavProps> = ({
     if (isTauriRuntime()) void getCurrentWindow().close();
   };
 
+  const accountBadge = activeMicrosoftAccount
+    ? {
+        label: "Premium",
+        name: activeMicrosoftAccount.username,
+        dot: "bg-emerald-400",
+        pill: "border-emerald-400/35 bg-emerald-500/12 text-emerald-100 hover:border-emerald-300/55",
+        tag: "text-emerald-300",
+        title: `Premium (Microsoft) verificado: ${activeMicrosoftAccount.username} · clic para cambiar cuenta`,
+      }
+    : activeNebulaAccount
+      ? {
+          label: "Nebula",
+          name: activeNebulaAccount.username,
+          dot: "bg-violet-400",
+          pill: "border-violet-400/40 bg-violet-500/15 text-violet-100 hover:border-violet-300/60",
+          tag: "text-violet-300",
+          title: `Nebula Account: ${activeNebulaAccount.username} · clic para cambiar cuenta`,
+        }
+      : {
+          label: "Sin Premium",
+          name: offlineUsername || "NebulaPlayer",
+          dot: "bg-sky-400",
+          pill: "border-sky-400/30 bg-sky-500/10 text-sky-100 hover:border-sky-300/50",
+          tag: "text-sky-300",
+          title: `Sin Premium (offline): ${offlineUsername || "NebulaPlayer"} · clic para cambiar cuenta`,
+        };
+
   return (
     <header
       data-tauri-drag-region
-      className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-1.5 px-3"
+      className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-2 px-3"
     >
       {/* Marca izquierda */}
       <div data-tauri-drag-region className="flex shrink-0 items-center gap-2">
@@ -91,43 +120,92 @@ export const TopNav: React.FC<TopNavProps> = ({
             <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
           </svg>
         </div>
-        <div data-tauri-drag-region className="leading-tight">
-          <div className="flex items-center gap-1.5">
-            <span className="whitespace-nowrap text-[11px] font-bold tracking-[0.09em] text-white">
-              NEBULA
-            </span>
-            <span className="shrink-0 whitespace-nowrap rounded-md border border-sky-400/30 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-sky-300">
-              Rust · {buildMode}
-            </span>
-          </div>
-          <p className="whitespace-nowrap text-[10px] text-slate-400">Launcher · Galaxia</p>
+        <div data-tauri-drag-region className="flex items-center gap-1.5 leading-tight">
+          <span className="whitespace-nowrap text-xs font-bold tracking-[0.09em] text-white">
+            NEBULA
+          </span>
+          <span className="shrink-0 whitespace-nowrap rounded-md border border-sky-400/30 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-sky-300">
+            Rust · {buildMode}
+          </span>
         </div>
       </div>
 
-      {/* Navegación central */}
-      <nav className="galaxy-glass flex shrink-0 items-center gap-0.5 rounded-2xl p-1 shadow-lg">
-        {NAV_ITEMS.map((item) => {
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelectTab(item.id)}
-              className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1.5 text-[11px] font-medium transition-all ${
-                active
-                  ? "bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
-                  : "text-slate-300/80 hover:bg-white/8 hover:text-white"
-              }`}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
+      {/* Navegación central en dos clusters: Jugar | Comunidad */}
+      <nav
+        aria-label="Navegación principal"
+        className="galaxy-glass flex shrink-0 items-center gap-1.5 rounded-2xl px-2 py-1 shadow-lg"
+      >
+        <div className="flex flex-col items-center">
+          <span className="mb-0.5 text-[8px] font-semibold uppercase leading-none tracking-[0.12em] text-slate-400/80">
+            Jugar
+          </span>
+          <div className="flex items-center gap-0.5">
+            {PLAY_NAV_ITEMS.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1 text-[11px] font-medium transition-all ${
+                    active
+                      ? "bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
+                      : "text-slate-300/80 hover:bg-white/8 hover:text-white"
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <span className="h-7 w-px shrink-0 bg-white/15" aria-hidden="true" />
+
+        <div className="flex flex-col items-center">
+          <span className="mb-0.5 text-[8px] font-semibold uppercase leading-none tracking-[0.12em] text-slate-400/80">
+            Comunidad
+          </span>
+          <div className="flex items-center gap-0.5">
+            {COMMUNITY_NAV_ITEMS.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1 text-[11px] font-medium transition-all ${
+                    active
+                      ? "bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
+                      : "text-slate-300/80 hover:bg-white/8 hover:text-white"
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </nav>
 
-      {/* Acciones derechas y controles de ventana */}
+      {/* Derecha: Ajustes aislado, utilidades, indicador único de cuenta y controles de ventana */}
       <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onSelectTab("settings")}
+          title="Ajustes del launcher y diagnóstico del sistema"
+          className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-all ${
+            activeTab === "settings"
+              ? "border-violet-400/60 bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
+              : "galaxy-glass text-slate-200 hover:border-violet-400/40 hover:text-white"
+          }`}
+        >
+          <Settings className="h-3.5 w-3.5" />
+          <span>Ajustes</span>
+        </button>
+
         <button
           type="button"
           onClick={onOpenConsole}
@@ -150,7 +228,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button
           type="button"
           onClick={onCycleWallpaper}
-          title={`Cambiar fondo de galaxia actual (${activeWallpaper})`}
+          title={`Cambiar fondo actual (${activeWallpaper})`}
           className="galaxy-glass flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs text-violet-200 transition hover:border-violet-400/45 hover:bg-violet-500/15"
         >
           <Sparkles className="h-3.5 w-3.5 text-violet-300" />
@@ -160,30 +238,17 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button
           type="button"
           onClick={() => (onSwitchAccount ? onSwitchAccount() : onSelectTab("settings"))}
-          title={
-            activeMicrosoftAccount
-              ? `Cuenta Microsoft: ${activeMicrosoftAccount.username} (clic para cambiar cuenta)`
-              : activeNebulaAccount
-                ? `Nebula Account: ${activeNebulaAccount.username} (clic para cambiar cuenta)`
-                : `Sin Premium: ${offlineUsername} (clic para cambiar cuenta)`
-          }
-          className="galaxy-glass flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-white/25"
+          title={accountBadge.title}
+          className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1 text-left transition ${accountBadge.pill}`}
         >
-          <span
-            className={`h-2 w-2 shrink-0 rounded-full ${
-              activeMicrosoftAccount
-                ? "bg-emerald-400"
-                : activeNebulaAccount
-                  ? "bg-violet-400"
-                  : "bg-sky-400"
-            }`}
-          />
-          <span className="max-w-[82px] truncate">
-            {activeMicrosoftAccount
-              ? activeMicrosoftAccount.username
-              : activeNebulaAccount
-                ? activeNebulaAccount.username
-                : offlineUsername}
+          <span className={`h-2 w-2 shrink-0 rounded-full ${accountBadge.dot}`} />
+          <span className="flex flex-col leading-none">
+            <span className={`text-[9px] font-semibold uppercase tracking-wide ${accountBadge.tag}`}>
+              {accountBadge.label}
+            </span>
+            <span className="max-w-[88px] truncate text-[11px] font-semibold text-white">
+              {accountBadge.name}
+            </span>
           </span>
         </button>
 

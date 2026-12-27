@@ -493,37 +493,56 @@ export function App() {
           }
         />
       ) : activeTab === "servers" ? (
-        activeInstanceForServers ? (
-          <div className="flex flex-1 flex-col overflow-hidden">
-            {bootstrap.instances.length > 1 && (
-              <div className="relative z-10 flex items-center justify-end gap-2 px-6 pt-2 text-xs">
-                <span className="text-slate-400">Instancia para servers.dat:</span>
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="relative z-10 mx-6 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/35 px-4 py-3 backdrop-blur-md">
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold text-white">Servidores por instancia</h1>
+                <span className="rounded-md border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-200">
+                  servers.dat
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Cada instancia mantiene su propia lista en{" "}
+                <code className="text-slate-300">
+                  instances/{activeInstanceForServers?.folderName ?? "<instancia>"}/servers.dat
+                </code>
+                .
+              </p>
+            </div>
+
+            {bootstrap.instances.length > 0 && activeInstanceForServers && (
+              <label className="flex items-center gap-2 text-xs">
+                <span className="text-slate-300">Instancia activa:</span>
                 <select
                   value={activeInstanceForServers.folderName}
                   onChange={(e) => setSelectedInstanceFolder(e.target.value)}
-                  className="cursor-pointer rounded-xl border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white focus:border-violet-400 focus:outline-none"
+                  className="cursor-pointer rounded-xl border border-violet-400/35 bg-black/55 px-3 py-1.5 text-xs font-medium text-white focus:border-violet-400 focus:outline-none"
                 >
                   {bootstrap.instances.map((inst) => (
                     <option key={inst.folderName} value={inst.folderName} className="bg-[#0b0d1d]">
-                      {inst.name} ({inst.mcVersion})
+                      {inst.name} ({inst.mcVersion} · {inst.loader})
                     </option>
                   ))}
                 </select>
-              </div>
+              </label>
             )}
+          </div>
+
+          {activeInstanceForServers ? (
             <WorldsOptionsModal
               instance={activeInstanceForServers}
               initialTab="servers"
               embedded
             />
-          </div>
-        ) : (
-          <div className="relative z-10 flex flex-1 items-center justify-center p-6">
-            <div className="galaxy-glass rounded-3xl px-8 py-6 text-center text-xs text-slate-300">
-              Crea o importa una instancia en el sandbox para leer su <code>servers.dat</code>.
+          ) : (
+            <div className="relative z-10 flex flex-1 items-center justify-center p-6">
+              <div className="galaxy-glass rounded-3xl px-8 py-6 text-center text-xs text-slate-300">
+                Crea o importa una instancia en el sandbox para consultar su <code>servers.dat</code>.
+              </div>
             </div>
-          </div>
-        )
+          )}
+        </div>
       ) : activeTab === "stats" ? (
         <StatsView />
       ) : (

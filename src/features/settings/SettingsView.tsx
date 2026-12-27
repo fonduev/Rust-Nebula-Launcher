@@ -3,15 +3,17 @@ import {
   AlertTriangle,
   ArrowRightLeft,
   CheckCircle2,
+  Cpu,
   Download,
   ExternalLink,
+  FolderCheck,
   Gamepad2,
   KeyRound,
   Lock,
   RefreshCw,
   Save,
+  Shield,
   ShieldCheck,
-  Sparkles,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -137,6 +139,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const mig = bootstrap.electronMigration;
+  const primaryJava = bootstrap.detectedJavas[0];
 
   return (
     <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3">
@@ -149,14 +152,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <KeyRound className="h-4 w-4 text-violet-200" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-white">
-                    Cuentas Microsoft (OAuth 2.0 + PKCE) y DPAPI Vault
-                  </h2>
-                  <span className="shrink-0 whitespace-nowrap rounded-md border border-violet-400/30 bg-violet-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-200">
-                    v{bootstrap.appVersion}
-                  </span>
-                </div>
+                <h2 className="text-base font-bold text-white">
+                  Cuentas Microsoft (OAuth 2.0 + PKCE) y DPAPI Vault
+                </h2>
                 <p className="text-[11px] text-slate-400">
                   Client ID <code className="text-violet-300">d8340ae5-...-7cff7a3f8090</code> · navegador del sistema · endpoint <code className="text-sky-300">consumers</code>
                 </p>
@@ -519,11 +517,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </span>
               </button>
 
-              <div className="flex items-center justify-between pt-1">
-                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                  <Sparkles className="h-3 w-3 text-violet-300" />
-                  Tema único Galaxia activo
-                </span>
+              <div className="flex items-center justify-end pt-1">
                 <button
                   type="button"
                   disabled={savingConfig}
@@ -598,6 +592,96 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </section>
         </div>
+
+        {/* Diagnóstico del sistema (movido desde Inicio) */}
+        <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5 lg:col-span-12">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15">
+                <FolderCheck className="h-4 w-4 text-emerald-300" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-white">Diagnóstico del sistema</h2>
+                <p className="text-[11px] text-slate-400">
+                  Estado del entorno sandbox, runtime Java, Discord RPC y compilación
+                </p>
+              </div>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                bootstrap.sandboxExists
+                  ? "bg-emerald-500/20 text-emerald-300"
+                  : "bg-amber-500/20 text-amber-200"
+              }`}
+            >
+              {bootstrap.sandboxExists ? "Sandbox conectado" : "Sin carpeta sandbox"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-2xl border border-white/10 bg-black/30 p-3.5">
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                <FolderCheck className="h-3.5 w-3.5 text-emerald-300" />
+                <span>Entorno Sandbox</span>
+              </div>
+              <p className="truncate font-mono text-[11px] text-white" title={bootstrap.sandboxMcDir}>
+                {bootstrap.sandboxMcDir}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/30 p-3.5">
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                <Cpu className="h-3.5 w-3.5 text-sky-300" />
+                <span>Java detectado</span>
+              </div>
+              <p className="font-semibold text-white">
+                {primaryJava
+                  ? `Java ${primaryJava.majorVersion} (${primaryJava.versionString})`
+                  : "No detectado"}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/30 p-3.5">
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                <Gamepad2 className="h-3.5 w-3.5 text-indigo-300" />
+                <span>Discord RPC</span>
+              </div>
+              <p className={bootstrap.discordRpc.connected ? "font-semibold text-emerald-300" : "font-semibold text-slate-300"}>
+                {bootstrap.discordRpc.enabled
+                  ? bootstrap.discordRpc.connected
+                    ? "Conectado"
+                    : "En espera"
+                  : "Desactivado"}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/30 p-3.5">
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                <Shield className="h-3.5 w-3.5 text-violet-300" />
+                <span>Build {bootstrap.buildMode === "development" ? "Dev" : "Release"}</span>
+              </div>
+              <p
+                className={
+                  bootstrap.accounts.hasVerifiedMicrosoftOwnership
+                    ? "font-semibold text-emerald-300"
+                    : "font-semibold text-violet-200"
+                }
+              >
+                {bootstrap.accounts.hasVerifiedMicrosoftOwnership
+                  ? "MC Verificado"
+                  : "Selector 3 modos activo"}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Pie de Ajustes con versión real */}
+        <footer className="flex items-center justify-between px-1 pt-1 text-[11px] text-slate-400/80 lg:col-span-12">
+          <span>Nebula Launcher v{bootstrap.appVersion}</span>
+          <span className="font-mono text-[10px] text-slate-500">
+            Compilación: {bootstrap.buildMode}
+          </span>
+        </footer>
       </div>
     </div>
   );

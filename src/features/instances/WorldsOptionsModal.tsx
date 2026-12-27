@@ -224,10 +224,13 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
           <div>
             <h2 className="text-sm font-bold text-white">
-              Utilidades · {instance.name}
+              {embedded && tab === "servers"
+                ? `Servidores · ${instance.name}`
+                : `Utilidades · ${instance.name}`}
             </h2>
             <p className="font-mono text-[11px] text-slate-400">
               instances/{instance.folderName}
+              {embedded && tab === "servers" ? "/servers.dat" : ""}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

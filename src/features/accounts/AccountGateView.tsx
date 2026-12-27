@@ -77,31 +77,34 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
   };
 
   return (
-    <div className="relative z-10 flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8">
+    <div className="relative z-10 flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-6">
       <div className="w-full max-w-5xl space-y-6">
-        {/* Encabezado */}
-        <div className="text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-400/40 bg-violet-500/20 shadow-[0_0_28px_rgba(139,92,246,0.35)]">
-            <svg viewBox="0 0 24 24" className="h-6 w-6 text-violet-200" fill="currentColor">
-              <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
-            </svg>
+        {/* Encabezado de bienvenida con mayor jerarquía */}
+        <div className="flex flex-col items-center text-center">
+          <div className="relative mb-3">
+            <div className="pointer-events-none absolute -inset-4 rounded-full bg-violet-500/25 blur-2xl" />
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-violet-300/45 bg-gradient-to-br from-violet-500/30 to-indigo-600/25 shadow-[0_0_40px_rgba(139,92,246,0.45)]">
+              <svg viewBox="0 0 24 24" className="h-9 w-9 text-violet-100" fill="currentColor">
+                <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
+              </svg>
+            </div>
           </div>
-          <h1 className="text-2xl font-bold tracking-wide text-white">
-            Elige cómo entrar a Nebula Launcher
+          <h1 className="text-3xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]">
+            Bienvenido a Nebula Launcher
           </h1>
-          <p className="mt-1 text-sm text-slate-300/85">
-            Selecciona tu tipo de cuenta antes de acceder al inicio.
+          <p className="mt-1.5 max-w-lg text-sm text-slate-300/90">
+            Elige tu cuenta para empezar a jugar, gestionar tus instancias y sincronizar tu skin.
           </p>
         </div>
 
-        {/* 3 Tarjetas */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* 3 Tarjetas de cuenta */}
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3">
           {/* 1. Premium (Microsoft) — deshabilitada */}
-          <section className="galaxy-glass flex flex-col justify-between rounded-3xl p-6 opacity-75">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/8">
-                  <KeyRound className="h-5 w-5 text-slate-300" />
+          <section className="galaxy-glass flex flex-col justify-between rounded-3xl border-amber-400/20 p-6 opacity-80">
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-500/10">
+                  <KeyRound className="h-6 w-6 text-emerald-300/80" />
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[10px] font-semibold text-amber-200">
                   <Lock className="h-3 w-3" />
@@ -109,37 +112,47 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                 </span>
               </div>
               <div>
-                <h2 className="text-base font-bold text-white">Premium (Microsoft)</h2>
+                <h2 className="text-lg font-bold text-white">Premium (Microsoft)</h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                  Inicio de sesión oficial OAuth 2.0 + PKCE con verificación de licencia de Minecraft. Deshabilitado hasta recibir aprobación de Mojang.
+                  Cuenta oficial con verificación de licencia para entrar a servidores premium.
                 </p>
               </div>
+              <ul className="space-y-1.5 border-t border-white/10 pt-3 text-[11px] text-slate-400">
+                <li className="flex items-center gap-2">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400/60" />
+                  <span>OAuth 2.0 + PKCE en tu navegador</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300/70" />
+                  <span>Tokens cifrados con Windows DPAPI</span>
+                </li>
+              </ul>
             </div>
 
             <button
               type="button"
               disabled
-              className="mt-5 w-full cursor-not-allowed rounded-xl border border-white/10 bg-white/5 py-2.5 text-xs font-semibold text-slate-400"
+              className="mt-6 w-full cursor-not-allowed rounded-xl border border-white/10 bg-white/5 py-2.5 text-xs font-semibold text-slate-400"
             >
               No disponible todavía
             </button>
           </section>
 
-          {/* 2. Nebula Account (Supabase) */}
-          <section className="galaxy-glass-strong flex flex-col rounded-3xl border-violet-400/40 p-6 shadow-[0_0_32px_rgba(139,92,246,0.2)]">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-400/40 bg-violet-500/20">
-                <Cloud className="h-5 w-5 text-violet-200" />
+          {/* 2. Nebula Account (Supabase) — destacada */}
+          <section className="galaxy-glass-strong flex flex-col rounded-3xl border-violet-400/50 p-6 shadow-[0_0_40px_rgba(139,92,246,0.28)]">
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-300/45 bg-gradient-to-br from-violet-500/35 to-indigo-500/25 shadow-[0_0_20px_rgba(139,92,246,0.3)]">
+                <Cloud className="h-6 w-6 text-violet-100" />
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/35 bg-violet-500/20 px-2.5 py-1 text-[10px] font-semibold text-violet-100">
+              <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/40 bg-violet-500/25 px-2.5 py-1 text-[10px] font-semibold text-violet-100">
                 <Sparkles className="h-3 w-3" />
                 Cloud · Skins
               </span>
             </div>
 
-            <h2 className="text-base font-bold text-white">Nebula Account</h2>
-            <p className="mt-1 text-xs text-slate-300/85">
-              UUID offline estable en la nube, skins guardadas en Supabase Storage y sesión cifrada con DPAPI.
+            <h2 className="text-lg font-bold text-white">Nebula Account</h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-300/90">
+              Identidad persistente en la nube con sincronización de skins y sesión protegida por DPAPI.
             </p>
 
             {savedNebulaAccount && (
@@ -252,22 +265,32 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
           </section>
 
           {/* 3. Sin Premium (Offline) */}
-          <section className="galaxy-glass flex flex-col justify-between rounded-3xl p-6">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15">
-                  <User className="h-5 w-5 text-sky-300" />
+          <section className="galaxy-glass flex flex-col justify-between rounded-3xl border-sky-400/20 p-6">
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/35 bg-sky-500/15">
+                  <User className="h-6 w-6 text-sky-300" />
                 </div>
                 <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-2.5 py-1 text-[10px] font-semibold text-sky-200">
                   Local · Offline
                 </span>
               </div>
               <div>
-                <h2 className="text-base font-bold text-white">Sin Premium</h2>
+                <h2 className="text-lg font-bold text-white">Sin Premium</h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                  Accede con un nombre de usuario local sin crear cuenta. Ideal para pruebas y juego offline en el sandbox.
+                  Acceso rápido con un nombre local, sin registro ni conexión externa.
                 </p>
               </div>
+              <ul className="space-y-1.5 border-t border-white/10 pt-3 text-[11px] text-slate-400">
+                <li className="flex items-center gap-2">
+                  <User className="h-3.5 w-3.5 shrink-0 text-sky-300/80" />
+                  <span>Elige un username de 1–16 caracteres</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-300/80" />
+                  <span>Ideal para mundos locales y pruebas</span>
+                </li>
+              </ul>
             </div>
 
             <form onSubmit={handleOfflineSubmit} className="mt-5 space-y-2.5">

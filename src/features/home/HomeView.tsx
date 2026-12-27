@@ -1,14 +1,11 @@
 import React, { useMemo, useState } from "react";
 import {
+  ArrowUpRight,
   Camera,
   Clock,
-  Cpu,
-  FolderCheck,
-  Gamepad2,
   Globe,
   LayoutGrid,
   Play,
-  Shield,
   SlidersHorizontal,
   Square,
   Terminal,
@@ -114,7 +111,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     effectiveSupported && activeInstance ? activeInstance.folderName : null;
   const canLaunchNow = true;
 
-  const primaryJava = bootstrap.detectedJavas[0];
   const displayName = activeMicrosoftAccount
     ? activeMicrosoftAccount.username
     : activeNebulaAccount
@@ -179,40 +175,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <span className="text-emerald-300">Vanilla · Sandbox</span>
                 {activeInstance && !activeInstance.isSupportedPhase1 && (
                   <span className="rounded-md border border-amber-400/25 bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200">
-                    {activeInstance.name} ({activeInstance.loader}) entra en Fase 2
+                    {activeInstance.name} ({activeInstance.loader}) pendiente
                   </span>
                 )}
               </div>
             </div>
           )}
 
-          {/* Controles rápidos Cuenta + RAM */}
+          {/* Controles rápidos de lanzamiento (la cuenta activa se muestra solo en TopNav) */}
           <div className="galaxy-glass flex flex-wrap items-center gap-2 rounded-2xl p-2.5 text-xs">
-            {activeMicrosoftAccount ? (
-              <button
-                type="button"
-                onClick={() => onNavigate("settings")}
-                className="flex min-w-[145px] flex-1 cursor-pointer items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1.5 text-left"
-              >
-                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
-                <span className="truncate font-semibold text-emerald-100">
-                  {activeMicrosoftAccount.username} (MSA)
-                </span>
-              </button>
-            ) : activeNebulaAccount ? (
-              <button
-                type="button"
-                onClick={() => onNavigate("wardrobe")}
-                className="flex min-w-[145px] flex-1 cursor-pointer items-center gap-2 rounded-xl border border-violet-400/35 bg-violet-500/15 px-2.5 py-1.5 text-left"
-              >
-                <span className="h-2 w-2 shrink-0 rounded-full bg-violet-400" />
-                <span className="truncate font-semibold text-violet-100">
-                  {activeNebulaAccount.username} (Nebula)
-                </span>
-              </button>
-            ) : (
+            {!activeMicrosoftAccount && !activeNebulaAccount && (
               <div className="flex min-w-[145px] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-2.5 py-1.5">
-                <User className="h-3.5 w-3.5 shrink-0 text-violet-300" />
+                <User className="h-3.5 w-3.5 shrink-0 text-sky-300" />
                 <input
                   type="text"
                   maxLength={16}
@@ -230,7 +204,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               disabled={isPreparing || isRunning}
               onChange={(e) => onChangeRamMb(Number(e.target.value))}
               title="Memoria máxima JVM (-Xmx)"
-              className="cursor-pointer rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:border-violet-400 focus:outline-none disabled:opacity-60"
+              className={`cursor-pointer rounded-xl border border-white/10 bg-black/40 px-3 py-1.5 text-xs font-medium text-slate-100 focus:border-violet-400 focus:outline-none disabled:opacity-60 ${
+                activeMicrosoftAccount || activeNebulaAccount ? "w-full" : ""
+              }`}
             >
               <option value={2048} className="bg-[#0b0d1d]">2 GB RAM</option>
               <option value={3072} className="bg-[#0b0d1d]">3 GB RAM</option>
@@ -289,35 +265,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </button>
           </div>
 
-          {activeInstance && (
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <button
-                type="button"
-                onClick={() => onOpenInstanceUtility(activeInstance, "worlds")}
-                className="galaxy-glass inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:border-sky-400/45 hover:bg-sky-500/15"
-              >
-                <Globe className="h-3.5 w-3.5 text-sky-300" />
-                <span>Mundos</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenInstanceUtility(activeInstance, "screenshots")}
-                className="galaxy-glass inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:border-violet-400/45 hover:bg-violet-500/15"
-              >
-                <Camera className="h-3.5 w-3.5 text-violet-300" />
-                <span>Capturas</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenInstanceUtility(activeInstance, "options")}
-                className="galaxy-glass inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:border-amber-400/45 hover:bg-amber-500/15"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-300" />
-                <span>Opciones</span>
-              </button>
-            </div>
-          )}
-
           {launchError && (
             <div className="galaxy-glass-strong max-w-md rounded-xl border border-rose-400/40 bg-rose-950/40 px-3.5 py-2 text-xs text-rose-100">
               {launchError}
@@ -353,74 +300,73 @@ export const HomeView: React.FC<HomeViewProps> = ({
           />
         </div>
 
-        {/* Columna derecha: Sandbox + Java + Discord RPC */}
-        <div className="col-span-3 flex flex-col items-end justify-center gap-2.5">
-          <div className="galaxy-glass w-full max-w-[270px] rounded-2xl p-3.5 text-xs shadow-xl">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
-                <FolderCheck className="h-4 w-4 text-emerald-400" />
-                Entorno Sandbox
+        {/* Columna derecha: Accesos directos de la instancia activa */}
+        <div className="col-span-3 flex flex-col items-end justify-center gap-3">
+          <div className="w-full max-w-[272px] space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                Accesos rápidos
               </span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                  bootstrap.sandboxExists
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-amber-500/20 text-amber-200"
-                }`}
-              >
-                {bootstrap.sandboxExists ? "Conectado" : "Sin carpeta"}
-              </span>
+              {activeInstance && (
+                <span className="max-w-[140px] truncate text-[10px] text-slate-400/80">
+                  {activeInstance.name}
+                </span>
+              )}
             </div>
-            <p className="truncate font-mono text-[11px] text-slate-300/85" title={bootstrap.sandboxMcDir}>
-              {bootstrap.sandboxMcDir}
-            </p>
-            <div className="mt-2.5 space-y-1.5 border-t border-white/10 pt-2 text-[11px] text-slate-300/85">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1">
-                  <Cpu className="h-3 w-3 text-sky-300" />
-                  Java
-                </span>
-                <span className="font-medium text-white">
-                  {primaryJava
-                    ? `Java ${primaryJava.majorVersion} (${primaryJava.versionString})`
-                    : "No detectado"}
-                </span>
+
+            <button
+              type="button"
+              disabled={!activeInstance}
+              onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "worlds")}
+              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-sky-400/45 hover:bg-sky-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15">
+                <Globe className="h-5 w-5 text-sky-300" />
               </div>
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1">
-                  <Gamepad2 className="h-3 w-3 text-indigo-300" />
-                  Discord RPC
-                </span>
-                <span className={bootstrap.discordRpc.connected ? "text-emerald-300" : "text-slate-400"}>
-                  {bootstrap.discordRpc.enabled
-                    ? bootstrap.discordRpc.connected
-                      ? "Conectado"
-                      : "En espera"
-                    : "Desactivado"}
-                </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-bold text-white">Mundos</div>
+                <div className="truncate text-[11px] text-slate-400">
+                  Partidas guardadas y backups .zip
+                </div>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1">
-                  <Shield className="h-3 w-3 text-violet-300" />
-                  Modo {bootstrap.buildMode === "development" ? "Dev" : "Release"}
-                </span>
-                <span
-                  className={
-                    bootstrap.accounts.hasVerifiedMicrosoftOwnership
-                      ? "text-emerald-300"
-                      : bootstrap.offlineDevUnlocked
-                        ? "text-amber-300"
-                        : "text-rose-300"
-                  }
-                >
-                  {bootstrap.accounts.hasVerifiedMicrosoftOwnership
-                    ? "MC Verificado"
-                    : bootstrap.offlineDevUnlocked
-                      ? "Offline dev OK"
-                      : "Offline bloqueado"}
-                </span>
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-300" />
+            </button>
+
+            <button
+              type="button"
+              disabled={!activeInstance}
+              onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "screenshots")}
+              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-violet-400/45 hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/15">
+                <Camera className="h-5 w-5 text-violet-300" />
               </div>
-            </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-bold text-white">Capturas</div>
+                <div className="truncate text-[11px] text-slate-400">
+                  Galería, portapapeles y enlaces
+                </div>
+              </div>
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-violet-300" />
+            </button>
+
+            <button
+              type="button"
+              disabled={!activeInstance}
+              onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "options")}
+              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-amber-400/45 hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-500/15">
+                <SlidersHorizontal className="h-5 w-5 text-amber-300" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-bold text-white">Opciones</div>
+                <div className="truncate text-[11px] text-slate-400">
+                  options.txt y preset de FPS
+                </div>
+              </div>
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-amber-300" />
+            </button>
           </div>
         </div>
       </div>
