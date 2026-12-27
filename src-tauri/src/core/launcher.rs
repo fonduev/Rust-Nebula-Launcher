@@ -9,7 +9,7 @@ use crate::core::stats::record_game_session;
 use crate::core::supabase::{
     ensure_skin_agent_jar, format_uuid_with_dashes, resolve_nebula_launch_profile,
 };
-use crate::core::vault::load_accounts_store;
+use crate::core::vault::{has_verified_minecraft_account, load_accounts_store};
 use crate::core::{
     resolve_instance_launch_target, resolve_launcher_data_dir, resolve_sandbox_mc_dir,
 };
@@ -160,7 +160,9 @@ pub fn ensure_offline_account_allowed_with_ownership(
 
 pub fn ensure_launch_account_allowed(account: &LaunchAccount) -> Result<String, String> {
     match account {
-        LaunchAccount::Offline { username } => validate_offline_username(username),
+        LaunchAccount::Offline { username } => {
+            ensure_offline_account_allowed_with_ownership(username, false)
+        }
         LaunchAccount::Nebula { account_id } => {
             if account_id.trim().is_empty() {
                 Err("Falta account_id de Nebula Account.".to_string())
@@ -386,13 +388,15 @@ pub async fn launch_game_flow(
     }
     let data_dir = resolve_launcher_data_dir(&mc_dir);
     let launcher_cfg = load_launcher_config(&data_dir);
-    let _accounts_store = load_accounts_store(&data_dir);
+    let accounts_store = load_accounts_store(&data_dir);
+    let has_verified_mc = has_verified_minecraft_account(&accounts_store);
 
     let mut nebula_agent_profile: Option<(String, String, Option<String>, String)> = None;
 
     let auth_params = match &req.account {
         LaunchAccount::Offline { username } => {
-            let valid_name = validate_offline_username(username)?;
+            let valid_name =
+                ensure_offline_account_allowed_with_ownership(username, has_verified_mc)?;
             ResolvedAuthParams {
                 uuid_hex: compute_offline_uuid(&valid_name),
                 username: valid_name,
@@ -908,7 +912,15 @@ mod tests {
         let offline = LaunchAccount::Offline {
             username: "NebulaTester".to_string(),
         };
-        assert!(ensure_launch_account_allowed(&offline).is_ok());
+        let offline_res = ensure_launch_account_allowed(&offline);
+        if cfg!(debug_assertions) {
+            assert!(offline_res.is_ok(), "offline should be allowed in debug builds");
+        } else {
+            assert!(
+                offline_res.is_err(),
+                "offline MUST be blocked in release builds without verified Microsoft ownership"
+            );
+        }
 
         let nebula = LaunchAccount::Nebula {
             account_id: "nebula-123".to_string(),
@@ -918,6 +930,44 @@ mod tests {
             account_id: "".to_string()
         })
         .is_err());
+    }
+
+    #[test]
+    fn launch_game_flow_enforces_offline_gate_in_release() {
+        let src = include_str!("launcher.rs");
+        let flow_start = src
+            .find("pub async fn launch_game_flow(")
+            .expect("launch_game_flow must exist");
+        let flow_src = &src[flow_start..];
+        let offline_start = flow_src
+            .find("LaunchAccount::Offline")
+            .expect("LaunchAccount::Offline arm must exist in launch_game_flow");
+        let nebula_start = flow_src[offline_start..]
+            .find("LaunchAccount::Nebula")
+            .expect("LaunchAccount::Nebula arm must follow Offline arm");
+        let header_slice = &flow_src[..offline_start];
+        let offline_arm = &flow_src[offline_start..offline_start + nebula_start];
+
+        assert!(
+            header_slice.contains("has_verified_minecraft_account(&accounts_store)"),
+            "launch_game_flow must compute has_verified_minecraft_account(&accounts_store)"
+        );
+        assert!(
+            offline_arm.contains("ensure_offline_account_allowed_with_ownership(username, has_verified_mc)"),
+            "launch_game_flow Offline arm must enforce ensure_offline_account_allowed_with_ownership"
+        );
+        assert!(
+            !offline_arm.contains("validate_offline_username("),
+            "launch_game_flow Offline arm must not bypass release gate with bare validate_offline_username"
+        );
+
+        let blocked = ensure_offline_account_allowed_with_ownership("NebulaTester", false);
+        if cfg!(debug_assertions) {
+            assert!(blocked.is_ok());
+        } else {
+            assert!(blocked.is_err(), "unverified offline must fail in release");
+        }
+        assert!(ensure_offline_account_allowed_with_ownership("NebulaTester", true).is_ok());
     }
 
     #[test]
