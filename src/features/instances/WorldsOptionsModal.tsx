@@ -797,7 +797,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       type="checkbox"
                       checked={options.autoJump}
                       onChange={(e) => setOptions({ ...options, autoJump: e.target.checked })}
-                      className="accent-violet-500"
+                      className="galaxy-checkbox"
                     />
                     Auto-Jump
                   </label>
@@ -806,7 +806,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       type="checkbox"
                       checked={options.enableVsync}
                       onChange={(e) => setOptions({ ...options, enableVsync: e.target.checked })}
-                      className="accent-violet-500"
+                      className="galaxy-checkbox"
                     />
                     VSync
                   </label>
@@ -815,7 +815,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       type="checkbox"
                       checked={options.ao}
                       onChange={(e) => setOptions({ ...options, ao: e.target.checked })}
-                      className="accent-violet-500"
+                      className="galaxy-checkbox"
                     />
                     Ambient Occlusion
                   </label>
@@ -824,7 +824,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       type="checkbox"
                       checked={options.entityShadows}
                       onChange={(e) => setOptions({ ...options, entityShadows: e.target.checked })}
-                      className="accent-violet-500"
+                      className="galaxy-checkbox"
                     />
                     Sombras de entidades
                   </label>

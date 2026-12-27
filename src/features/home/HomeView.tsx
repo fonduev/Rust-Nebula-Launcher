@@ -423,7 +423,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-bold text-white">Mundos</div>
                 <div className="truncate text-[11px] text-slate-400">
-                  Partidas guardadas y backups .zip
+                  Partidas guardadas y backups
                 </div>
               </div>
               <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-300" />

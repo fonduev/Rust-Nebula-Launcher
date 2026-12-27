@@ -54,6 +54,41 @@ body,
   border-radius: 999px;
 }
 
+.galaxy-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.95rem;
+  height: 0.95rem;
+  flex-shrink: 0;
+  border-radius: 0.32rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(5, 6, 17, 0.72);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.galaxy-checkbox:hover {
+  border-color: rgba(167, 139, 250, 0.65);
+}
+
+.galaxy-checkbox:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.45);
+}
+
+.galaxy-checkbox:checked {
+  border-color: rgba(167, 139, 250, 0.95);
+  background-color: #7c3aed;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.2l3 3 6-6.2'/%3E%3C/svg%3E");
+  background-size: 0.72rem 0.72rem;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.35);
+}
+
 @keyframes nebulaFloat {
   0%,
   100% {

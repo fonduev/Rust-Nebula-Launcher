@@ -193,7 +193,7 @@ export const SocialView: React.FC<SocialViewProps> = ({ profileName }) => {
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-bold text-white">Social y Amigos</h1>
+              <h1 className="text-lg font-bold text-white">Social y Amigos</h1>
               <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200">
                 Solo UI + Contrato de API (sin backend real)
               </span>

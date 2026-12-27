@@ -122,6 +122,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     open: false,
     tab: "terms",
   });
+  const [avatarFailed, setAvatarFailed] = useState<Record<string, boolean>>({});
   const [javaInstanceFolder, setJavaInstanceFolder] = useState<string>(
     selectedInstanceFolder || bootstrap.instances[0]?.folderName || ""
   );
@@ -429,14 +430,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <img
-                        src={`https://mc-heads.net/avatar/${acc.uuid || acc.username}/40`}
-                        alt={acc.username}
-                        className="h-9 w-9 rounded-lg border border-white/15 bg-black/40"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src = "/textures/default_skin.png";
-                        }}
-                      />
+                      {avatarFailed[acc.id] ? (
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-400/35 bg-gradient-to-br from-violet-600/45 to-indigo-600/35 text-xs font-bold uppercase text-white">
+                          {(acc.username || "NE").slice(0, 2)}
+                        </div>
+                      ) : (
+                        <img
+                          src={`https://mc-heads.net/avatar/${acc.uuid || acc.username}/40`}
+                          alt={acc.username}
+                          className="h-9 w-9 shrink-0 rounded-lg border border-white/15 bg-black/40"
+                          onError={() =>
+                            setAvatarFailed((prev) => ({ ...prev, [acc.id]: true }))
+                          }
+                        />
+                      )}
                       <div>
                         <div className="flex items-center gap-2 font-bold text-white">
                           <span>{acc.username}</span>

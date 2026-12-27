@@ -524,7 +524,7 @@ export function App() {
             type="checkbox"
             checked={closePromptRemember}
             onChange={(e) => setClosePromptRemember(e.target.checked)}
-            className="h-3.5 w-3.5 accent-violet-500"
+            className="galaxy-checkbox"
           />
           <span>No volver a preguntar (puedes cambiarlo luego en Ajustes)</span>
         </label>
@@ -734,7 +734,7 @@ export function App() {
           <div className="relative z-10 mx-6 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/35 px-4 py-3 backdrop-blur-md">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-white">Servidores por instancia</h1>
+                <h1 className="text-lg font-bold text-white">Servidores por instancia</h1>
                 <span className="rounded-md border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-200">
                   servers.dat
                 </span>

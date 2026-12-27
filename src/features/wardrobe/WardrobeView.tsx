@@ -477,7 +477,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
                 type="text"
                 value={stealQuery}
                 onChange={(e) => setStealQuery(e.target.value)}
-                placeholder="Username o UUID (vacío = ejemplo)"
+                placeholder="Username o UUID..."
                 className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-2.5 py-2 font-mono text-[11px] text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
               />
               <button

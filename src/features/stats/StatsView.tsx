@@ -154,13 +154,13 @@ export const StatsView: React.FC = () => {
   return (
     <div className="galaxy-scrollbar relative z-10 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6 pt-3">
       {/* Encabezado */}
-      <div className="galaxy-glass flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4">
+      <div className="galaxy-glass flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-3.5">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-violet-400/35 bg-violet-500/20">
             <BarChart3 className="h-5 w-5 text-violet-200" />
           </div>
           <div>
-            <h1 className="text-base font-bold text-white">Estadísticas y Limpiador</h1>
+            <h1 className="text-lg font-bold text-white">Estadísticas y Limpiador</h1>
             <p className="text-[11px] text-slate-400">
               Hardware en vivo (<code>sysinfo</code>), registro local en <code>stats.json</code> y limpieza segura de sandbox
             </p>

@@ -15,6 +15,7 @@ import {
   Search,
   Share2,
   ShieldAlert,
+  ShieldCheck,
   Square,
   Trash2,
   X,
@@ -516,7 +517,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-300/85">
-                Fase 2 habilita <strong>Vanilla, Fabric, Quilt, Forge, NeoForge y OptiFine</strong> (aislado en sandbox), gestión de mods, exportación <code>.zip</code> y Share Codes.
+                Loaders <strong>Vanilla, Fabric, Quilt, Forge, NeoForge y OptiFine</strong> (aislados en sandbox), gestión de mods, exportación <code>.zip</code> y Share Codes.
               </p>
               <button
                 type="button"
@@ -577,7 +578,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             ? inst.loaderVersion
                               ? `${inst.loader} ${inst.loaderVersion}`
                               : inst.loader
-                            : `${inst.loader} · Fase 2`}
+                            : inst.loader}
                         </span>
                         <span className="font-mono text-xs text-slate-200 drop-shadow">
                           {inst.mcVersion}
@@ -609,7 +610,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     </div>
 
                     <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-white/15 pt-3">
-                      <span className="text-[11px] text-slate-400">
+                      <span className="shrink-0 whitespace-nowrap text-[11px] text-slate-300">
                         {inst.playtimeMinutes} min jugados
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -711,7 +712,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     type="checkbox"
                     checked={showSnapshots}
                     onChange={(e) => setShowSnapshots(e.target.checked)}
-                    className="accent-violet-500"
+                    className="galaxy-checkbox"
                   />
                   Snapshots
                 </label>
@@ -890,7 +891,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       type="checkbox"
                       checked={includeFabricOptPack}
                       onChange={(e) => setIncludeFabricOptPack(e.target.checked)}
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-emerald-500"
+                      className="galaxy-checkbox mt-0.5"
                     />
                     <span>
                       Incluir pack de optimización (<strong>Sodium + Lithium + FerriteCore + EntityCulling</strong>)
@@ -1071,6 +1072,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="Cerrar gestión"
                 onClick={() => setManagedInstance(null)}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15"
               >
@@ -1078,13 +1080,13 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-black/25 px-5 py-2.5">
-              <div className="mr-1 flex rounded-xl border border-white/10 bg-black/35 p-0.5 text-[11px]">
+            <div className="flex flex-col gap-2.5 border-b border-white/10 bg-black/25 px-5 py-2.5">
+              <div className="inline-flex w-fit rounded-xl border border-white/10 bg-black/35 p-0.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setManageTab("mods")}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
-                    manageTab === "mods" ? "bg-violet-500/35 text-white" : "text-slate-300"
+                  className={`cursor-pointer rounded-lg px-3 py-1 font-medium transition ${
+                    manageTab === "mods" ? "bg-violet-500/35 text-white" : "text-slate-300 hover:text-white"
                   }`}
                 >
                   Mods ({modsList.length})
@@ -1092,8 +1094,8 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setManageTab("quarantine")}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
-                    manageTab === "quarantine" ? "bg-amber-500/30 text-amber-100" : "text-slate-300"
+                  className={`cursor-pointer rounded-lg px-3 py-1 font-medium transition ${
+                    manageTab === "quarantine" ? "bg-amber-500/30 text-amber-100" : "text-slate-300 hover:text-white"
                   }`}
                 >
                   Cuarentena ({quarantinedList.length})
@@ -1101,75 +1103,77 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setManageTab("appearance")}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
-                    manageTab === "appearance" ? "bg-sky-500/30 text-sky-100" : "text-slate-300"
+                  className={`cursor-pointer rounded-lg px-3 py-1 font-medium transition ${
+                    manageTab === "appearance" ? "bg-sky-500/30 text-sky-100" : "text-slate-300 hover:text-white"
                   }`}
                 >
                   Apariencia
                 </button>
               </div>
-              {managedInstance.loader.toLowerCase() === "fabric" && (
+              <div className="flex flex-wrap items-center gap-2">
+                {managedInstance.loader.toLowerCase() === "fabric" && (
+                  <button
+                    type="button"
+                    disabled={busyManage}
+                    onClick={() => void handleInstallFpsBoost()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    FPS Boost (1 clic)
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={busyManage}
-                  onClick={() => void handleInstallFpsBoost()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                  onClick={() => void handleGenerateShare()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
                 >
-                  <Zap className="h-3.5 w-3.5" />
-                  FPS Boost (1 clic)
+                  <Share2 className="h-3.5 w-3.5" />
+                  Share Code
                 </button>
-              )}
-              <button
-                type="button"
-                disabled={busyManage}
-                onClick={() => void handleGenerateShare()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                Generar Share Code
-              </button>
-              <button
-                type="button"
-                disabled={busyManage}
-                onClick={() => void handleExportZip()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-500/30 disabled:opacity-50"
-              >
-                <FileArchive className="h-3.5 w-3.5" />
-                Exportar ZIP portable
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void openInstanceFolder(managedInstance.folderName, "mods").catch((err) =>
-                    setManageMsg(err instanceof Error ? err.message : String(err))
-                  )
-                }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15"
-              >
-                <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
-                Carpeta mods
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void openInstanceFolder(managedInstance.folderName, "instance").catch((err) =>
-                    setManageMsg(err instanceof Error ? err.message : String(err))
-                  )
-                }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15"
-              >
-                <FolderOpen className="h-3.5 w-3.5 text-sky-200" />
-                Carpeta instancia
-              </button>
-              <button
-                type="button"
-                disabled={busyManage}
-                onClick={() => void handleDeleteManagedInstance()}
-                className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Eliminar instancia
-              </button>
+                <button
+                  type="button"
+                  disabled={busyManage}
+                  onClick={() => void handleExportZip()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-500/30 disabled:opacity-50"
+                >
+                  <FileArchive className="h-3.5 w-3.5" />
+                  Exportar ZIP
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openInstanceFolder(managedInstance.folderName, "mods").catch((err) =>
+                      setManageMsg(err instanceof Error ? err.message : String(err))
+                    )
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
+                  Mods
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openInstanceFolder(managedInstance.folderName, "instance").catch((err) =>
+                      setManageMsg(err instanceof Error ? err.message : String(err))
+                    )
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 text-sky-200" />
+                  Instancia
+                </button>
+                <button
+                  type="button"
+                  disabled={busyManage}
+                  onClick={() => void handleDeleteManagedInstance()}
+                  className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Eliminar instancia
+                </button>
+              </div>
             </div>
 
             {manageMsg && (
@@ -1336,8 +1340,14 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     Escaneando mods/.quarantine/...
                   </div>
                 ) : quarantinedList.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-400">
-                    No hay mods en <code>mods/.quarantine/</code>.
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/12 bg-black/20 px-6 py-10 text-center">
+                    <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/10">
+                      <ShieldCheck className="h-5 w-5 text-emerald-300" />
+                    </div>
+                    <p className="text-sm font-semibold text-white">Sin mods en cuarentena</p>
+                    <p className="mt-1 max-w-sm text-xs text-slate-300/80">
+                      Los mods que pongas en cuarentena se guardarán en <code>mods/.quarantine/</code> para restaurarlos o borrarlos cuando quieras.
+                    </p>
                   </div>
                 ) : (
                   quarantinedList.map((mod) => (

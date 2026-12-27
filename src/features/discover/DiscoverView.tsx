@@ -678,7 +678,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     setShowAllVersions(next);
                     void loadProjectVersions(versionModalItem, versionModalType, next);
                   }}
-                  className="accent-violet-500"
+                  className="galaxy-checkbox"
                 />
                 Mostrar todas las versiones
               </label>

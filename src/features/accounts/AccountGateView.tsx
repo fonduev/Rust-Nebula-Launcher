@@ -345,7 +345,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                         setFeedback(null);
                       }
                     }}
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-white/20 accent-violet-500"
+                    className="galaxy-checkbox mt-0.5"
                   />
                   <span>
                     Acepto los{" "}
