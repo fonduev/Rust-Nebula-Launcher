@@ -49,6 +49,7 @@ import {
   type JavaDownloadProgressEvent,
   type JavaRuntime,
   type LauncherConfig,
+  type StoredAccountMeta,
   type UpdateCheckResult,
 } from "../../lib/tauri";
 
@@ -57,6 +58,7 @@ interface SettingsViewProps {
   authProgress: AuthProgressEvent | null;
   onRefreshBootstrap: () => Promise<void>;
   onActiveAccountRemoved?: () => void;
+  onActiveAccountSelected?: (id: string | null, selected?: StoredAccountMeta | null) => void;
   updateInfo?: UpdateCheckResult | null;
   onUpdateInfoChange?: (info: UpdateCheckResult) => void;
   selectedInstanceFolder?: string | null;
@@ -98,6 +100,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   authProgress,
   onRefreshBootstrap,
   onActiveAccountRemoved,
+  onActiveAccountSelected,
   updateInfo = null,
   onUpdateInfoChange,
   selectedInstanceFolder = null,
@@ -276,8 +279,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleSelectAccount = async (id: string | null) => {
+    const selected = id ? bootstrap.accounts.accounts.find((a) => a.id === id) ?? null : null;
     await selectActiveAccount(id);
     await onRefreshBootstrap();
+    onActiveAccountSelected?.(id, selected);
   };
 
   const handleRemoveAccount = async (id: string) => {

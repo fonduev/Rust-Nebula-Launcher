@@ -491,6 +491,24 @@ export function App() {
     setAccountGateMode("gate");
   }, []);
 
+  const handleActiveAccountSelected = useCallback(
+    (id: string | null, selected?: AppBootstrap["accounts"]["accounts"][number] | null) => {
+      if (id === null) {
+        setActiveNebulaOverride(null);
+        setAccountGateMode((prev) => (prev === "nebula" ? "offline" : prev));
+        return;
+      }
+      if (selected?.accountType === "nebula") {
+        setActiveNebulaOverride(selected);
+        setAccountGateMode("nebula");
+      } else if (selected?.accountType === "microsoft") {
+        setActiveNebulaOverride(null);
+        setAccountGateMode("microsoft");
+      }
+    },
+    []
+  );
+
   const closePromptModal = closePromptOpen ? (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div className="galaxy-glass-strong w-full max-w-md space-y-4 rounded-3xl border border-violet-400/35 p-5 shadow-2xl">
@@ -778,6 +796,7 @@ export function App() {
           authProgress={authProgress}
           onRefreshBootstrap={refreshBootstrap}
           onActiveAccountRemoved={returnToAccountGate}
+          onActiveAccountSelected={handleActiveAccountSelected}
           updateInfo={updateInfo}
           onUpdateInfoChange={(res) => {
             setUpdateInfo(res);
