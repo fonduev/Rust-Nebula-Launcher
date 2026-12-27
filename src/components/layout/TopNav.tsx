@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import {
   BarChart3,
   Compass,
@@ -69,6 +69,55 @@ export const TopNav: React.FC<TopNavProps> = ({
   onOpenConsole,
   logCount,
 }) => {
+  const navRef = useRef<HTMLElement | null>(null);
+  const tabButtonRefs = useRef<Partial<Record<NavTab, HTMLButtonElement | null>>>({});
+  const hasMeasuredRef = useRef(false);
+  const [indicator, setIndicator] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    visible: boolean;
+    animate: boolean;
+  }>({ left: 0, top: 0, width: 0, height: 0, visible: false, animate: false });
+
+  useLayoutEffect(() => {
+    const updateIndicator = (allowAnimate: boolean) => {
+      const navEl = navRef.current;
+      const activeBtn = tabButtonRefs.current[activeTab];
+      if (!navEl || !activeBtn) {
+        setIndicator((prev) => ({
+          ...prev,
+          visible: false,
+          animate: allowAnimate && prev.width > 0,
+        }));
+        return;
+      }
+      const navRect = navEl.getBoundingClientRect();
+      const btnRect = activeBtn.getBoundingClientRect();
+      const left = btnRect.left - navRect.left - navEl.clientLeft;
+      const top = btnRect.top - navRect.top - navEl.clientTop;
+      const shouldAnimate = allowAnimate && hasMeasuredRef.current;
+      hasMeasuredRef.current = true;
+      setIndicator({
+        left,
+        top,
+        width: btnRect.width,
+        height: btnRect.height,
+        visible: true,
+        animate: shouldAnimate,
+      });
+    };
+
+    updateIndicator(true);
+    const onResize = () => updateIndicator(false);
+    window.addEventListener("resize", onResize);
+    void document.fonts?.ready?.then(() => updateIndicator(false));
+    return () => {
+      window.removeEventListener("resize", onResize);
+    };
+  }, [activeTab]);
+
   const handleMinimize = () => {
     if (isTauriRuntime()) void getCurrentWindow().minimize();
   };
@@ -135,10 +184,25 @@ export const TopNav: React.FC<TopNavProps> = ({
 
       {/* Navegación central en dos clusters: Jugar | Comunidad */}
       <nav
+        ref={navRef}
         aria-label="Navegación principal"
-        className="galaxy-glass flex shrink-0 items-center gap-1.5 rounded-2xl px-2 py-1 shadow-lg"
+        className="galaxy-glass relative flex shrink-0 items-center gap-1.5 rounded-2xl px-2 py-1 shadow-lg"
       >
-        <div className="flex flex-col items-center">
+        {/* Indicador activo deslizante */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-0 top-0 z-0 rounded-xl bg-gradient-to-r from-violet-600/80 to-indigo-500/80 shadow-[0_0_16px_rgba(139,92,246,0.45)] ${
+            indicator.animate ? "nebula-nav-indicator" : ""
+          }`}
+          style={{
+            width: `${indicator.width}px`,
+            height: `${indicator.height}px`,
+            transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0) scale(${indicator.visible ? 1 : 0.94})`,
+            opacity: indicator.visible ? 1 : 0,
+          }}
+        />
+
+        <div className="relative z-10 flex flex-col items-center">
           <span className="mb-0.5 text-[8px] font-semibold uppercase leading-none tracking-[0.12em] text-slate-400/80">
             Jugar
           </span>
@@ -148,11 +212,15 @@ export const TopNav: React.FC<TopNavProps> = ({
               return (
                 <button
                   key={item.id}
+                  ref={(el) => {
+                    tabButtonRefs.current[item.id] = el;
+                  }}
                   type="button"
+                  aria-current={active ? "page" : undefined}
                   onClick={() => onSelectTab(item.id)}
-                  className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1 text-[11px] font-medium transition-all ${
+                  className={`relative z-10 flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${
                     active
-                      ? "bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
+                      ? "text-white"
                       : "text-slate-300/80 hover:bg-white/8 hover:text-white"
                   }`}
                 >
@@ -164,9 +232,9 @@ export const TopNav: React.FC<TopNavProps> = ({
           </div>
         </div>
 
-        <span className="h-7 w-px shrink-0 bg-white/15" aria-hidden="true" />
+        <span className="relative z-10 h-7 w-px shrink-0 bg-white/15" aria-hidden="true" />
 
-        <div className="flex flex-col items-center">
+        <div className="relative z-10 flex flex-col items-center">
           <span className="mb-0.5 text-[8px] font-semibold uppercase leading-none tracking-[0.12em] text-slate-400/80">
             Comunidad
           </span>
@@ -176,11 +244,15 @@ export const TopNav: React.FC<TopNavProps> = ({
               return (
                 <button
                   key={item.id}
+                  ref={(el) => {
+                    tabButtonRefs.current[item.id] = el;
+                  }}
                   type="button"
+                  aria-current={active ? "page" : undefined}
                   onClick={() => onSelectTab(item.id)}
-                  className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1 text-[11px] font-medium transition-all ${
+                  className={`relative z-10 flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${
                     active
-                      ? "bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
+                      ? "text-white"
                       : "text-slate-300/80 hover:bg-white/8 hover:text-white"
                   }`}
                 >
@@ -197,12 +269,13 @@ export const TopNav: React.FC<TopNavProps> = ({
       <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
+          aria-current={activeTab === "settings" ? "page" : undefined}
           onClick={() => onSelectTab("settings")}
           title="Ajustes del launcher y diagnóstico del sistema"
-          className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-all ${
+          className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-all duration-200 ease-out active:scale-[0.97] ${
             activeTab === "settings"
               ? "border-violet-400/60 bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white shadow-[0_0_16px_rgba(139,92,246,0.45)]"
-              : "galaxy-glass text-slate-200 hover:border-violet-400/40 hover:text-white"
+              : "galaxy-glass text-slate-200 hover:scale-[1.03] hover:border-violet-400/45 hover:text-white hover:shadow-[0_0_14px_rgba(139,92,246,0.22)]"
           }`}
         >
           <Settings className="h-3.5 w-3.5" />
@@ -213,10 +286,10 @@ export const TopNav: React.FC<TopNavProps> = ({
           type="button"
           onClick={onOpenConsole}
           title="Abrir consola en vivo de Minecraft"
-          className={`galaxy-glass flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs transition ${
+          className={`galaxy-glass flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs transition-all duration-200 ease-out hover:scale-[1.03] active:scale-[0.97] ${
             isGameRunning
-              ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
-              : "text-slate-200 hover:border-violet-400/45 hover:text-white"
+              ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:shadow-[0_0_14px_rgba(52,211,153,0.25)]"
+              : "text-slate-200 hover:border-violet-400/45 hover:text-white hover:shadow-[0_0_14px_rgba(139,92,246,0.22)]"
           }`}
         >
           <span
@@ -232,7 +305,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           type="button"
           onClick={onCycleWallpaper}
           title={`Cambiar fondo actual (${activeWallpaper})`}
-          className="galaxy-glass flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs text-violet-200 transition hover:border-violet-400/45 hover:bg-violet-500/15"
+          className="galaxy-glass flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs text-violet-200 transition-all duration-200 ease-out hover:scale-[1.03] hover:border-violet-400/45 hover:bg-violet-500/15 hover:shadow-[0_0_14px_rgba(139,92,246,0.22)] active:scale-[0.97]"
         >
           <Sparkles className="h-3.5 w-3.5 text-violet-300" />
           <span className="hidden 2xl:inline">{activeWallpaper.replace(".jpg", "")}</span>
@@ -242,7 +315,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           type="button"
           onClick={() => (onSwitchAccount ? onSwitchAccount() : onSelectTab("settings"))}
           title={accountBadge.title}
-          className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1 text-left transition ${accountBadge.pill}`}
+          className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1 text-left transition-all duration-200 ease-out hover:scale-[1.02] active:scale-[0.97] ${accountBadge.pill}`}
         >
           <span className={`h-2 w-2 shrink-0 rounded-full ${accountBadge.dot}`} />
           <span className="flex flex-col leading-none">

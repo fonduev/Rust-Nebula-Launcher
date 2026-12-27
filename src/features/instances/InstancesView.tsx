@@ -397,15 +397,15 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSubTab("versions")}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600/85 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-violet-500"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600/85 px-3.5 py-2 text-xs font-semibold text-white transition-all duration-200 ease-out hover:scale-[1.02] hover:bg-violet-500 hover:shadow-[0_0_22px_rgba(139,92,246,0.45)] active:scale-[0.98]"
               >
                 <FolderPlus className="h-3.5 w-3.5" />
                 <span>Nueva instancia / Loader</span>
               </button>
             </div>
 
-            <div className="galaxy-scrollbar grid flex-1 grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-3">
-              {bootstrap.instances.map((inst) => {
+            <div className="galaxy-scrollbar grid flex-1 grid-cols-1 gap-3 overflow-y-auto pr-1 pt-1 md:grid-cols-2 lg:grid-cols-3">
+              {bootstrap.instances.map((inst, idx) => {
                 const selected = inst.folderName === selectedInstanceFolder;
                 const fallbackBg = `/wallpapers/${inst.bannerWallpaper}`;
                 const cardBg =
@@ -416,10 +416,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   <div
                     key={inst.folderName}
                     onClick={() => onSelectInstance(inst.folderName)}
-                    className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition ${
+                    style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}
+                    className={`nebula-card-enter group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(139,92,246,0.28)] ${
                       selected
-                        ? "border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.34)]"
-                        : "border-white/15 hover:border-white/35"
+                        ? "border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.34)] hover:shadow-[0_12px_32px_rgba(139,92,246,0.48)]"
+                        : "border-white/15 hover:border-violet-300/45"
                     }`}
                   >
                     <img
@@ -477,7 +478,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             e.stopPropagation();
                             setWorldsInstance(inst);
                           }}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-slate-100 hover:bg-white/15"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-slate-100 transition-all duration-200 ease-out hover:scale-[1.03] hover:border-sky-400/45 hover:bg-white/15 active:scale-[0.97]"
                         >
                           <Globe className="h-3 w-3 text-sky-300" />
                           Mundos
@@ -488,7 +489,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             e.stopPropagation();
                             void openManageModal(inst);
                           }}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-slate-100 hover:bg-white/15"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-slate-100 transition-all duration-200 ease-out hover:scale-[1.03] hover:border-violet-400/45 hover:bg-white/15 active:scale-[0.97]"
                         >
                           <Package className="h-3 w-3 text-violet-300" />
                           Mods
@@ -501,7 +502,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                                 e.stopPropagation();
                                 void onStopGame();
                               }}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-rose-600/85 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-rose-600/85 px-3 py-1.5 text-xs font-semibold text-white transition-all duration-200 ease-out hover:scale-[1.03] hover:bg-rose-500 hover:shadow-[0_0_16px_rgba(225,29,72,0.5)] active:scale-[0.97]"
                             >
                               <Square className="h-3 w-3 fill-white" />
                               Detener
@@ -514,7 +515,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                                 e.stopPropagation();
                                 void onLaunchGame(inst.mcVersion, inst.folderName);
                               }}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition-all duration-200 ease-out hover:scale-[1.03] hover:bg-violet-500 hover:shadow-[0_0_16px_rgba(139,92,246,0.5)] active:scale-[0.97] disabled:opacity-50 disabled:hover:scale-100"
                             >
                               <Play className="h-3 w-3 fill-white" />
                               Jugar
@@ -777,7 +778,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       (javaReport ? !javaReport.compatible : false)
                     }
                     onClick={() => void onLaunchGame(selectedVersionId, null)}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-[0_6px_24px_rgba(124,58,237,0.4)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-[0_6px_24px_rgba(124,58,237,0.4)] transition-all duration-200 ease-out hover:scale-[1.015] hover:brightness-110 hover:shadow-[0_8px_28px_rgba(139,92,246,0.5)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
                   >
                     <Download className="h-4 w-4" />
                     Descargar SHA-1 y Lanzar Vanilla {selectedVersionId}

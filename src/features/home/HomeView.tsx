@@ -265,7 +265,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 onClick={() => void onStopGame()}
                 disabled={isStopping}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(225,29,72,0.45)] transition hover:brightness-110 disabled:opacity-60"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(225,29,72,0.45)] transition-all duration-200 ease-out hover:scale-[1.025] hover:brightness-110 hover:shadow-[0_10px_32px_rgba(225,29,72,0.62)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
               >
                 <Square className="h-4 w-4 fill-white" />
                 <span>{isStopping ? "Deteniendo..." : "Detener Minecraft"}</span>
@@ -275,9 +275,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 disabled={!canLaunchNow || isPreparing}
                 onClick={() => void onLaunchGame(targetVersion, targetFolder)}
-                className="group inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(124,58,237,0.45)] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                className={`group inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(124,58,237,0.45)] transition-all duration-200 ease-out hover:scale-[1.025] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100 ${
+                  canLaunchNow && !isPreparing ? "nebula-play-pulse" : ""
+                }`}
               >
-                <Play className="h-4 w-4 fill-white transition-transform group-hover:translate-x-0.5" />
+                <Play className="h-4 w-4 fill-white transition-transform duration-200 group-hover:translate-x-0.5" />
                 <span>
                   {isPreparing
                     ? "Descargando / Verificando..."
@@ -292,7 +294,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               onClick={onOpenConsole}
               title="Abrir consola en vivo"
-              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition hover:border-violet-400/40 hover:bg-white/15 hover:text-white"
+              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition-all duration-200 ease-out hover:scale-[1.05] hover:border-violet-400/50 hover:bg-white/15 hover:text-white hover:shadow-[0_0_18px_rgba(139,92,246,0.28)] active:scale-[0.96]"
             >
               <Terminal className="h-4 w-4" />
             </button>
@@ -301,7 +303,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               onClick={() => onNavigate("settings")}
               title="Cuentas Microsoft PKCE, Migración y Discord RPC"
-              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition hover:border-violet-400/40 hover:bg-white/15 hover:text-white"
+              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition-all duration-200 ease-out hover:scale-[1.05] hover:border-violet-400/50 hover:bg-white/15 hover:text-white hover:shadow-[0_0_18px_rgba(139,92,246,0.28)] active:scale-[0.96]"
             >
               <SlidersHorizontal className="h-4 w-4" />
             </button>
@@ -400,9 +402,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               disabled={!activeInstance}
               onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "worlds")}
-              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-sky-400/45 hover:bg-sky-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.015] hover:border-sky-400/50 hover:bg-sky-500/12 hover:shadow-[0_10px_24px_rgba(56,189,248,0.18)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100"
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15 transition-transform duration-200 group-hover:scale-105">
                 <Globe className="h-5 w-5 text-sky-300" />
               </div>
               <div className="min-w-0 flex-1">
@@ -418,9 +420,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               disabled={!activeInstance}
               onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "screenshots")}
-              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-violet-400/45 hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.015] hover:border-violet-400/50 hover:bg-violet-500/12 hover:shadow-[0_10px_24px_rgba(139,92,246,0.22)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100"
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/15">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/15 transition-transform duration-200 group-hover:scale-105">
                 <Camera className="h-5 w-5 text-violet-300" />
               </div>
               <div className="min-w-0 flex-1">
@@ -436,9 +438,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               disabled={!activeInstance}
               onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "options")}
-              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition hover:border-amber-400/45 hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.015] hover:border-amber-400/50 hover:bg-amber-500/12 hover:shadow-[0_10px_24px_rgba(251,191,36,0.16)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100"
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-500/15">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-500/15 transition-transform duration-200 group-hover:scale-105">
                 <SlidersHorizontal className="h-5 w-5 text-amber-300" />
               </div>
               <div className="min-w-0 flex-1">
@@ -455,8 +457,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Carrusel inferior de instancias + botón Todas */}
       <div className="mt-3 flex items-stretch gap-3">
-        <div className="galaxy-scrollbar flex flex-1 items-center gap-3 overflow-x-auto pb-1">
-          {instances.map((instance) => {
+        <div className="galaxy-scrollbar flex flex-1 items-center gap-3 overflow-x-auto pb-1 pt-1">
+          {instances.map((instance, idx) => {
             const isSelected = activeInstance?.folderName === instance.folderName;
             const fallbackBg = `/wallpapers/${instance.bannerWallpaper}`;
             const cardBg =
@@ -468,10 +470,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={instance.folderName}
                 type="button"
                 onClick={() => onSelectInstance(instance.folderName)}
-                className={`group relative h-[112px] w-[224px] shrink-0 cursor-pointer overflow-hidden rounded-2xl text-left transition-all ${
+                style={{ animationDelay: `${Math.min(idx, 8) * 50}ms` }}
+                className={`nebula-card-enter group relative h-[112px] w-[224px] shrink-0 cursor-pointer overflow-hidden rounded-2xl text-left transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(139,92,246,0.28)] active:scale-[0.985] ${
                   isSelected
-                    ? "border-2 border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.42)]"
-                    : "border border-white/15 opacity-85 hover:border-white/35 hover:opacity-100"
+                    ? "border-2 border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.42)] hover:shadow-[0_10px_32px_rgba(139,92,246,0.55)]"
+                    : "border border-white/15 opacity-85 hover:border-violet-300/50 hover:opacity-100"
                 }`}
               >
                 <img
@@ -535,7 +538,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           type="button"
           onClick={() => onNavigate("instances")}
           title="Ver todas las instancias y loaders"
-          className="galaxy-glass flex h-[112px] w-[76px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl text-slate-200 transition hover:border-violet-400/45 hover:bg-white/12 hover:text-white"
+          style={{ animationDelay: `${Math.min(instances.length, 8) * 50}ms` }}
+          className="nebula-card-enter galaxy-glass mt-1 flex h-[112px] w-[76px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl text-slate-200 transition-all duration-200 ease-out hover:-translate-y-1 hover:border-violet-400/50 hover:bg-white/12 hover:text-white hover:shadow-[0_12px_28px_rgba(139,92,246,0.26)] active:scale-[0.98]"
         >
           <LayoutGrid className="h-6 w-6 text-violet-300" />
           <span className="text-[11px] font-medium">Todas</span>

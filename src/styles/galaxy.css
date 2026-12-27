@@ -67,3 +67,78 @@ body,
 .animate-nebula-float {
   animation: nebulaFloat 5s ease-in-out infinite;
 }
+
+@keyframes nebulaViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.nebula-view-enter {
+  animation: nebulaViewEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes nebulaCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.nebula-card-enter {
+  animation: nebulaCardEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes nebulaPlayPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 8px 24px rgba(124, 58, 237, 0.42),
+      0 0 0 0 rgba(139, 92, 246, 0.25);
+  }
+  50% {
+    box-shadow:
+      0 10px 36px rgba(139, 92, 246, 0.72),
+      0 0 22px rgba(56, 189, 248, 0.34),
+      0 0 0 4px rgba(139, 92, 246, 0.14);
+  }
+}
+
+.nebula-play-pulse {
+  animation: nebulaPlayPulse 2.8s ease-in-out infinite;
+}
+
+.nebula-play-pulse:hover {
+  animation-play-state: paused;
+  box-shadow:
+    0 12px 40px rgba(139, 92, 246, 0.78),
+    0 0 24px rgba(56, 189, 248, 0.38);
+}
+
+.nebula-nav-indicator {
+  transition-property: transform, width, height, opacity;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, width, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nebula-view-enter,
+  .nebula-card-enter,
+  .nebula-play-pulse,
+  .animate-nebula-float {
+    animation: none !important;
+  }
+  .nebula-nav-indicator {
+    transition: none !important;
+  }
+}
