@@ -86,6 +86,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [selectedLoader, setSelectedLoader] = useState<SupportedLoader>("vanilla");
   const [loaderOptions, setLoaderOptions] = useState<LoaderVersionOption[]>([]);
   const [selectedLoaderVer, setSelectedLoaderVer] = useState<string>("");
+  const [includeFabricOptPack, setIncludeFabricOptPack] = useState<boolean>(true);
   const [loadingLoaders, setLoadingLoaders] = useState(false);
   const [loaderError, setLoaderError] = useState<string | null>(null);
   const [instanceNameDraft, setInstanceNameDraft] = useState<string>("");
@@ -296,6 +297,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           mcVersion: selectedVersionId,
           loaderVersion: selectedLoaderVer || null,
           instanceName: customName,
+          includeFabricOptimizationPack: selectedLoader === "fabric" ? includeFabricOptPack : false,
         });
       }
       await onRefreshBootstrap();
@@ -744,6 +746,20 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
                   />
                 </label>
+
+                {selectedLoader === "fabric" && (
+                  <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-100">
+                    <input
+                      type="checkbox"
+                      checked={includeFabricOptPack}
+                      onChange={(e) => setIncludeFabricOptPack(e.target.checked)}
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-emerald-500"
+                    />
+                    <span>
+                      Incluir pack de optimización (<strong>Sodium + Lithium + FerriteCore + EntityCulling</strong>)
+                    </span>
+                  </label>
+                )}
 
                 {javaReport && (
                   <div

@@ -30,6 +30,62 @@ pub struct InstallLoaderRequest {
     pub mc_version: String,
     pub loader_version: Option<String>,
     pub instance_name: Option<String>,
+    #[serde(default)]
+    pub include_fabric_optimization_pack: bool,
+}
+
+pub const FABRIC_OPTIMIZATION_SLUGS: &[&str] = &[
+    "sodium",
+    "lithium",
+    "ferrite-core",
+    "entityculling",
+];
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FabricPackInstallReport {
+    pub installed: Vec<String>,
+    pub skipped: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+pub async fn install_fabric_optimization_pack(
+    mc_dir: &Path,
+    instance_folder: &str,
+    mc_version: &str,
+) -> Result<FabricPackInstallReport, String> {
+    let mut installed = Vec::new();
+    let mut skipped = Vec::new();
+    let mut warnings = Vec::new();
+
+    for slug in FABRIC_OPTIMIZATION_SLUGS {
+        match crate::core::modrinth::install_modrinth_project_to_instance(
+            mc_dir,
+            instance_folder,
+            slug,
+            "mod",
+            None,
+            Some(mc_version),
+            Some("fabric"),
+        )
+        .await
+        {
+            Ok(res) => {
+                if res.downloaded {
+                    installed.push(res.file_name);
+                } else {
+                    skipped.push(res.file_name);
+                }
+            }
+            Err(err) => warnings.push(format!("{slug}: {err}")),
+        }
+    }
+
+    Ok(FabricPackInstallReport {
+        installed,
+        skipped,
+        warnings,
+    })
 }
 
 #[derive(Debug, Deserialize)]
@@ -910,8 +966,8 @@ pub async fn install_loader_instance(
     let meta_file = LoaderInstanceFile {
         name: folder.clone(),
         folder_name: folder.clone(),
-        mc_version: req.mc_version,
-        loader: loader_lower,
+        mc_version: req.mc_version.clone(),
+        loader: loader_lower.clone(),
         loader_version: selected_loader_ver,
         description,
         source: "nebula-meta".to_string(),
@@ -923,6 +979,10 @@ pub async fn install_loader_instance(
     fs::write(inst_dir.join("instance.json"), json)
         .await
         .map_err(|e| format!("Error guardando instance.json: {e}"))?;
+
+    if loader_lower == "fabric" && req.include_fabric_optimization_pack {
+        let _ = install_fabric_optimization_pack(mc_dir, &folder, &req.mc_version).await;
+    }
 
     let all = scan_sandbox_instances(mc_dir);
     all.into_iter()

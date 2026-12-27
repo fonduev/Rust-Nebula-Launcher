@@ -12,6 +12,7 @@ interface ConsoleDrawerProps {
   crashReport?: CrashReport | null;
   onDismissCrash?: () => void;
   onStopGame: () => void;
+  onCancelDownload?: () => void;
   isStopping: boolean;
 }
 
@@ -133,6 +134,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
   crashReport = null,
   onDismissCrash,
   onStopGame,
+  onCancelDownload,
   isStopping,
 }) => {
   const [filterText, setFilterText] = useState("");
@@ -309,16 +311,27 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
         {/* Barra de progreso de descarga y verificación SHA-1 */}
         {progress && progress.stage !== "ready" && (
           <div className="border-b border-white/10 bg-violet-950/25 px-5 py-3">
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="font-medium text-violet-200">{progress.message}</span>
-              <span className="font-mono text-[11px] text-slate-300">
-                {progress.completed}/{progress.total}
-                {progress.totalBytes > 0
-                  ? ` · ${formatBytes(progress.bytesDownloaded)} / ${formatBytes(progress.totalBytes)}`
-                  : ""}
-                {" · "}
-                {Math.round(progress.percent)}%
-              </span>
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+              <span className="truncate font-medium text-violet-200">{progress.message}</span>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="font-mono text-[11px] text-slate-300">
+                  {progress.completed}/{progress.total}
+                  {progress.totalBytes > 0
+                    ? ` · ${formatBytes(progress.bytesDownloaded)} / ${formatBytes(progress.totalBytes)}`
+                    : ""}
+                  {" · "}
+                  {Math.round(progress.percent)}%
+                </span>
+                {onCancelDownload && gameState?.status === "preparing" && (
+                  <button
+                    type="button"
+                    onClick={onCancelDownload}
+                    className="cursor-pointer rounded-md border border-rose-400/40 bg-rose-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/35"
+                  >
+                    Cancelar descarga
+                  </button>
+                )}
+              </div>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
               <div

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  cancelDownload,
   checkForUpdates,
   consumePendingAutoLaunch,
   downloadAdoptiumJava,
@@ -435,6 +436,14 @@ export function App() {
     }
   };
 
+  const handleCancelDownload = async () => {
+    try {
+      await cancelDownload();
+    } catch (err) {
+      setLaunchError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const wallpapers =
     bootstrap.galaxyWallpapers.length > 0
       ? bootstrap.galaxyWallpapers
@@ -563,6 +572,7 @@ export function App() {
           onChangeRamMb={setRamMb}
           onLaunchGame={handleLaunchGame}
           onStopGame={handleStopGame}
+          onCancelDownload={handleCancelDownload}
           onOpenConsole={() => setConsoleOpen(true)}
           onOpenInstanceUtility={(inst, tab) => setHomeModalState({ instance: inst, tab })}
           onNavigate={setActiveTab}
@@ -714,6 +724,7 @@ export function App() {
         crashReport={crashReport}
         onDismissCrash={() => setCrashReport(null)}
         onStopGame={() => void handleStopGame()}
+        onCancelDownload={() => void handleCancelDownload()}
         isStopping={isStopping}
       />
 

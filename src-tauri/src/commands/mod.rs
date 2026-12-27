@@ -168,7 +168,22 @@ pub async fn launch_game(
     rpc: State<'_, Arc<DiscordRpcManager>>,
     req: LaunchGameRequest,
 ) -> Result<LaunchStartedResponse, String> {
-    launch_game_flow(app, state.active_runs.clone(), rpc.inner().clone(), req).await
+    launch_game_flow(
+        app,
+        state.active_runs.clone(),
+        state.download_cancel.clone(),
+        rpc.inner().clone(),
+        req,
+    )
+    .await
+}
+
+#[tauri::command]
+pub fn cancel_download_cmd(state: State<'_, LauncherState>) -> Result<(), String> {
+    state
+        .download_cancel
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
 }
 
 #[tauri::command]
@@ -178,7 +193,14 @@ pub async fn launch_vanilla(
     rpc: State<'_, Arc<DiscordRpcManager>>,
     req: LaunchGameRequest,
 ) -> Result<LaunchStartedResponse, String> {
-    launch_game_flow(app, state.active_runs.clone(), rpc.inner().clone(), req).await
+    launch_game_flow(
+        app,
+        state.active_runs.clone(),
+        state.download_cancel.clone(),
+        rpc.inner().clone(),
+        req,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -271,6 +293,22 @@ pub async fn install_loader_instance_cmd(
 ) -> Result<SandboxInstance, String> {
     let mc_dir = resolve_sandbox_mc_dir();
     install_loader_instance(&mc_dir, req).await
+}
+
+#[tauri::command]
+pub async fn install_fabric_fps_boost_cmd(
+    instance_folder: String,
+) -> Result<crate::core::loaders::FabricPackInstallReport, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let safe = crate::core::validate_instance_folder(&instance_folder)?;
+    let target = crate::core::scan_sandbox_instances(&mc_dir)
+        .into_iter()
+        .find(|i| i.folder_name == safe)
+        .ok_or_else(|| format!("La instancia '{safe}' no existe."))?;
+    if target.loader.to_lowercase() != "fabric" {
+        return Err("El pack FPS Boost (Sodium+Lithium+FerriteCore+EntityCulling) solo aplica a instancias Fabric.".to_string());
+    }
+    crate::core::loaders::install_fabric_optimization_pack(&mc_dir, &safe, &target.mc_version).await
 }
 
 #[tauri::command]

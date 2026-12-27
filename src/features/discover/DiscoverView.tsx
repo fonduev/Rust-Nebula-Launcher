@@ -9,9 +9,11 @@ import {
   ShieldCheck,
   Sparkles,
   Upload,
+  X,
 } from "lucide-react";
 import {
   getCurseForgeProxyStatus,
+  getModrinthVersions,
   importLocalModpackBase64,
   importLocalModpackPath,
   installModrinthModpack,
@@ -22,6 +24,7 @@ import {
   type CurseForgeProxyStatus,
   type ModpackImportResult,
   type ModrinthProjectSummary,
+  type ModrinthVersionEntry,
 } from "../../lib/tauri";
 
 interface DiscoverViewProps {
@@ -63,6 +66,14 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
   const [customImportName, setCustomImportName] = useState("");
   const [importing, setImporting] = useState(false);
   const [lastImport, setLastImport] = useState<ModpackImportResult | null>(null);
+
+  const [versionModalItem, setVersionModalItem] = useState<ModrinthProjectSummary | null>(null);
+  const [versionModalType, setVersionModalType] = useState<"modpack" | "mod" | "resourcepack" | "shader">("modpack");
+  const [versionList, setVersionList] = useState<ModrinthVersionEntry[]>([]);
+  const [loadingVersions, setLoadingVersions] = useState(false);
+  const [versionError, setVersionError] = useState<string | null>(null);
+  const [showAllVersions, setShowAllVersions] = useState(false);
+  const [packNameDraft, setPackNameDraft] = useState("");
 
   const activeInstance =
     bootstrap.instances.find((i) => i.folderName === selectedInstanceFolder) ??
@@ -107,18 +118,67 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subTab]);
 
-  const handleInstallItem = async (item: ModrinthProjectSummary) => {
+  const loadProjectVersions = async (
+    item: ModrinthProjectSummary,
+    type: "modpack" | "mod" | "resourcepack" | "shader",
+    unfiltered: boolean
+  ) => {
+    setLoadingVersions(true);
+    setVersionError(null);
+    try {
+      const mcArg = unfiltered
+        ? null
+        : mcFilter.trim() || (type !== "modpack" ? activeInstance?.mcVersion ?? null : null);
+      const ldrArg = unfiltered
+        ? null
+        : type === "mod"
+          ? activeInstance?.loader && activeInstance.loader !== "vanilla"
+            ? activeInstance.loader
+            : loaderFilter !== "all"
+              ? loaderFilter
+              : null
+          : type === "modpack" && loaderFilter !== "all"
+            ? loaderFilter
+            : null;
+      const list = await getModrinthVersions(item.projectId, mcArg, ldrArg);
+      setVersionList(list);
+    } catch (err) {
+      setVersionError(err instanceof Error ? err.message : String(err));
+      setVersionList([]);
+    } finally {
+      setLoadingVersions(false);
+    }
+  };
+
+  const openVersionModal = (
+    item: ModrinthProjectSummary,
+    type: "modpack" | "mod" | "resourcepack" | "shader"
+  ) => {
+    setVersionModalItem(item);
+    setVersionModalType(type);
+    setPackNameDraft(item.title);
+    setShowAllVersions(false);
+    void loadProjectVersions(item, type, false);
+  };
+
+  const handleInstallItem = async (
+    item: ModrinthProjectSummary,
+    explicitVersionId?: string | null,
+    customPackName?: string | null
+  ) => {
     setBusyId(item.projectId);
     setFeedback(null);
     try {
-      if (subTab === "modpack") {
+      if (versionModalItem?.projectId === item.projectId && versionModalType === "modpack" || subTab === "modpack") {
         const res = await installModrinthModpack({
           projectId: item.projectId,
-          customName: item.title,
+          versionId: explicitVersionId ?? null,
+          customName: customPackName?.trim() || item.title,
           mcVersion: mcFilter.trim() || null,
           loader: loaderFilter !== "all" ? loaderFilter : null,
         });
         setLastImport(res);
+        setVersionModalItem(null);
         await onRefreshBootstrap();
         onSelectInstance(res.instanceFolder);
         setFeedback({
@@ -133,9 +193,11 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           instanceFolder: activeInstance.folderName,
           projectId: item.projectId,
           projectType: subTab,
+          versionId: explicitVersionId ?? null,
           mcVersion: mcFilter.trim() || activeInstance.mcVersion,
           loader: subTab === "mod" ? activeInstance.loader : null,
         });
+        setVersionModalItem(null);
         setFeedback({
           ok: true,
           text: `"${res.fileName}" instalado en ${activeInstance.folderName} (${(res.bytes / 1024).toFixed(1)} KB).`,
@@ -383,19 +445,36 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                         </span>
                       ))}
                     </div>
-                    <button
-                      type="button"
-                      disabled={busyId === item.projectId}
-                      onClick={() => void handleInstallItem(item)}
-                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      {busyId === item.projectId
-                        ? "Instalando..."
-                        : subTab === "modpack"
-                          ? "Instalar pack"
-                          : "Instalar"}
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {isModrinthTab && subTab !== "modpack" && (
+                        <button
+                          type="button"
+                          onClick={() => openVersionModal(item, subTab)}
+                          className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-slate-100 transition hover:bg-white/15"
+                        >
+                          Versiones
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busyId === item.projectId}
+                        onClick={() => {
+                          if (subTab === "modpack") {
+                            openVersionModal(item, "modpack");
+                          } else {
+                            void handleInstallItem(item);
+                          }
+                        }}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        {busyId === item.projectId
+                          ? "Instalando..."
+                          : subTab === "modpack"
+                            ? "Elegir versión"
+                            : "Instalar"}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -543,6 +622,142 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Modal selector de versión Modrinth */}
+      {versionModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div className="galaxy-glass-strong flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl shadow-2xl">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-3">
+                {versionModalItem.iconUrl && (
+                  <img
+                    src={versionModalItem.iconUrl}
+                    alt={versionModalItem.title}
+                    className="h-10 w-10 shrink-0 rounded-xl border border-white/10 object-cover"
+                  />
+                )}
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-bold text-white">
+                    Elegir versión · {versionModalItem.title}
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    por {versionModalItem.author} · {versionList.length} versión(es) listada(s)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVersionModalItem(null)}
+                aria-label="Cerrar selector"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/25 px-5 py-2.5 text-xs">
+              {versionModalType === "modpack" ? (
+                <input
+                  type="text"
+                  value={packNameDraft}
+                  onChange={(e) => setPackNameDraft(e.target.value)}
+                  placeholder="Nombre de la nueva instancia"
+                  className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                />
+              ) : (
+                <span className="text-[11px] text-slate-300">
+                  Destino: <strong>{activeInstance?.name ?? "Ninguna instancia"}</strong>
+                </span>
+              )}
+              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={showAllVersions}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setShowAllVersions(next);
+                    void loadProjectVersions(versionModalItem, versionModalType, next);
+                  }}
+                  className="accent-violet-500"
+                />
+                Mostrar todas las versiones
+              </label>
+            </div>
+
+            <div className="galaxy-scrollbar flex-1 space-y-2 overflow-y-auto p-5 text-xs">
+              {loadingVersions ? (
+                <div className="py-10 text-center text-slate-400">
+                  Consultando versiones en Modrinth...
+                </div>
+              ) : versionError ? (
+                <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 p-3 text-rose-100">
+                  {versionError}
+                </div>
+              ) : versionList.length === 0 ? (
+                <div className="rounded-xl border border-white/10 bg-black/25 py-8 text-center text-slate-400">
+                  No hay versiones para este filtro. Marca "Mostrar todas las versiones".
+                </div>
+              ) : (
+                versionList.slice(0, 50).map((ver) => {
+                  const primary = ver.files.find((f) => f.primary) ?? ver.files[0];
+                  return (
+                    <div
+                      key={ver.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/30 p-3"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-white">{ver.versionNumber}</span>
+                          <span
+                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                              ver.versionType === "release"
+                                ? "bg-emerald-500/20 text-emerald-200"
+                                : ver.versionType === "beta"
+                                  ? "bg-amber-500/20 text-amber-200"
+                                  : "bg-rose-500/20 text-rose-200"
+                            }`}
+                          >
+                            {ver.versionType}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {ver.datePublished.slice(0, 10)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-300">
+                          <span>MC: {ver.gameVersions.slice(0, 4).join(", ")}</span>
+                          {ver.loaders.length > 0 && (
+                            <>
+                              <span className="text-slate-600">·</span>
+                              <span className="text-sky-200">{ver.loaders.join(", ")}</span>
+                            </>
+                          )}
+                          {primary && primary.size > 0 && (
+                            <>
+                              <span className="text-slate-600">·</span>
+                              <span>{(primary.size / 1024).toFixed(0)} KB</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busyId === versionModalItem.projectId}
+                        onClick={() =>
+                          void handleInstallItem(versionModalItem, ver.id, packNameDraft)
+                        }
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        {busyId === versionModalItem.projectId ? "Instalando..." : "Instalar"}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

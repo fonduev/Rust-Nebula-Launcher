@@ -139,6 +139,8 @@ pub fn run() {
             commands::launch_game,
             commands::launch_vanilla,
             commands::stop_game,
+            commands::cancel_download_cmd,
+            commands::install_fabric_fps_boost_cmd,
             commands::start_microsoft_login,
             commands::cancel_microsoft_login,
             commands::get_accounts_snapshot,

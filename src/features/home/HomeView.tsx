@@ -41,6 +41,7 @@ interface HomeViewProps {
   onChangeRamMb: (ram: number) => void;
   onLaunchGame: (versionId: string, instanceFolder: string | null) => Promise<void>;
   onStopGame: () => Promise<void>;
+  onCancelDownload?: () => Promise<void>;
   onOpenConsole: () => void;
   onOpenInstanceUtility: (instance: SandboxInstance, tab: InstanceModalTab) => void;
   onNavigate: (tab: NavTab) => void;
@@ -98,6 +99,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onChangeRamMb,
   onLaunchGame,
   onStopGame,
+  onCancelDownload,
   onOpenConsole,
   onOpenInstanceUtility,
   onNavigate,
@@ -359,10 +361,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="galaxy-glass-strong max-w-md rounded-xl px-3.5 py-2.5 text-xs">
               <div className="mb-1 flex items-center justify-between gap-2">
                 <span className="truncate font-medium text-violet-100">{progress.message}</span>
-                <span className="shrink-0 font-mono text-[10px] text-slate-300">
-                  {Math.round(progress.percent)}%
-                  {progress.totalBytes > 0 ? ` · ${formatBytesShort(progress.bytesDownloaded)}` : ""}
-                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="font-mono text-[10px] text-slate-300">
+                    {Math.round(progress.percent)}%
+                    {progress.totalBytes > 0 ? ` · ${formatBytesShort(progress.bytesDownloaded)}` : ""}
+                  </span>
+                  {isPreparing && onCancelDownload && (
+                    <button
+                      type="button"
+                      onClick={() => void onCancelDownload()}
+                      className="cursor-pointer rounded-md border border-rose-400/40 bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold text-rose-100 transition hover:bg-rose-500/35"
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                 <div

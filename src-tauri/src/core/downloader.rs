@@ -7,10 +7,20 @@ use futures_util::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter};
 use tokio::fs;
+
+pub const CANCELLED_DOWNLOAD_MSG: &str = "Descarga cancelada por el usuario.";
+
+pub fn check_download_cancelled(cancel_flag: &AtomicBool) -> Result<(), String> {
+    if cancel_flag.load(Ordering::Relaxed) {
+        Err(CANCELLED_DOWNLOAD_MSG.to_string())
+    } else {
+        Ok(())
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -101,7 +111,9 @@ async fn run_parallel_downloads(
     stage_label: &str,
     items: Vec<DownloadItem>,
     concurrency: usize,
+    cancel_flag: &Arc<AtomicBool>,
 ) -> Result<(u64, u64), String> {
+    check_download_cancelled(cancel_flag)?;
     let total_files = items.len() as u64;
     if total_files == 0 {
         return Ok((0, 0));
@@ -132,12 +144,14 @@ async fn run_parallel_downloads(
         let bytes_done = bytes_done.clone();
         let downloaded_fresh = downloaded_fresh.clone();
         let reused_cached = reused_cached.clone();
+        let cancel_flag = cancel_flag.clone();
         let run_id = run_id.to_string();
         let version_id = version_id.to_string();
         let stage = stage.to_string();
         let stage_label = stage_label.to_string();
 
         async move {
+            check_download_cancelled(&cancel_flag)?;
             let (sz, was_downloaded) = download_verified_file(
                 &client,
                 &item.url,
@@ -146,6 +160,7 @@ async fn run_parallel_downloads(
                 item.size,
             )
             .await?;
+            check_download_cancelled(&cancel_flag)?;
 
             if was_downloaded {
                 downloaded_fresh.fetch_add(1, Ordering::Relaxed);
@@ -204,7 +219,9 @@ pub async fn prepare_version_files(
     mc_dir: &Path,
     run_id: &str,
     version_id: &str,
+    cancel_flag: &Arc<AtomicBool>,
 ) -> Result<PreparedVanillaFiles, String> {
+    check_download_cancelled(cancel_flag)?;
     let client = build_http_client()?;
 
     emit_progress(
@@ -321,6 +338,7 @@ pub async fn prepare_version_files(
         "Verificando/descargando librerías",
         lib_items,
         12,
+        cancel_flag,
     )
     .await?;
     downloaded_count += lib_dl;
@@ -395,6 +413,7 @@ pub async fn prepare_version_files(
         "Verificando/descargando assets",
         asset_items,
         16,
+        cancel_flag,
     )
     .await?;
     downloaded_count += asset_dl;
@@ -453,5 +472,13 @@ mod tests {
             "fabric-loader-0.20.1-1.21.1",
             "net.fabricmc.loader.impl.launch.knot.KnotClient"
         ));
+    }
+
+    #[test]
+    fn check_download_cancelled_respects_atomic_flag() {
+        let flag = AtomicBool::new(false);
+        assert!(check_download_cancelled(&flag).is_ok());
+        flag.store(true, Ordering::SeqCst);
+        assert_eq!(check_download_cancelled(&flag).unwrap_err(), CANCELLED_DOWNLOAD_MSG);
     }
 }

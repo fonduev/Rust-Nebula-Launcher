@@ -1,7 +1,7 @@
 use crate::core::auth::{resolve_microsoft_launch_session, MICROSOFT_CLIENT_ID};
 use crate::core::crash_analyzer::analyze_crash_in_instance;
 use crate::core::discord_rpc::DiscordRpcManager;
-use crate::core::downloader::prepare_version_files;
+use crate::core::downloader::{prepare_version_files, CANCELLED_DOWNLOAD_MSG};
 use crate::core::java::{check_java_compatibility, detect_installed_javas_with_data_dir};
 use crate::core::loaders::ensure_loader_profile_json;
 use crate::core::manifest::{expand_argument_values, substitute_vars, validate_version_id};
@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
@@ -101,6 +102,7 @@ pub struct ActiveGameEntry {
 #[derive(Default)]
 pub struct LauncherState {
     pub active_runs: Arc<Mutex<HashMap<String, ActiveGameEntry>>>,
+    pub download_cancel: Arc<AtomicBool>,
 }
 
 #[derive(Debug, Clone)]
@@ -430,6 +432,7 @@ pub fn build_game_command_args(
 pub async fn launch_game_flow(
     app: AppHandle,
     state: Arc<Mutex<HashMap<String, ActiveGameEntry>>>,
+    download_cancel: Arc<AtomicBool>,
     discord_rpc: Arc<DiscordRpcManager>,
     req: LaunchGameRequest,
 ) -> Result<LaunchStartedResponse, String> {
@@ -561,15 +564,28 @@ pub async fn launch_game_flow(
         }
     };
 
-    let prepared =
-        match prepare_version_files(&app, &mc_dir, &run_id, &effective_version_id).await {
-            Ok(p) => p,
-            Err(err) => {
-                emit_log(&app, &run_id, &effective_version_id, "stderr", &err);
-                emit_state(&app, &run_id, &effective_version_id, "error", None, &err);
-                return Err(err);
-            }
-        };
+    download_cancel.store(false, Ordering::SeqCst);
+    let prepared = match prepare_version_files(
+        &app,
+        &mc_dir,
+        &run_id,
+        &effective_version_id,
+        &download_cancel,
+    )
+    .await
+    {
+        Ok(p) => p,
+        Err(err) => {
+            let status = if err == CANCELLED_DOWNLOAD_MSG {
+                "idle"
+            } else {
+                "error"
+            };
+            emit_log(&app, &run_id, &effective_version_id, "stderr", &err);
+            emit_state(&app, &run_id, &effective_version_id, status, None, &err);
+            return Err(err);
+        }
+    };
 
     let required_java = prepared
         .version_meta

@@ -89,6 +89,13 @@ export interface InstallLoaderRequest {
   mcVersion: string;
   loaderVersion?: string | null;
   instanceName?: string | null;
+  includeFabricOptimizationPack?: boolean;
+}
+
+export interface FabricPackInstallReport {
+  installed: string[];
+  skipped: string[];
+  warnings: string[];
 }
 
 export interface CurseForgeProxyStatus {
@@ -1212,4 +1219,14 @@ export async function nebulaResetPassword(email: string): Promise<string> {
 
 export async function nebulaResendVerification(email: string): Promise<string> {
   return invoke<string>("nebula_resend_verification_cmd", { email });
+}
+
+export async function cancelDownload(): Promise<void> {
+  return invoke<void>("cancel_download_cmd");
+}
+
+export async function installFabricFpsBoost(
+  instanceFolder: string
+): Promise<FabricPackInstallReport> {
+  return invoke<FabricPackInstallReport>("install_fabric_fps_boost_cmd", { instanceFolder });
 }
