@@ -9,6 +9,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddrV4, SocketAddrV6};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -264,14 +265,12 @@ pub async fn start_microsoft_pkce_login(
         }
     }
 
-    let listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .map_err(|e| format!("No se pudo abrir servidor loopback localhost para OAuth: {e}"))?;
-    let port = listener
-        .local_addr()
-        .map_err(|e| format!("No se pudo leer puerto loopback: {e}"))?
-        .port();
+    let (v4_listener, v6_listener, port) = bind_loopback_listeners().await?;
     let redirect_uri = format!("http://localhost:{port}");
+    eprintln!(
+        "[auth] Loopback OAuth escuchando en 127.0.0.1:{port} (IPv6 ::1:{port} activo: {})",
+        v6_listener.is_some()
+    );
 
     let (code_verifier, code_challenge, expected_state) = generate_pkce_pair();
     let auth_url = build_authorize_url(&redirect_uri, &code_challenge, &expected_state)?;
@@ -286,26 +285,32 @@ pub async fn start_microsoft_pkce_login(
     emit_auth_progress(
         app,
         "browser",
-        "Abriendo navegador del sistema para iniciar sesión con Microsoft (PKCE)...",
+        format!(
+            "Abriendo navegador del sistema (escuchando callback en http://localhost:{port})..."
+        ),
     );
     open_in_system_browser(&auth_url)?;
 
     // Esperar redirección loopback hasta 3 minutos o cancelación
     let code = tokio::select! {
         _ = &mut cancel_rx => {
+            eprintln!("[auth] Inicio de sesión Microsoft cancelado.");
             return Err("Inicio de sesión Microsoft cancelado.".to_string());
         }
         _ = tokio::time::sleep(Duration::from_secs(180)) => {
+            eprintln!("[auth] Tiempo de espera agotado (180s) esperando callback en puerto {port}.");
             return Err("Tiempo de espera agotado (3 min) esperando respuesta de Microsoft en el navegador.".to_string());
         }
-        res = wait_for_loopback_code(&listener, &expected_state) => {
+        res = wait_for_loopback_code(&v4_listener, v6_listener.as_ref(), &expected_state) => {
             res?
         }
     };
 
+    eprintln!("[auth] Callback OAuth capturado en puerto {port} (code recibido, length={}).", code.len());
     emit_auth_progress(app, "token", "Intercambiando código PKCE con Microsoft consumers...");
     let client = build_http_client()?;
     let ms_tokens = exchange_code_for_tokens(&client, &code, &redirect_uri, &code_verifier).await?;
+    eprintln!("[auth] Microsoft /token OK (refresh_token presente: {}).", ms_tokens.refresh_token.is_some());
 
     let refresh_token = ms_tokens.refresh_token.ok_or_else(|| {
         "Microsoft no devolvió refresh_token (verifica el scope offline_access).".to_string()
@@ -315,28 +320,123 @@ pub async fn start_microsoft_pkce_login(
         .await
 }
 
-async fn wait_for_loopback_code(listener: &TcpListener, expected_state: &str) -> Result<String, String> {
+async fn bind_loopback_listeners() -> Result<(TcpListener, Option<TcpListener>, u16), String> {
+    let v4 = TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0))
+        .await
+        .map_err(|e| format!("No se pudo abrir servidor loopback IPv4 127.0.0.1 para OAuth: {e}"))?;
+    let port = v4
+        .local_addr()
+        .map_err(|e| format!("No se pudo leer puerto loopback: {e}"))?
+        .port();
+    // Windows resuelve `localhost` como `::1` primero; bindeamos IPv6 en el mismo puerto
+    // en modo best-effort para evitar rechazos o retrasos de fallback.
+    let v6 = match TcpListener::bind(SocketAddrV6::new(Ipv6Addr::LOCALHOST, port, 0, 0)).await {
+        Ok(l) => Some(l),
+        Err(err) => {
+            eprintln!("[auth] Aviso: no se pudo bindear loopback IPv6 [::1]:{port}: {err}");
+            None
+        }
+    };
+    Ok((v4, v6, port))
+}
+
+async fn accept_any_loopback(
+    v4: &TcpListener,
+    v6: Option<&TcpListener>,
+) -> Result<(tokio::net::TcpStream, std::net::SocketAddr), String> {
+    if let Some(v6_listener) = v6 {
+        tokio::select! {
+            res = v4.accept() => res.map_err(|e| format!("Error aceptando callback loopback IPv4: {e}")),
+            res = v6_listener.accept() => res.map_err(|e| format!("Error aceptando callback loopback IPv6: {e}")),
+        }
+    } else {
+        v4.accept()
+            .await
+            .map_err(|e| format!("Error aceptando callback loopback: {e}"))
+    }
+}
+
+fn is_stray_non_callback_request(raw_req: &str) -> bool {
+    let Some(first_line) = raw_req.lines().next() else {
+        return true;
+    };
+    let mut parts = first_line.split_whitespace();
+    let method = parts.next().unwrap_or("");
+    let path_and_query = parts.next().unwrap_or("");
+    if method != "GET" {
+        return true;
+    }
+    if path_and_query.starts_with("/favicon.ico")
+        || path_and_query.starts_with("/robots.txt")
+        || path_and_query.starts_with("/apple-touch-icon")
+    {
+        return true;
+    }
+    let dummy_url = format!("http://localhost{path_and_query}");
+    let Ok(parsed) = Url::parse(&dummy_url) else {
+        return false;
+    };
+    let has_oauth_param = parsed
+        .query_pairs()
+        .any(|(k, _)| k == "code" || k == "error" || k == "state");
+    !has_oauth_param
+}
+
+async fn wait_for_loopback_code(
+    v4_listener: &TcpListener,
+    v6_listener: Option<&TcpListener>,
+    expected_state: &str,
+) -> Result<String, String> {
     loop {
-        let (mut socket, _) = listener
-            .accept()
-            .await
-            .map_err(|e| format!("Error aceptando callback loopback: {e}"))?;
+        let (mut socket, peer) = accept_any_loopback(v4_listener, v6_listener).await?;
 
-        let mut buf = vec![0u8; 8192];
-        let n = socket
-            .read(&mut buf)
-            .await
-            .map_err(|e| format!("Error leyendo callback HTTP: {e}"))?;
-        let raw_req = String::from_utf8_lossy(&buf[..n]);
-
-        // Ignorar favicon.ico si el navegador lo pide en paralelo
-        if let Some(line) = raw_req.lines().next() {
-            if line.contains("/favicon.ico") {
-                let _ = socket
-                    .write_all(b"HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n")
-                    .await;
-                continue;
+        let mut buf = Vec::with_capacity(4096);
+        let mut chunk = [0u8; 2048];
+        let mut timed_out = false;
+        loop {
+            match tokio::time::timeout(Duration::from_secs(5), socket.read(&mut chunk)).await {
+                Ok(Ok(0)) => break,
+                Ok(Ok(n)) => {
+                    buf.extend_from_slice(&chunk[..n]);
+                    if buf.windows(4).any(|w| w == b"\r\n\r\n")
+                        || buf.windows(2).any(|w| w == b"\n\n")
+                        || buf.len() >= 16_384
+                    {
+                        break;
+                    }
+                }
+                Ok(Err(e)) => {
+                    eprintln!("[auth] Conexión loopback descartada ({peer}): {e}");
+                    buf.clear();
+                    break;
+                }
+                Err(_) => {
+                    timed_out = true;
+                    break;
+                }
             }
+        }
+
+        // Conexiones especulativas vacías (preconnect del navegador) o timeouts no deben cerrar el listener.
+        if timed_out || buf.is_empty() {
+            eprintln!(
+                "[auth] Conexión loopback vacía/timeout ignorada ({peer}, bytes={}).",
+                buf.len()
+            );
+            continue;
+        }
+
+        let raw_req = String::from_utf8_lossy(&buf);
+
+        // Ignorar favicon.ico, robots.txt, OPTIONS/HEAD o rutas sin parámetros OAuth.
+        if is_stray_non_callback_request(&raw_req) {
+            let first = raw_req.lines().next().unwrap_or("");
+            eprintln!("[auth] Petición no-OAuth ignorada ({peer}): {first}");
+            let _ = socket
+                .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                .await;
+            let _ = socket.shutdown().await;
+            continue;
         }
 
         let parse_res = parse_oauth_callback_request(&raw_req, expected_state);
@@ -364,6 +464,7 @@ async fn wait_for_loopback_code(listener: &TcpListener, expected_state: &str) ->
             html.len()
         );
         let _ = socket.write_all(resp.as_bytes()).await;
+        let _ = socket.flush().await;
         let _ = socket.shutdown().await;
 
         return parse_res;
@@ -474,8 +575,12 @@ async fn complete_minecraft_chain_and_save(
         .send()
         .await
         .map_err(|e| format!("Error conectando con Xbox Live: {e}"))?;
-    if !xbl_resp.status().is_success() {
-        return Err(format!("Xbox Live rechazó la autenticación (HTTP {})", xbl_resp.status()));
+    let xbl_status = xbl_resp.status();
+    eprintln!("[auth] Xbox Live HTTP {xbl_status}");
+    if !xbl_status.is_success() {
+        let body = xbl_resp.text().await.unwrap_or_default();
+        let snippet: String = body.chars().take(400).collect();
+        return Err(format!("Xbox Live rechazó la autenticación (HTTP {xbl_status}): {snippet}"));
     }
     let xbl: XboxAuthResponse = xbl_resp
         .json()
@@ -505,6 +610,7 @@ async fn complete_minecraft_chain_and_save(
         .map_err(|e| format!("Error conectando con XSTS: {e}"))?;
     let xsts_status = xsts_resp.status();
     let xsts_text = xsts_resp.text().await.unwrap_or_default();
+    eprintln!("[auth] XSTS HTTP {xsts_status}");
     if !xsts_status.is_success() {
         if let Ok(err_val) = serde_json::from_str::<serde_json::Value>(&xsts_text) {
             if let Some(code) = err_val.get("XErr").and_then(|v| v.as_u64()) {
@@ -534,10 +640,13 @@ async fn complete_minecraft_chain_and_save(
         .send()
         .await
         .map_err(|e| format!("Error conectando con Minecraft Services: {e}"))?;
-    if !mc_login_resp.status().is_success() {
+    let mc_login_status = mc_login_resp.status();
+    eprintln!("[auth] Minecraft login_with_xbox HTTP {mc_login_status}");
+    if !mc_login_status.is_success() {
+        let body = mc_login_resp.text().await.unwrap_or_default();
+        let snippet: String = body.chars().take(400).collect();
         return Err(format!(
-            "Minecraft login_with_xbox falló (HTTP {})",
-            mc_login_resp.status()
+            "Minecraft login_with_xbox falló (HTTP {mc_login_status}): {snippet}"
         ));
     }
     let mc_login: MinecraftLoginResponse = mc_login_resp
@@ -773,5 +882,62 @@ mod tests {
 
         let err_req = "GET /?error=access_denied&error_description=User+cancelled&state=mystate HTTP/1.1\r\n";
         assert!(parse_oauth_callback_request(err_req, "mystate").is_err());
+    }
+
+    #[tokio::test]
+    async fn loopback_ignores_empty_and_stray_requests_then_accepts_ipv4_and_ipv6() {
+        let (v4, v6, port) = bind_loopback_listeners().await.unwrap();
+        let server_v4 = tokio::spawn(async move {
+            wait_for_loopback_code(&v4, v6.as_ref(), "st_v4").await
+        });
+
+        // 1. Preconnect vacío (EOF inmediato)
+        let preconnect = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        drop(preconnect);
+
+        // 2. Peticiones no-OAuth (/favicon.ico, /robots.txt, GET / sin params)
+        for path in ["/favicon.ico", "/robots.txt", "/"] {
+            let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port))
+                .await
+                .unwrap();
+            s.write_all(format!("GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n").as_bytes())
+                .await
+                .unwrap();
+            let mut resp = vec![0u8; 512];
+            let n = s.read(&mut resp).await.unwrap();
+            assert!(String::from_utf8_lossy(&resp[..n]).starts_with("HTTP/1.1 404"));
+        }
+
+        // 3. Callback OAuth real sobre IPv4
+        let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        s.write_all(b"GET /?code=CODE_IPV4&state=st_v4 HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            .await
+            .unwrap();
+        let mut resp = vec![0u8; 1024];
+        let n = s.read(&mut resp).await.unwrap();
+        assert!(String::from_utf8_lossy(&resp[..n]).starts_with("HTTP/1.1 200 OK"));
+        assert_eq!(server_v4.await.unwrap().unwrap(), "CODE_IPV4");
+
+        // 4. Callback OAuth real sobre IPv6 (si el sistema soporta ::1)
+        let (v4_b, v6_b, port_b) = bind_loopback_listeners().await.unwrap();
+        if v6_b.is_some() {
+            let server_v6 = tokio::spawn(async move {
+                wait_for_loopback_code(&v4_b, v6_b.as_ref(), "st_v6").await
+            });
+            let mut s6 = tokio::net::TcpStream::connect(("::1", port_b))
+                .await
+                .unwrap();
+            s6.write_all(b"GET /?code=CODE_IPV6&state=st_v6 HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                .await
+                .unwrap();
+            let mut resp6 = vec![0u8; 1024];
+            let n6 = s6.read(&mut resp6).await.unwrap();
+            assert!(String::from_utf8_lossy(&resp6[..n6]).starts_with("HTTP/1.1 200 OK"));
+            assert_eq!(server_v6.await.unwrap().unwrap(), "CODE_IPV6");
+        }
     }
 }
