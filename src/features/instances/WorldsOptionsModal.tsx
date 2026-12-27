@@ -196,10 +196,18 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     }
   };
 
+  const stripMcColorCodes = (raw: string) =>
+    raw
+      .replace(/§[0-9a-fk-or]/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
   const handleQuickSaveFromPing = async (addr: string, ping?: ServerPingResult) => {
     const cleanIp = addr.trim();
     if (!cleanIp) return;
-    const defaultName = (ping?.motd?.split(/\r?\n/)[0]?.trim() || ping?.host || cleanIp).slice(0, 48);
+    const rawMotdLine = ping?.motd?.split(/\r?\n/)[0] ?? "";
+    const cleanMotd = stripMcColorCodes(rawMotdLine);
+    const defaultName = (cleanMotd || ping?.host || cleanIp).slice(0, 48).trim();
     setBusy(true);
     setMsg(null);
     try {
