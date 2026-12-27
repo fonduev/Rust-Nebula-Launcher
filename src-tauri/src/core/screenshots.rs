@@ -25,6 +25,19 @@ pub struct ScreenshotEntry {
     pub preview_data_url: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MultiInstanceScreenshotEntry {
+    pub instance_folder: String,
+    pub instance_name: String,
+    pub filename: String,
+    pub size_bytes: u64,
+    pub created_ms: i64,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub preview_data_url: Option<String>,
+}
+
 pub fn validate_screenshot_filename(filename: &str) -> Result<String, String> {
     let trimmed = filename.trim();
     if trimmed.is_empty()
@@ -151,6 +164,29 @@ pub async fn list_screenshots(
     })
     .await
     .map_err(|e| format!("Error listando capturas: {e}"))?
+}
+
+pub async fn list_all_screenshots(mc_dir: &Path) -> Result<Vec<MultiInstanceScreenshotEntry>, String> {
+    let instances = crate::core::scan_sandbox_instances(mc_dir);
+    let mut combined = Vec::new();
+    for inst in instances {
+        if let Ok(entries) = list_screenshots(mc_dir, &inst.folder_name).await {
+            for e in entries {
+                combined.push(MultiInstanceScreenshotEntry {
+                    instance_folder: inst.folder_name.clone(),
+                    instance_name: inst.name.clone(),
+                    filename: e.filename,
+                    size_bytes: e.size_bytes,
+                    created_ms: e.created_ms,
+                    width: e.width,
+                    height: e.height,
+                    preview_data_url: e.preview_data_url,
+                });
+            }
+        }
+    }
+    combined.sort_by(|a, b| b.created_ms.cmp(&a.created_ms));
+    Ok(combined)
 }
 
 pub async fn copy_screenshot_to_clipboard(
@@ -334,6 +370,15 @@ mod tests {
         assert!(delete_screenshot(&sandbox, "Pack", "../secret.png").is_err());
         delete_screenshot(&sandbox, "Pack", "ok.png").unwrap();
         assert!(!valid_shot.exists());
+
+        // Multi-instancia
+        std::fs::create_dir_all(sandbox.join("instances/PackA/screenshots")).unwrap();
+        std::fs::create_dir_all(sandbox.join("instances/PackB/screenshots")).unwrap();
+        std::fs::write(sandbox.join("instances/PackA/screenshots/a.png"), b"\x89PNG\r\n\x1a\n").unwrap();
+        std::fs::write(sandbox.join("instances/PackB/screenshots/b.png"), b"\x89PNG\r\n\x1a\n").unwrap();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let multi = rt.block_on(list_all_screenshots(&sandbox)).unwrap();
+        assert_eq!(multi.len(), 2);
         let _ = std::fs::remove_dir_all(&sandbox);
     }
 

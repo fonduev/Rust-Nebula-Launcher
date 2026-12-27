@@ -242,6 +242,11 @@ export interface ScreenshotEntry {
   previewDataUrl?: string | null;
 }
 
+export interface MultiInstanceScreenshotEntry extends ScreenshotEntry {
+  instanceFolder: string;
+  instanceName: string;
+}
+
 export interface SavedServerEntry {
   name: string;
   ip: string;
@@ -896,6 +901,10 @@ export async function applyFpsPreset(instanceFolder: string): Promise<GameOption
 
 export async function listScreenshots(instanceFolder: string): Promise<ScreenshotEntry[]> {
   return invoke<ScreenshotEntry[]>("list_screenshots_cmd", { instanceFolder });
+}
+
+export async function listAllScreenshots(): Promise<MultiInstanceScreenshotEntry[]> {
+  return invoke<MultiInstanceScreenshotEntry[]>("list_all_screenshots_cmd");
 }
 
 export async function copyScreenshot(instanceFolder: string, filename: string): Promise<void> {

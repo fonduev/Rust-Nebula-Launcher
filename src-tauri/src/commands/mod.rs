@@ -37,8 +37,8 @@ use crate::core::options::{
     apply_fps_preset, get_game_options, save_game_options, GameOptions,
 };
 use crate::core::screenshots::{
-    copy_screenshot_to_clipboard, delete_screenshot, list_screenshots, reveal_screenshot,
-    upload_screenshot_catbox, ScreenshotEntry,
+    copy_screenshot_to_clipboard, delete_screenshot, list_all_screenshots, list_screenshots,
+    reveal_screenshot, upload_screenshot_catbox, MultiInstanceScreenshotEntry, ScreenshotEntry,
 };
 use crate::core::servers::{
     add_instance_server, delete_instance_server, list_instance_servers, ping_server_slp,
@@ -579,6 +579,12 @@ pub async fn list_screenshots_cmd(
 ) -> Result<Vec<ScreenshotEntry>, String> {
     let mc_dir = resolve_sandbox_mc_dir();
     list_screenshots(&mc_dir, &instance_folder).await
+}
+
+#[tauri::command]
+pub async fn list_all_screenshots_cmd() -> Result<Vec<MultiInstanceScreenshotEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    list_all_screenshots(&mc_dir).await
 }
 
 #[tauri::command]

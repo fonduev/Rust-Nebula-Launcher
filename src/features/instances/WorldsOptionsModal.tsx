@@ -8,11 +8,13 @@ import {
   Download,
   FolderOpen,
   Globe,
+  Maximize2,
   Pencil,
   Play,
   Plus,
   RefreshCw,
   Save,
+  Search,
   Server,
   SlidersHorizontal,
   Trash2,
@@ -31,6 +33,7 @@ import {
   deleteWorld,
   exportWorld,
   getGameOptions,
+  listAllScreenshots,
   listInstanceServers,
   listInstanceWorlds,
   listScreenshots,
@@ -42,12 +45,17 @@ import {
   updateInstanceServer,
   uploadScreenshotCatbox,
   type GameOptions,
+  type MultiInstanceScreenshotEntry,
   type SandboxInstance,
   type SavedServerEntry,
   type SavedWorldSummary,
   type ScreenshotEntry,
   type ServerPingResult,
 } from "../../lib/tauri";
+import {
+  ScreenshotsLightbox,
+  type LightboxShotItem,
+} from "../../components/screenshots/ScreenshotsLightbox";
 
 export type InstanceModalTab = "worlds" | "options" | "screenshots" | "servers";
 
@@ -86,6 +94,11 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   const [loadingWorlds, setLoadingWorlds] = useState(false);
   const [options, setOptions] = useState<GameOptions | null>(null);
   const [screenshots, setScreenshots] = useState<ScreenshotEntry[]>([]);
+  const [allScreenshots, setAllScreenshots] = useState<MultiInstanceScreenshotEntry[]>([]);
+  const [shotScope, setShotScope] = useState<"instance" | "all">("instance");
+  const [shotQuery, setShotQuery] = useState("");
+  const [shotInstanceFilter, setShotInstanceFilter] = useState<string>("all");
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [servers, setServers] = useState<SavedServerEntry[]>([]);
   const [pings, setPings] = useState<Record<string, ServerPingResult>>({});
   const [customPingAddr, setCustomPingAddr] = useState("");
@@ -115,16 +128,20 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
       .then(setScreenshots)
       .catch(() => setScreenshots([]));
 
+    void listAllScreenshots()
+      .then(setAllScreenshots)
+      .catch(() => setAllScreenshots([]));
+
     void listInstanceServers(instance.folderName)
       .then(setServers)
       .catch(() => setServers([]));
   }, [instance.folderName]);
 
-  const handleCopyShot = async (filename: string) => {
+  const handleCopyShot = async (filename: string, targetFolder = instance.folderName) => {
     setBusy(true);
     setMsg(null);
     try {
-      await copyScreenshot(instance.folderName, filename);
+      await copyScreenshot(targetFolder, filename);
       setMsg({ ok: true, text: `Captura "${filename}" copiada al portapapeles de Windows.` });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -133,11 +150,11 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     }
   };
 
-  const handleUploadShot = async (filename: string) => {
+  const handleUploadShot = async (filename: string, targetFolder = instance.folderName) => {
     setBusy(true);
     setMsg(null);
     try {
-      const url = await uploadScreenshotCatbox(instance.folderName, filename);
+      const url = await uploadScreenshotCatbox(targetFolder, filename);
       setMsg({ ok: true, text: `Subida a catbox.moe: ${url}` });
       void navigator.clipboard.writeText(url).catch(() => {});
     } catch (err) {
@@ -316,13 +333,22 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     }
   };
 
-  const handleConfirmDeleteShot = async (filename: string) => {
+  const handleConfirmDeleteShot = async (
+    filename: string,
+    targetFolder = instance.folderName
+  ) => {
     setBusy(true);
     setMsg(null);
     try {
-      await deleteScreenshot(instance.folderName, filename);
+      await deleteScreenshot(targetFolder, filename);
       setConfirmDeleteShot(null);
-      setScreenshots(await listScreenshots(instance.folderName));
+      setLightboxIndex(null);
+      const [instList, allList] = await Promise.all([
+        listScreenshots(instance.folderName),
+        listAllScreenshots(),
+      ]);
+      setScreenshots(instList);
+      setAllScreenshots(allList);
       setMsg({ ok: true, text: `Captura "${filename}" eliminada.` });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -832,12 +858,75 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
               </>
             )}
           </div>
-        ) : tab === "screenshots" ? (
+        ) : tab === "screenshots" ? (() => {
+          const baseItems: LightboxShotItem[] =
+            shotScope === "all"
+              ? allScreenshots
+              : screenshots.map((s) => ({
+                  ...s,
+                  instanceFolder: instance.folderName,
+                  instanceName: instance.name,
+                }));
+          const uniqueInstances = Array.from(
+            new Map(allScreenshots.map((s) => [s.instanceFolder, s.instanceName])).entries()
+          );
+          const q = shotQuery.trim().toLowerCase();
+          const filteredShots = baseItems.filter((s) => {
+            if (shotScope === "all" && shotInstanceFilter !== "all" && s.instanceFolder !== shotInstanceFilter) {
+              return false;
+            }
+            if (q && !s.filename.toLowerCase().includes(q) && !s.instanceName.toLowerCase().includes(q)) {
+              return false;
+            }
+            return true;
+          });
+          return (
           <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] text-slate-400">
-                {screenshots.length} captura(s) en <code>screenshots/</code>
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex rounded-xl border border-white/10 bg-black/35 p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShotScope("instance");
+                      setLightboxIndex(null);
+                    }}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
+                      shotScope === "instance" ? "bg-violet-500/35 text-white" : "text-slate-300"
+                    }`}
+                  >
+                    Esta instancia ({screenshots.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShotScope("all");
+                      setLightboxIndex(null);
+                    }}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
+                      shotScope === "all" ? "bg-violet-500/35 text-white" : "text-slate-300"
+                    }`}
+                  >
+                    Todas ({allScreenshots.length})
+                  </button>
+                </div>
+
+                {shotScope === "all" && uniqueInstances.length > 0 && (
+                  <select
+                    value={shotInstanceFilter}
+                    onChange={(e) => setShotInstanceFilter(e.target.value)}
+                    className="rounded-xl border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11px] text-white focus:border-violet-400 focus:outline-none"
+                  >
+                    <option value="all" className="bg-[#0b0d1d]">Todas las instancias</option>
+                    {uniqueInstances.map(([folder, label]) => (
+                      <option key={folder} value={folder} className="bg-[#0b0d1d]">
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
               <button
                 type="button"
                 onClick={() => void handleOpenFolder("screenshots")}
@@ -847,28 +936,57 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                 Abrir carpeta capturas
               </button>
             </div>
-            {screenshots.length === 0 ? (
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={shotQuery}
+                onChange={(e) => setShotQuery(e.target.value)}
+                placeholder="Buscar captura por nombre o instancia..."
+                className="w-full rounded-xl border border-white/10 bg-black/35 py-1.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+              />
+            </div>
+
+            {filteredShots.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-black/25 py-8 text-center text-slate-400">
-                No hay capturas <code>.png</code> en <code>screenshots/</code>.
+                No se encontraron capturas <code>.png</code> para este filtro.
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {screenshots.map((shot) => (
+                {filteredShots.map((shot, idx) => {
+                  const rowKey = `${shot.instanceFolder}::${shot.filename}`;
+                  return (
                   <div
-                    key={shot.filename}
-                    className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/30"
+                    key={rowKey}
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/30"
                   >
-                    {shot.previewDataUrl ? (
-                      <img
-                        src={shot.previewDataUrl}
-                        alt={shot.filename}
-                        className="h-40 w-full bg-black/50 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-40 items-center justify-center bg-black/40 text-slate-500">
-                        Sin vista previa
-                      </div>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIndex(idx)}
+                      aria-label={`Ampliar ${shot.filename}`}
+                      className="relative h-40 w-full cursor-zoom-in overflow-hidden bg-black/50 text-left"
+                    >
+                      {shot.previewDataUrl ? (
+                        <img
+                          src={shot.previewDataUrl}
+                          alt={shot.filename}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center bg-black/40 text-slate-500">
+                          Sin vista previa
+                        </div>
+                      )}
+                      <span className="absolute right-2 top-2 rounded-lg bg-black/65 p-1.5 text-white opacity-0 transition group-hover:opacity-100">
+                        <Maximize2 className="h-3.5 w-3.5" />
+                      </span>
+                      {shotScope === "all" && (
+                        <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-violet-200 backdrop-blur-sm">
+                          {shot.instanceName}
+                        </span>
+                      )}
+                    </button>
                     <div className="space-y-2 p-3">
                       <div className="truncate font-mono text-[11px] text-white">
                         {shot.filename}
@@ -878,7 +996,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                         {(shot.sizeBytes / 1024).toFixed(1)} KB · {formatLastPlayed(shot.createdMs)}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {confirmDeleteShot === shot.filename ? (
+                        {confirmDeleteShot === rowKey ? (
                           <>
                             <span className="self-center text-[10px] font-semibold text-rose-200">
                               ¿Eliminar?
@@ -886,7 +1004,9 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => void handleConfirmDeleteShot(shot.filename)}
+                              onClick={() =>
+                                void handleConfirmDeleteShot(shot.filename, shot.instanceFolder)
+                              }
                               className="cursor-pointer rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-rose-500 disabled:opacity-50"
                             >
                               Sí, eliminar
@@ -904,7 +1024,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => void handleCopyShot(shot.filename)}
+                              onClick={() => void handleCopyShot(shot.filename, shot.instanceFolder)}
                               className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-white/15 disabled:opacity-50"
                             >
                               <Copy className="h-3 w-3" />
@@ -913,7 +1033,9 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => void handleUploadShot(shot.filename)}
+                              onClick={() =>
+                                void handleUploadShot(shot.filename, shot.instanceFolder)
+                              }
                               className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
                             >
                               <Upload className="h-3 w-3" />
@@ -923,7 +1045,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                               type="button"
                               title="Revelar en el Explorador"
                               onClick={() =>
-                                void revealScreenshot(instance.folderName, shot.filename).catch(
+                                void revealScreenshot(shot.instanceFolder, shot.filename).catch(
                                   (err) =>
                                     setMsg({
                                       ok: false,
@@ -940,7 +1062,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                               disabled={busy}
                               title={`Eliminar ${shot.filename}`}
                               aria-label={`Eliminar ${shot.filename}`}
-                              onClick={() => setConfirmDeleteShot(shot.filename)}
+                              onClick={() => setConfirmDeleteShot(rowKey)}
                               className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-rose-400/30 bg-rose-500/15 p-1.5 text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -950,11 +1072,29 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
+
+            {lightboxIndex !== null && (
+              <ScreenshotsLightbox
+                items={filteredShots}
+                index={lightboxIndex}
+                onChangeIndex={setLightboxIndex}
+                onClose={() => setLightboxIndex(null)}
+                onCopy={(item) => void handleCopyShot(item.filename, item.instanceFolder)}
+                onReveal={(item) =>
+                  void revealScreenshot(item.instanceFolder, item.filename).catch((err) =>
+                    setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) })
+                  )
+                }
+                onDelete={(item) => void handleConfirmDeleteShot(item.filename, item.instanceFolder)}
+              />
+            )}
           </div>
-        ) : (
+          );
+        })() : (
           <div className="galaxy-scrollbar flex flex-1 flex-col gap-3 overflow-y-auto p-5 text-xs">
             <form
               onSubmit={(e) => {

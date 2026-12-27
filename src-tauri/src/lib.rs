@@ -179,6 +179,7 @@ pub fn run() {
             commands::save_game_options_cmd,
             commands::apply_fps_preset_cmd,
             commands::list_screenshots_cmd,
+            commands::list_all_screenshots_cmd,
             commands::copy_screenshot_cmd,
             commands::upload_screenshot_catbox_cmd,
             commands::list_instance_servers_cmd,
