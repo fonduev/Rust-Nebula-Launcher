@@ -521,6 +521,13 @@ pub fn save_local_skin_cmd(data_base64: String) -> Result<SavedSkinResult, Strin
 }
 
 #[tauri::command]
+pub fn load_local_skin_cmd() -> Option<String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    crate::core::skins::load_local_skin_data_url(&data_dir)
+}
+
+#[tauri::command]
 pub async fn upload_skin_to_mojang_cmd(
     app: AppHandle,
     account_id: String,

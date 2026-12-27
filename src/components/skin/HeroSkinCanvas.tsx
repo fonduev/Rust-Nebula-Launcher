@@ -10,6 +10,7 @@ interface HeroSkinCanvasProps {
   accountStatus?: string;
   pose: SkinPose;
   onChangePose: (pose: SkinPose) => void;
+  compact?: boolean;
 }
 
 const POSE_OPTIONS: { id: SkinPose; label: string }[] = [
@@ -24,6 +25,7 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
   accountStatus,
   pose,
   onChangePose,
+  compact = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -36,8 +38,9 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
     if (!container || !canvas) return;
 
     const initialRect = container.getBoundingClientRect();
-    const initialWidth = Math.max(240, Math.floor(initialRect.width || 360));
-    const initialHeight = Math.max(280, Math.floor(initialRect.height || 420));
+    const minH = compact ? 150 : 280;
+    const initialWidth = Math.max(200, Math.floor(initialRect.width || 360));
+    const initialHeight = Math.max(minH, Math.floor(initialRect.height || (compact ? 180 : 420)));
 
     let viewer: SkinViewer;
     try {
@@ -65,8 +68,8 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry || viewer.disposed) return;
-      const w = Math.max(240, Math.floor(entry.contentRect.width));
-      const h = Math.max(280, Math.floor(entry.contentRect.height));
+      const w = Math.max(200, Math.floor(entry.contentRect.width));
+      const h = Math.max(minH, Math.floor(entry.contentRect.height));
       viewer.setSize(w, h);
     });
     observer.observe(container);
@@ -100,23 +103,27 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
   }, [pose]);
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center">
-      {/* Placa de jugador flotante sobre la skin */}
-      <div className="galaxy-glass z-10 mb-1 flex items-center gap-2 rounded-full px-3.5 py-1 text-xs shadow-lg">
-        <span className="h-2 w-2 rounded-full bg-violet-400 shadow-[0_0_10px_#a78bfa]" />
-        <span className="font-semibold tracking-wide text-white">{playerName}</span>
-        {accountStatus && (
-          <>
-            <span className="text-slate-400">·</span>
-            <span className="text-[11px] text-slate-300/85">{accountStatus}</span>
-          </>
-        )}
-      </div>
+    <div className="relative flex h-full min-h-0 w-full flex-col items-center justify-center overflow-hidden">
+      {/* Placa de jugador flotante sobre la skin (oculta en modo compacto) */}
+      {!compact && (
+        <div className="galaxy-glass z-10 mb-1 flex items-center gap-2 rounded-full px-3.5 py-1 text-xs shadow-lg">
+          <span className="h-2 w-2 rounded-full bg-violet-400 shadow-[0_0_10px_#a78bfa]" />
+          <span className="font-semibold tracking-wide text-white">{playerName}</span>
+          {accountStatus && (
+            <>
+              <span className="text-slate-400">·</span>
+              <span className="text-[11px] text-slate-300/85">{accountStatus}</span>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Área central WebGL 3D */}
       <div
         ref={containerRef}
-        className="relative flex w-full max-w-[440px] flex-1 items-center justify-center min-h-[280px]"
+        className={`relative flex w-full max-w-[440px] flex-1 items-center justify-center ${
+          compact ? "min-h-0" : "min-h-[280px]"
+        }`}
       >
         {webglError ? (
           <div className="galaxy-glass max-w-xs rounded-2xl p-4 text-center text-xs text-slate-300">

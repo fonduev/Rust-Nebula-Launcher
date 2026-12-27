@@ -247,6 +247,13 @@ pub fn save_local_skin_png(data_dir: &Path, png_bytes: &[u8]) -> Result<SavedSki
     })
 }
 
+pub fn load_local_skin_data_url(data_dir: &Path) -> Option<String> {
+    let path = data_dir.join("wardrobe").join("active_skin.png");
+    let bytes = std::fs::read(&path).ok()?;
+    validate_skin_png_bytes(&bytes).ok()?;
+    Some(format!("data:image/png;base64,{}", BASE64_STD.encode(&bytes)))
+}
+
 pub fn build_mojang_skin_upload_multipart(
     variant: &str,
     png_bytes: &[u8],
@@ -439,5 +446,27 @@ mod tests {
         let bytes = BASE64_STD.decode(b64).unwrap();
         assert_eq!(validate_skin_png_bytes(&bytes).unwrap(), (res.width, res.height));
         println!("MOJANG_LIVE_PNG_BYTES={}", bytes.len());
+    }
+
+    #[test]
+    fn local_skin_save_and_load_round_trips_valid_png_dimensions() {
+        let dir = std::env::temp_dir().join(format!(
+            "nebula_skin_persist_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        assert!(load_local_skin_data_url(&dir).is_none());
+        let png = encode_rgba_png(64, 64, &vec![180u8; 64 * 64 * 4]);
+        let saved = save_local_skin_png(&dir, &png).unwrap();
+        assert_eq!((saved.width, saved.height), (64, 64));
+
+        let loaded = load_local_skin_data_url(&dir).expect("should reload saved active_skin.png");
+        let b64 = loaded.strip_prefix("data:image/png;base64,").expect("data URL prefix");
+        let decoded = BASE64_STD.decode(b64).unwrap();
+        assert_eq!(validate_skin_png_bytes(&decoded).unwrap(), (64, 64));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

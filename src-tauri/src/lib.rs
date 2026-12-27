@@ -177,6 +177,7 @@ pub fn run() {
             commands::validate_skin_png_cmd,
             commands::fetch_mojang_skin_cmd,
             commands::save_local_skin_cmd,
+            commands::load_local_skin_cmd,
             commands::upload_skin_to_mojang_cmd,
             commands::get_system_hardware_cmd,
             commands::get_stats_dashboard_cmd,

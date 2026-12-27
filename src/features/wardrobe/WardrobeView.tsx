@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   Download,
+  Paintbrush,
   RefreshCw,
   Search,
   Shirt,
@@ -9,6 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import { HeroSkinCanvas, type SkinPose } from "../../components/skin/HeroSkinCanvas";
+import { SkinEditor2DModal } from "./SkinEditor2DModal";
 import {
   fetchMojangSkin,
   saveLocalSkin,
@@ -137,6 +139,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
   const [selectedClothingId, setSelectedClothingId] = useState<string | null>(null);
   const [stealQuery, setStealQuery] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
@@ -261,13 +264,19 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
     }
   };
 
-  const handleApplyAndSave = async () => {
+  const handleApplyAndSave = async (overrideUrl?: string) => {
+    const targetUrl = overrideUrl ?? composedUrl;
     setBusy(true);
     setStatus(null);
     try {
-      const [w, h] = await validateSkinPng(composedUrl);
-      const saved = await saveLocalSkin(composedUrl);
-      onApplySkinUrl(composedUrl);
+      const [w, h] = await validateSkinPng(targetUrl);
+      const saved = await saveLocalSkin(targetUrl);
+      if (overrideUrl) {
+        setBaseSkinUrl(targetUrl);
+        setSelectedClothingId(null);
+      }
+      setComposedUrl(targetUrl);
+      onApplySkinUrl(targetUrl);
       setStatus({
         ok: true,
         text: `Skin aplicada en Inicio y guardada en sandbox (${w}×${h}, ${saved.sizeBytes} B): ${saved.path}`,
@@ -279,20 +288,26 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
     }
   };
 
-  const handleDownloadComposed = () => {
+  const handleDownloadComposed = (overrideUrl?: string) => {
     const a = document.createElement("a");
-    a.href = composedUrl;
+    a.href = overrideUrl ?? composedUrl;
     a.download = "nebula_skin.png";
     a.click();
   };
 
-  const handleSaveNebulaSkin = async () => {
+  const handleSaveNebulaSkin = async (overrideUrl?: string) => {
     if (!activeNebulaAccount) return;
+    const targetUrl = overrideUrl ?? composedUrl;
     setBusy(true);
     setStatus(null);
     try {
-      const updated = await uploadNebulaSkin(activeNebulaAccount.id, composedUrl, variant);
-      onApplySkinUrl(composedUrl);
+      const updated = await uploadNebulaSkin(activeNebulaAccount.id, targetUrl, variant);
+      if (overrideUrl) {
+        setBaseSkinUrl(targetUrl);
+        setSelectedClothingId(null);
+      }
+      setComposedUrl(targetUrl);
+      onApplySkinUrl(targetUrl);
       await onNebulaSkinSaved?.(updated);
       setStatus({
         ok: true,
@@ -354,6 +369,14 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setEditorOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-violet-400/40 bg-violet-500/20 px-3 py-1.5 font-semibold text-violet-100 transition hover:bg-violet-500/30"
+            >
+              <Paintbrush className="h-3.5 w-3.5" />
+              Taller de Skins 2D
+            </button>
             {(["classic", "slim"] as const).map((v) => (
               <button
                 key={v}
@@ -530,7 +553,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
             )}
             <button
               type="button"
-              onClick={handleDownloadComposed}
+              onClick={() => handleDownloadComposed()}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/15"
             >
               <Download className="h-3.5 w-3.5" />
@@ -554,6 +577,23 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
           </button>
         </div>
       </section>
+
+      <SkinEditor2DModal
+        open={editorOpen}
+        initialSkinUrl={composedUrl}
+        playerName={activeMicrosoftAccount?.username || activeNebulaAccount?.username || offlineUsername || "Steve"}
+        hasNebulaAccount={Boolean(activeNebulaAccount)}
+        busy={busy}
+        onClose={() => setEditorOpen(false)}
+        onLivePreviewChange={(url) => setComposedUrl(url)}
+        onSaveLocal={async (url) => {
+          await handleApplyAndSave(url);
+        }}
+        onSaveNebula={async (url) => {
+          await handleSaveNebulaSkin(url);
+        }}
+        onDownloadPng={(url) => handleDownloadComposed(url)}
+      />
     </div>
   );
 };

@@ -900,6 +900,11 @@ export async function saveLocalSkin(dataBase64: string): Promise<SavedSkinResult
   return invoke<SavedSkinResult>("save_local_skin_cmd", { dataBase64 });
 }
 
+export async function loadLocalSkin(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<string | null>("load_local_skin_cmd");
+}
+
 export async function uploadSkinToMojang(
   accountId: string,
   variant: "classic" | "slim",

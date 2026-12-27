@@ -4,6 +4,7 @@ import {
   consumePendingAutoLaunch,
   getAppBootstrap,
   launchGame,
+  loadLocalSkin,
   listenAuthProgress,
   listenAutoLaunchInstance,
   listenGameCrash,
@@ -145,6 +146,22 @@ export function App() {
   useEffect(() => {
     void refreshBootstrap();
   }, [refreshBootstrap]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadLocalSkin()
+      .then((dataUrl) => {
+        if (!cancelled && dataUrl) {
+          setCustomSkinUrl(dataUrl);
+        }
+      })
+      .catch(() => {
+        // Mantiene la skin por defecto si aún no existe active_skin.png
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!bootstrap.config.autoUpdate) return;
