@@ -154,7 +154,7 @@ export const StatsView: React.FC = () => {
   return (
     <div className="galaxy-scrollbar relative z-10 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6 pt-3">
       {/* Encabezado */}
-      <div className="galaxy-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5">
+      <div className="galaxy-glass hud-edge-cyan flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-cyan-400/35 bg-cyan-500/15 shadow-[0_0_20px_rgba(34,211,238,0.18)]">
             <BarChart3 className="h-5 w-5 text-cyan-200" />
@@ -204,7 +204,7 @@ export const StatsView: React.FC = () => {
 
       {/* Hardware del sistema */}
       <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <div className="galaxy-glass rounded-xl p-4">
+        <div className="galaxy-glass hud-edge-cyan rounded-xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="flex items-center gap-1.5">
               <Cpu className="h-3.5 w-3.5 text-cyan-300" />
@@ -293,49 +293,49 @@ export const StatsView: React.FC = () => {
         </div>
       </section>
 
-      {/* KPIs de juego */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="galaxy-glass rounded-xl p-4">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
-            <Clock className="h-3.5 w-3.5 text-cyan-300" />
-            Tiempo total jugado
-          </div>
-          <div className="font-display mt-1.5 text-2xl font-bold text-white">
+      {/* KPIs de juego FLOTANTES (sin caja/card alrededor: tipografía display gigante sobre el fondo) */}
+      <section className="grid grid-cols-2 gap-6 px-2 py-3 lg:grid-cols-4">
+        <div className="border-b border-cyan-400/35 pb-3">
+          <div className="font-display text-4xl font-bold leading-none tracking-tight text-white drop-shadow-[0_0_24px_rgba(34,211,238,0.2)] xl:text-5xl">
             {stats ? formatMinutes(stats.totalPlayTimeMinutes) : "—"}
           </div>
+          <div className="mt-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-300">
+            <Clock className="h-3 w-3" />
+            Tiempo total jugado
+          </div>
         </div>
 
-        <div className="galaxy-glass rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-300">Sesiones totales</div>
-          <div className="font-display mt-1.5 text-2xl font-bold text-white">
+        <div className="border-b border-violet-400/35 pb-3">
+          <div className="font-display text-4xl font-bold leading-none tracking-tight text-white xl:text-5xl">
             {stats ? stats.totalSessions : "—"}
           </div>
+          <div className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-violet-300">
+            Sesiones totales
+          </div>
         </div>
 
-        <div className="galaxy-glass rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-300">Últimos 7 días</div>
-          <div className="font-display mt-1.5 text-2xl font-bold text-cyan-200">
+        <div className="border-b border-teal-400/35 pb-3">
+          <div className="font-display text-4xl font-bold leading-none tracking-tight text-cyan-300 drop-shadow-[0_0_24px_rgba(34,211,238,0.25)] xl:text-5xl">
             {stats ? formatMinutes(stats.last7DaysMinutes) : "—"}
           </div>
-          <div className="text-[11px] text-slate-400">
-            {stats ? `${stats.last7DaysSessions} sesiones` : ""}
+          <div className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-300">
+            Últimos 7 días{stats ? ` · ${stats.last7DaysSessions} ses.` : ""}
           </div>
         </div>
 
-        <div className="galaxy-glass rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-300">Última partida</div>
-          <div className="font-display mt-1.5 text-lg font-bold text-white">
+        <div className="border-b border-pink-400/35 pb-3">
+          <div className="font-display text-3xl font-bold leading-none tracking-tight text-white xl:text-4xl">
             {stats ? formatIsoShort(stats.lastPlayedDate) : "—"}
           </div>
-          <div className="text-[10px] text-slate-400">
-            Desde {stats ? formatIsoShort(stats.firstLaunchDate) : "—"}
+          <div className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-pink-300">
+            Última partida · desde {stats ? formatIsoShort(stats.firstLaunchDate) : "—"}
           </div>
         </div>
       </section>
 
       {/* Gráfica 7 días + Top versiones */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="galaxy-glass flex flex-col rounded-2xl p-5 lg:col-span-7">
+        <div className="galaxy-glass hud-edge-cyan flex flex-col p-5 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="font-display text-base font-bold text-white">Actividad de los últimos 7 días</h2>
@@ -509,7 +509,7 @@ export const StatsView: React.FC = () => {
 
       {/* Modal de confirmación Reiniciar estadísticas */}
       {confirmResetOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#04050d]/82 p-4">
           <div className="galaxy-glass-strong w-full max-w-md space-y-4 rounded-3xl border border-rose-400/35 p-5 shadow-2xl">
             <h2 className="text-base font-bold text-white">¿Reiniciar todas las estadísticas?</h2>
             <p className="text-xs leading-relaxed text-slate-300">
@@ -538,7 +538,7 @@ export const StatsView: React.FC = () => {
 
       {/* Modal del Limpiador */}
       {cleanerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#04050d]/82 p-4">
           <div className="galaxy-glass flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
               <div className="flex items-center gap-2.5">

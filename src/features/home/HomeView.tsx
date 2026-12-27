@@ -164,47 +164,52 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="relative z-10 flex flex-1 flex-col justify-between overflow-hidden px-6 pb-5 pt-3">
-      {/* Zona Hero central */}
+      {/* Zona Hero central ASIMÉTRICA: col-span-5 hero dominante | col-span-4 skin | col-span-3 accesos */}
       <div className="grid min-h-0 flex-1 grid-cols-12 items-center gap-4">
-        {/* Columna izquierda: instancia/versión activa + controles */}
-        <div className="col-span-4 flex flex-col justify-center gap-3 pr-2">
+        {/* Columna izquierda dominante: versión y tiempo jugado como tipografía gráfica gigante */}
+        <div className="col-span-5 flex flex-col justify-center gap-4 pr-3">
           {activeInstance && activeInstance.isSupportedPhase1 ? (
-            <div className="space-y-1">
-              <h1 className="font-display line-clamp-2 text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
-                {activeInstance.name}
-              </h1>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200/85">
-                <span className="rounded-md bg-white/10 px-2 py-0.5 font-semibold text-white">
-                  {activeInstance.mcVersion}
-                </span>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className={
+                  className={`border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${
                     activeInstance.isVanilla
-                      ? "text-emerald-300"
+                      ? "border-emerald-400/45 bg-emerald-500/10 text-emerald-200"
                       : activeInstance.loader.toLowerCase() === "fabric"
-                        ? "text-sky-300"
-                        : "text-fuchsia-300"
-                  }
+                        ? "border-cyan-400/45 bg-cyan-500/10 text-cyan-200"
+                        : "border-pink-400/45 bg-pink-500/10 text-pink-200"
+                  }`}
                 >
                   {formatLoaderLabel(activeInstance.loader, activeInstance.loaderVersion)}
                 </span>
-                <span className="text-slate-400">·</span>
-                <span className="inline-flex items-center gap-1 text-slate-300">
-                  <Clock className="h-3.5 w-3.5 text-sky-300" />
+                <span className="h-px flex-1 max-w-[120px] bg-gradient-to-r from-violet-400/60 to-transparent" />
+              </div>
+              <div className="font-display select-none text-6xl font-bold leading-[0.88] tracking-tighter text-white/95 drop-shadow-[0_6px_30px_rgba(0,0,0,0.65)] xl:text-7xl">
+                {activeInstance.mcVersion}
+              </div>
+              <h1 className="font-display line-clamp-2 text-2xl font-semibold tracking-tight text-violet-100 drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-3xl">
+                {activeInstance.name}
+              </h1>
+              <div className="flex items-baseline gap-2.5 pt-1">
+                <span className="font-display text-3xl font-bold leading-none tracking-tight text-cyan-300 drop-shadow-[0_0_20px_rgba(34,211,238,0.28)] xl:text-4xl">
                   {formatPlaytime(activeInstance.playtimeMinutes)}
+                </span>
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.16em] text-slate-400">
+                  <Clock className="h-3 w-3 text-cyan-300" />
+                  en vuelo
                 </span>
               </div>
             </div>
           ) : (
-            <div className="space-y-1.5">
-              <h1 className="font-display text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
-                Minecraft {selectedVanillaVersion}
-              </h1>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200/85">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="border border-emerald-400/45 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-200">
+                  Vanilla · Sandbox
+                </span>
                 <select
                   value={selectedVanillaVersion}
                   onChange={(e) => onSelectVanillaVersion(e.target.value)}
-                  className="cursor-pointer rounded-lg border border-white/15 bg-black/50 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur focus:border-violet-400 focus:outline-none"
+                  className="cursor-pointer border border-white/20 bg-[#0b0e20] px-2.5 py-0.5 text-[11px] font-semibold text-white focus:border-violet-400 focus:outline-none"
                 >
                   {vanillaVersions.map((ver) => (
                     <option key={ver} value={ver} className="bg-[#0b0d1d] text-white">
@@ -212,21 +217,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </option>
                   ))}
                 </select>
-                <span className="text-emerald-300">Vanilla · Sandbox</span>
-                {activeInstance && !activeInstance.isSupportedPhase1 && (
-                  <span className="rounded-md border border-amber-400/25 bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200">
-                    {activeInstance.name} ({activeInstance.loader}) pendiente
-                  </span>
-                )}
               </div>
+              <div className="font-display select-none text-6xl font-bold leading-[0.88] tracking-tighter text-white/95 drop-shadow-[0_6px_30px_rgba(0,0,0,0.65)] xl:text-7xl">
+                {selectedVanillaVersion}
+              </div>
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-violet-100 xl:text-3xl">
+                Minecraft Vanilla
+              </h1>
+              {activeInstance && !activeInstance.isSupportedPhase1 && (
+                <span className="inline-block border border-amber-400/35 bg-amber-500/12 px-2 py-0.5 text-[10px] text-amber-200">
+                  {activeInstance.name} ({activeInstance.loader}) pendiente
+                </span>
+              )}
             </div>
           )}
 
-          {/* Controles rápidos de lanzamiento (la cuenta activa se muestra solo en TopNav) */}
-          <div className="galaxy-glass flex flex-wrap items-center gap-2 rounded-2xl p-2.5 text-xs">
+          {/* Controles rápidos de lanzamiento (HUD plano con esquinas cortadas) */}
+          <div className="galaxy-glass flex max-w-md flex-wrap items-center gap-2 p-2.5 text-xs">
             {!activeMicrosoftAccount && !activeNebulaAccount && (
-              <div className="flex min-w-[145px] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-2.5 py-1.5">
-                <User className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+              <div className="flex min-w-[145px] flex-1 items-center gap-2 border border-white/15 bg-[#070918] px-2.5 py-1.5">
+                <User className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
                 <input
                   type="text"
                   maxLength={16}
@@ -244,7 +254,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               disabled={isPreparing || isRunning}
               onChange={(e) => onChangeRamMb(Number(e.target.value))}
               title={`Memoria máxima JVM (-Xmx). Recomendado según tu sistema (${Math.round(bootstrap.systemRamTotalMb / 1024) || "?"} GB): ${Math.round(recommendedRamMb / 1024)} GB`}
-              className={`cursor-pointer rounded-xl border border-white/10 bg-black/40 px-3 py-1.5 text-xs font-medium text-slate-100 focus:border-violet-400 focus:outline-none disabled:opacity-60 ${
+              className={`cursor-pointer border border-white/15 bg-[#070918] px-3 py-1.5 text-xs font-medium text-slate-100 focus:border-violet-400 focus:outline-none disabled:opacity-60 ${
                 activeMicrosoftAccount || activeNebulaAccount ? "w-full" : ""
               }`}
             >
@@ -267,7 +277,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 onClick={() => void onStopGame()}
                 disabled={isStopping}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(225,29,72,0.45)] transition-all duration-200 ease-out hover:scale-[1.025] hover:brightness-110 hover:shadow-[0_10px_32px_rgba(225,29,72,0.62)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
+                className="hud-chamfer inline-flex cursor-pointer items-center gap-2 bg-gradient-to-r from-rose-600 to-red-600 px-6 py-3 text-sm font-semibold uppercase tracking-wide text-white shadow-[0_8px_28px_rgba(225,29,72,0.45)] transition-all duration-200 ease-out hover:scale-[1.025] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Square className="h-4 w-4 fill-white" />
                 <span>{isStopping ? "Deteniendo..." : "Detener Minecraft"}</span>
@@ -277,7 +287,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 disabled={!canLaunchNow || isPreparing}
                 onClick={() => void onLaunchGame(targetVersion, targetFolder)}
-                className={`group inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(124,58,237,0.45)] transition-all duration-200 ease-out hover:scale-[1.025] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100 ${
+                className={`hud-chamfer group inline-flex cursor-pointer items-center gap-2.5 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 px-7 py-3 text-sm font-semibold uppercase tracking-wide text-white shadow-[0_8px_28px_rgba(124,58,237,0.45)] transition-all duration-200 ease-out hover:scale-[1.025] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100 ${
                   canLaunchNow && !isPreparing ? "nebula-play-pulse" : ""
                 }`}
               >
@@ -296,7 +306,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               onClick={onOpenConsole}
               title="Abrir consola en vivo"
-              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition-all duration-200 ease-out hover:scale-[1.05] hover:border-violet-400/50 hover:bg-white/15 hover:text-white hover:shadow-[0_0_18px_rgba(139,92,246,0.28)] active:scale-[0.96]"
+              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center text-slate-200 transition-all duration-200 ease-out hover:scale-[1.05] hover:text-white active:scale-[0.96]"
             >
               <Terminal className="h-4 w-4" />
             </button>
@@ -305,7 +315,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               onClick={() => onNavigate("settings")}
               title="Cuentas Microsoft PKCE, Migración y Discord RPC"
-              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-200 transition-all duration-200 ease-out hover:scale-[1.05] hover:border-violet-400/50 hover:bg-white/15 hover:text-white hover:shadow-[0_0_18px_rgba(139,92,246,0.28)] active:scale-[0.96]"
+              className="galaxy-glass flex h-11 w-11 cursor-pointer items-center justify-center text-slate-200 transition-all duration-200 ease-out hover:scale-[1.05] hover:text-white active:scale-[0.96]"
             >
               <SlidersHorizontal className="h-4 w-4" />
             </button>
@@ -388,7 +398,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         {/* Columna central: Skin 3D centrada */}
-        <div className="col-span-5 flex h-full min-h-0 items-center justify-center">
+        <div className="col-span-4 flex h-full min-h-0 items-center justify-center">
           <HeroSkinCanvas
             skinUrl={skinUrl}
             playerName={displayName}
@@ -415,10 +425,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               disabled={!activeInstance}
               onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "worlds")}
-              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.015] hover:border-sky-400/50 hover:bg-sky-500/12 hover:shadow-[0_10px_24px_rgba(56,189,248,0.18)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100"
+              className="galaxy-glass hud-edge-cyan group flex w-full cursor-pointer items-center gap-3 p-3.5 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.015] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15 transition-transform duration-200 group-hover:scale-105">
-                <Globe className="h-5 w-5 text-sky-300" />
+              <div className="hud-chamfer-sm flex h-10 w-10 shrink-0 items-center justify-center border border-cyan-400/35 bg-cyan-500/12">
+                <Globe className="h-5 w-5 text-cyan-300" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="font-display text-sm font-bold text-white">Mundos</div>
@@ -433,9 +443,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               disabled={!activeInstance}
               onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "screenshots")}
-              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.015] hover:border-violet-400/50 hover:bg-violet-500/12 hover:shadow-[0_10px_24px_rgba(139,92,246,0.22)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100"
+              className="galaxy-glass hud-edge-pink group flex w-full cursor-pointer items-center gap-3 p-3.5 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.015] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-pink-400/30 bg-pink-500/15 transition-transform duration-200 group-hover:scale-105">
+              <div className="hud-chamfer-sm flex h-10 w-10 shrink-0 items-center justify-center border border-pink-400/35 bg-pink-500/12">
                 <Camera className="h-5 w-5 text-pink-300" />
               </div>
               <div className="min-w-0 flex-1">
@@ -451,9 +461,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               disabled={!activeInstance}
               onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "options")}
-              className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.015] hover:border-amber-400/50 hover:bg-amber-500/12 hover:shadow-[0_10px_24px_rgba(251,191,36,0.16)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100"
+              className="galaxy-glass hud-edge-amber group flex w-full cursor-pointer items-center gap-3 p-3.5 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.015] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-500/15 transition-transform duration-200 group-hover:scale-105">
+              <div className="hud-chamfer-sm flex h-10 w-10 shrink-0 items-center justify-center border border-amber-400/35 bg-amber-500/12">
                 <SlidersHorizontal className="h-5 w-5 text-amber-300" />
               </div>
               <div className="min-w-0 flex-1">
@@ -484,10 +494,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 onClick={() => onSelectInstance(instance.folderName)}
                 style={{ animationDelay: `${Math.min(idx, 8) * 50}ms` }}
-                className={`nebula-card-enter group relative h-[112px] w-[224px] shrink-0 cursor-pointer overflow-hidden rounded-2xl text-left transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(139,92,246,0.28)] active:scale-[0.985] ${
+                className={`nebula-card-enter hud-chamfer group relative h-[112px] w-[224px] shrink-0 cursor-pointer overflow-hidden text-left transition-all duration-200 ease-out hover:-translate-y-1 active:scale-[0.985] ${
                   isSelected
-                    ? "border-2 border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.42)] hover:shadow-[0_10px_32px_rgba(139,92,246,0.55)]"
-                    : "border border-white/15 opacity-85 hover:border-violet-300/50 hover:opacity-100"
+                    ? "border-2 border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.42)]"
+                    : "border border-white/20 opacity-85 hover:border-violet-300/60 hover:opacity-100"
                 }`}
               >
                 <img
@@ -513,7 +523,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <div className="relative flex h-full flex-col justify-between p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`rounded-md px-2 py-0.5 text-[10px] font-medium backdrop-blur-sm ${
+                      className={`px-2 py-0.5 font-mono text-[10px] font-medium uppercase ${
                         instance.isVanilla
                           ? "bg-emerald-500/30 text-emerald-200"
                           : instance.loader.toLowerCase() === "fabric"

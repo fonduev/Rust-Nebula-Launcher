@@ -572,7 +572,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {/* Columna derecha: Migración segura desde Electron + Discord RPC + Preferencias */}
         <div className="flex flex-col gap-4 lg:col-span-5">
           {/* Migración Electron */}
-          <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5">
+          <section className="galaxy-glass hud-edge-cyan flex flex-col gap-3 p-5">
             <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15">
@@ -647,7 +647,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </section>
 
           {/* Discord RPC + Preferencias base */}
-          <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5">
+          <section className="galaxy-glass hud-edge-cyan flex flex-col gap-3 p-5">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-400/35 bg-indigo-500/20">
@@ -915,7 +915,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </section>
 
           {/* Auto-Updater nativo (manifest local/mock) */}
-          <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5">
+          <section className="galaxy-glass hud-edge-cyan flex flex-col gap-3 p-5">
             <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15">

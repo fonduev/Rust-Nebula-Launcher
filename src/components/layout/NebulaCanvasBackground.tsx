@@ -284,25 +284,28 @@ export const NebulaCanvasBackground: React.FC<NebulaCanvasBackgroundProps> = ({
         }
       }
 
-      // Líneas finas de constelación (mapa estelar sutil entre nodos cercanos)
-      const linkDist = Math.min(175, Math.max(115, width * 0.125));
+      // Líneas finas de constelación (mapa estelar más presente entre nodos cercanos)
+      const linkDist = Math.min(210, Math.max(135, width * 0.15));
       const linkDistSq = linkDist * linkDist;
       ctx.save();
-      ctx.lineWidth = 0.75;
+      ctx.lineWidth = 0.95;
       for (let i = 0; i < constellationNodes.length; i++) {
         const a = constellationNodes[i];
         let connections = 0;
         for (let j = i + 1; j < constellationNodes.length; j++) {
-          if (connections >= 2) break;
+          if (connections >= 3) break;
           const b = constellationNodes[j];
           const dx = a.px - b.px;
           const dy = a.py - b.py;
           const dSq = dx * dx + dy * dy;
-          if (dSq > 900 && dSq < linkDistSq) {
+          if (dSq > 800 && dSq < linkDistSq) {
             const strength = 1 - Math.sqrt(dSq) / linkDist;
-            const lineAlpha = strength * Math.min(a.alpha, b.alpha) * 0.28;
-            if (lineAlpha > 0.02) {
-              ctx.strokeStyle = `rgba(167,139,250,${lineAlpha.toFixed(3)})`;
+            const lineAlpha = Math.min(0.42, strength * Math.min(a.alpha, b.alpha) * 0.56);
+            if (lineAlpha > 0.03) {
+              ctx.strokeStyle =
+                i % 4 === 0
+                  ? `rgba(34,211,238,${lineAlpha.toFixed(3)})`
+                  : `rgba(167,139,250,${lineAlpha.toFixed(3)})`;
               ctx.beginPath();
               ctx.moveTo(a.px, a.py);
               ctx.lineTo(b.px, b.py);

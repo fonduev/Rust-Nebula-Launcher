@@ -542,10 +542,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     key={inst.folderName}
                     onClick={() => onSelectInstance(inst.folderName)}
                     style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}
-                    className={`nebula-card-enter group relative flex min-h-[154px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border p-4 transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(139,92,246,0.28)] ${
+                    className={`nebula-card-enter hud-chamfer group relative flex min-h-[154px] cursor-pointer flex-col justify-between overflow-hidden border p-4 transition-all duration-200 ease-out hover:-translate-y-1 ${
                       selected
-                        ? "border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.34)] hover:shadow-[0_12px_32px_rgba(139,92,246,0.48)]"
-                        : "border-white/15 hover:border-violet-300/45"
+                        ? "border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.34)]"
+                        : "border-white/18 hover:border-violet-300/55"
                     }`}
                   >
                     <img
@@ -572,7 +572,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     <div className="relative">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase backdrop-blur-sm ${loaderBadgeClass(inst)}`}
+                          className={`rounded-sm px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${loaderBadgeClass(inst)}`}
                         >
                           {inst.isSupportedPhase1
                             ? inst.loaderVersion
@@ -1058,7 +1058,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
 
       {/* Modal de gestión de Mods / Share Code / Exportar ZIP */}
       {managedInstance && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#04050d]/82 p-4">
           <div className="galaxy-glass-strong flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
               <div>

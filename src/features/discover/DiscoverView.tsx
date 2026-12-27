@@ -625,7 +625,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
       {/* Modal selector de versión Modrinth */}
       {versionModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#04050d]/82 p-4">
           <div className="galaxy-glass-strong flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl shadow-2xl">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-3">

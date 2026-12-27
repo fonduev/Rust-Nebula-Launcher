@@ -322,7 +322,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#04050d]/88 p-3"
       role="dialog"
       aria-modal="true"
       aria-label="Taller de Skins 2D"

@@ -428,7 +428,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
       className={
         embedded
           ? "relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3"
-          : "fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          : "fixed inset-0 z-40 flex items-center justify-center bg-[#04050d]/82 p-4"
       }
     >
       <div
@@ -982,7 +982,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                         <Maximize2 className="h-3.5 w-3.5" />
                       </span>
                       {shotScope === "all" && (
-                        <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-violet-200 backdrop-blur-sm">
+                        <span className="absolute bottom-2 left-2 bg-[#0b0e20]/95 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
                           {shot.instanceName}
                         </span>
                       )}

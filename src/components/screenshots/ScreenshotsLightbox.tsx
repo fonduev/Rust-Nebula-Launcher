@@ -81,7 +81,7 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex flex-col bg-black/92 backdrop-blur-md"
+      className="fixed inset-0 z-[70] flex flex-col bg-[#04050d]/95"
       role="dialog"
       aria-label="Visor de capturas pantalla completa"
     >

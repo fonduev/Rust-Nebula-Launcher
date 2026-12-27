@@ -510,7 +510,7 @@ export function App() {
   );
 
   const closePromptModal = closePromptOpen ? (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#04050d]/84 p-4">
       <div className="galaxy-glass-strong w-full max-w-md space-y-4 rounded-3xl border border-violet-400/35 p-5 shadow-2xl">
         <div className="space-y-1">
           <h2 className="text-base font-bold text-white">¿Minimizar a la bandeja o salir?</h2>
@@ -615,13 +615,13 @@ export function App() {
       />
 
       {bootstrapError && (
-        <div className="relative z-20 mx-6 mt-2 rounded-xl border border-amber-400/35 bg-amber-500/15 px-4 py-2 text-xs text-amber-100 backdrop-blur-md">
+        <div className="hud-chamfer-sm relative z-20 mx-6 mt-2 border border-amber-400/45 bg-[#1b1407] px-4 py-2 text-xs text-amber-100">
           Aviso al conectar con Rust IPC: {bootstrapError}
         </div>
       )}
 
       {updateInfo?.updateAvailable && !updateDismissed && (
-        <div className="relative z-20 mx-6 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-400/35 bg-sky-500/15 px-4 py-2 text-xs text-sky-100 backdrop-blur-md">
+        <div className="hud-chamfer-sm relative z-20 mx-6 mt-2 flex flex-wrap items-center justify-between gap-2 border border-cyan-400/45 bg-[#081a24] px-4 py-2 text-xs text-cyan-100">
           <span>
             Actualización disponible: <strong>v{updateInfo.currentVersion}</strong> →{" "}
             <strong>v{updateInfo.latestVersion}</strong>{" "}
@@ -728,7 +728,7 @@ export function App() {
         />
       ) : activeTab === "servers" ? (
         <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="relative z-10 mx-6 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/35 px-4 py-3 backdrop-blur-md">
+          <div className="galaxy-glass hud-edge-teal relative z-10 mx-6 mt-3 flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-display text-lg font-bold text-white">Servidores por instancia</h1>

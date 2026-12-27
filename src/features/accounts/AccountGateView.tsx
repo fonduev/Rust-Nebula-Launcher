@@ -143,7 +143,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
         data-tauri-drag-region
         className="relative z-20 flex h-11 shrink-0 items-center justify-end px-3"
       >
-        <div className="flex items-center gap-0.5 rounded-xl border border-white/10 bg-black/30 p-0.5 backdrop-blur-md">
+        <div className="flex items-center gap-0.5 border border-white/15 bg-[#0b0e20] p-0.5">
           <button
             type="button"
             onClick={handleMinimize}

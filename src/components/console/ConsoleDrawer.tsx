@@ -173,7 +173,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
   const isPreparing = gameState?.status === "preparing";
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#04050d]/82 p-4">
       <div className="galaxy-glass-strong flex h-[80vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl shadow-[0_24px_80px_rgba(0,0,0,0.72)]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
