@@ -1,6 +1,9 @@
-use crate::core::nbt::{decode_nbt_root, NbtTag};
+use crate::core::nbt::{decode_nbt_root, encode_nbt_root, NbtTag};
 use crate::core::validate_instance_folder;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::fs;
+use std::io::Write;
 use std::path::Path;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -15,7 +18,11 @@ const MAX_SLP_PACKET_BYTES: usize = 2 * 1024 * 1024;
 pub struct SavedServerEntry {
     pub name: String,
     pub ip: String,
+    #[serde(default)]
     pub accept_textures: Option<bool>,
+    #[serde(default)]
+    pub hidden: Option<bool>,
+    #[serde(default)]
     pub icon_data_url: Option<String>,
 }
 
@@ -61,6 +68,10 @@ pub fn parse_servers_dat(raw_bytes: &[u8]) -> Result<Vec<SavedServerEntry>, Stri
             Some(NbtTag::Byte(v)) => Some(*v != 0),
             _ => None,
         };
+        let hidden = match entry.get("hidden") {
+            Some(NbtTag::Byte(v)) => Some(*v != 0),
+            _ => None,
+        };
         let icon_data_url = match entry.get("icon") {
             Some(NbtTag::String(s)) if !s.trim().is_empty() => {
                 let clean = s.trim();
@@ -76,10 +87,268 @@ pub fn parse_servers_dat(raw_bytes: &[u8]) -> Result<Vec<SavedServerEntry>, Stri
             name,
             ip,
             accept_textures,
+            hidden,
             icon_data_url,
         });
     }
     Ok(out)
+}
+
+fn strip_data_url_prefix(icon: &str) -> &str {
+    let trimmed = icon.trim();
+    if let Some((_, rest)) = trimmed.split_once(";base64,") {
+        rest.trim()
+    } else {
+        trimmed
+    }
+}
+
+pub fn validate_server_fields(name: &str, ip: &str) -> Result<(String, String), String> {
+    let clean_name = name.trim();
+    if clean_name.is_empty() {
+        return Err("El nombre del servidor no puede estar vacío.".to_string());
+    }
+    if clean_name.len() > 128 || clean_name.contains('\0') {
+        return Err("El nombre del servidor es inválido o demasiado largo.".to_string());
+    }
+    let clean_ip = ip.trim();
+    if clean_ip.is_empty() {
+        return Err("La dirección IP/dominio del servidor no puede estar vacía.".to_string());
+    }
+    if clean_ip.starts_with('-') || clean_ip.contains('\0') || clean_ip.chars().any(|c| c.is_whitespace()) {
+        return Err(format!("Dirección de servidor inválida: '{ip}'"));
+    }
+    let (host, _port) = split_host_port(clean_ip)?;
+    if host.is_empty() || host.starts_with('-') {
+        return Err(format!("Host de servidor inválido: '{ip}'"));
+    }
+    Ok((clean_name.to_string(), clean_ip.to_string()))
+}
+
+fn load_raw_servers_nbt(path: &Path) -> Result<(HashMap<String, NbtTag>, Vec<HashMap<String, NbtTag>>), String> {
+    if !path.is_file() {
+        return Ok((HashMap::new(), Vec::new()));
+    }
+    let bytes = fs::read(path).map_err(|e| format!("Error leyendo servers.dat: {e}"))?;
+    let root = decode_nbt_root(&bytes)?;
+    let NbtTag::Compound(mut map) = root else {
+        return Err("servers.dat inválido: raíz no es Compound.".to_string());
+    };
+    let mut entries = Vec::new();
+    if let Some(NbtTag::List(items)) = map.remove("servers") {
+        for item in items {
+            if let NbtTag::Compound(c) = item {
+                entries.push(c);
+            }
+        }
+    }
+    Ok((map, entries))
+}
+
+fn entry_compound_to_saved(entry: &HashMap<String, NbtTag>) -> Option<SavedServerEntry> {
+    let ip = match entry.get("ip") {
+        Some(NbtTag::String(s)) if !s.trim().is_empty() => s.trim().to_string(),
+        _ => return None,
+    };
+    let name = match entry.get("name") {
+        Some(NbtTag::String(s)) if !s.trim().is_empty() => s.trim().to_string(),
+        _ => ip.clone(),
+    };
+    let accept_textures = match entry.get("acceptTextures") {
+        Some(NbtTag::Byte(v)) => Some(*v != 0),
+        _ => None,
+    };
+    let hidden = match entry.get("hidden") {
+        Some(NbtTag::Byte(v)) => Some(*v != 0),
+        _ => None,
+    };
+    let icon_data_url = match entry.get("icon") {
+        Some(NbtTag::String(s)) if !s.trim().is_empty() => {
+            let clean = s.trim();
+            if clean.starts_with("data:image/") {
+                Some(clean.to_string())
+            } else {
+                Some(format!("data:image/png;base64,{clean}"))
+            }
+        }
+        _ => None,
+    };
+    Some(SavedServerEntry {
+        name,
+        ip,
+        accept_textures,
+        hidden,
+        icon_data_url,
+    })
+}
+
+fn write_raw_servers_nbt_atomic(
+    path: &Path,
+    mut root_map: HashMap<String, NbtTag>,
+    entries: Vec<HashMap<String, NbtTag>>,
+) -> Result<Vec<SavedServerEntry>, String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("No se pudo crear carpeta de instancia: {e}"))?;
+    }
+    let list: Vec<NbtTag> = entries.iter().cloned().map(NbtTag::Compound).collect();
+    root_map.insert("servers".to_string(), NbtTag::List(list));
+    let encoded = encode_nbt_root("", &NbtTag::Compound(root_map))?;
+
+    // Backup .bak antes de sobrescribir un servers.dat existente
+    if path.is_file() {
+        let bak_path = path.with_extension("dat.bak");
+        fs::copy(path, &bak_path)
+            .map_err(|e| format!("No se pudo crear backup {}: {e}", bak_path.display()))?;
+    }
+
+    // Escritura atómica (.tmp + sync_all + rename)
+    let tmp_path = path.with_extension("dat.tmp");
+    {
+        let mut f = fs::File::create(&tmp_path)
+            .map_err(|e| format!("Error creando archivo temporal {}: {e}", tmp_path.display()))?;
+        f.write_all(&encoded)
+            .map_err(|e| format!("Error escribiendo {}: {e}", tmp_path.display()))?;
+        let _ = f.sync_all();
+    }
+    if path.exists() {
+        fs::remove_file(path)
+            .map_err(|e| format!("No se pudo reemplazar {}: {e}", path.display()))?;
+    }
+    fs::rename(&tmp_path, path)
+        .map_err(|e| format!("Error moviendo {} a {}: {e}", tmp_path.display(), path.display()))?;
+
+    Ok(entries.iter().filter_map(entry_compound_to_saved).collect())
+}
+
+pub fn save_instance_servers(
+    mc_dir: &Path,
+    instance_folder: &str,
+    servers: &[SavedServerEntry],
+) -> Result<Vec<SavedServerEntry>, String> {
+    let safe_inst = validate_instance_folder(instance_folder)?;
+    let path = mc_dir.join("instances").join(&safe_inst).join("servers.dat");
+    let (root_map, existing_entries) = load_raw_servers_nbt(&path)?;
+
+    let mut next_entries = Vec::with_capacity(servers.len());
+    for srv in servers {
+        let (clean_name, clean_ip) = validate_server_fields(&srv.name, &srv.ip)?;
+        // Si ya existía una entrada con la misma IP, conserva sus campos desconocidos (p. ej. icon/hidden/tags de mods)
+        let mut entry = existing_entries
+            .iter()
+            .find(|e| matches!(e.get("ip"), Some(NbtTag::String(s)) if s.trim().eq_ignore_ascii_case(&clean_ip)))
+            .cloned()
+            .unwrap_or_default();
+
+        entry.insert("name".to_string(), NbtTag::String(clean_name));
+        entry.insert("ip".to_string(), NbtTag::String(clean_ip));
+        match srv.accept_textures {
+            Some(val) => {
+                entry.insert("acceptTextures".to_string(), NbtTag::Byte(if val { 1 } else { 0 }));
+            }
+            None => {
+                entry.remove("acceptTextures");
+            }
+        }
+        if let Some(h) = srv.hidden {
+            entry.insert("hidden".to_string(), NbtTag::Byte(if h { 1 } else { 0 }));
+        }
+        if let Some(ref icon_url) = srv.icon_data_url {
+            let raw_b64 = strip_data_url_prefix(icon_url);
+            if !raw_b64.is_empty() {
+                entry.insert("icon".to_string(), NbtTag::String(raw_b64.to_string()));
+            }
+        }
+        next_entries.push(entry);
+    }
+
+    write_raw_servers_nbt_atomic(&path, root_map, next_entries)
+}
+
+pub fn add_instance_server(
+    mc_dir: &Path,
+    instance_folder: &str,
+    name: &str,
+    ip: &str,
+    accept_textures: Option<bool>,
+) -> Result<Vec<SavedServerEntry>, String> {
+    let safe_inst = validate_instance_folder(instance_folder)?;
+    let (clean_name, clean_ip) = validate_server_fields(name, ip)?;
+    let path = mc_dir.join("instances").join(&safe_inst).join("servers.dat");
+    let (root_map, mut entries) = load_raw_servers_nbt(&path)?;
+
+    let mut entry = HashMap::new();
+    entry.insert("name".to_string(), NbtTag::String(clean_name));
+    entry.insert("ip".to_string(), NbtTag::String(clean_ip));
+    if let Some(val) = accept_textures {
+        entry.insert("acceptTextures".to_string(), NbtTag::Byte(if val { 1 } else { 0 }));
+    }
+    entries.push(entry);
+    write_raw_servers_nbt_atomic(&path, root_map, entries)
+}
+
+pub fn update_instance_server(
+    mc_dir: &Path,
+    instance_folder: &str,
+    index: usize,
+    name: &str,
+    ip: &str,
+    accept_textures: Option<bool>,
+) -> Result<Vec<SavedServerEntry>, String> {
+    let safe_inst = validate_instance_folder(instance_folder)?;
+    let (clean_name, clean_ip) = validate_server_fields(name, ip)?;
+    let path = mc_dir.join("instances").join(&safe_inst).join("servers.dat");
+    let (root_map, mut entries) = load_raw_servers_nbt(&path)?;
+    let Some(entry) = entries.get_mut(index) else {
+        return Err(format!("Índice de servidor fuera de rango: {index}."));
+    };
+    entry.insert("name".to_string(), NbtTag::String(clean_name));
+    entry.insert("ip".to_string(), NbtTag::String(clean_ip));
+    match accept_textures {
+        Some(val) => {
+            entry.insert("acceptTextures".to_string(), NbtTag::Byte(if val { 1 } else { 0 }));
+        }
+        None => {
+            entry.remove("acceptTextures");
+        }
+    }
+    write_raw_servers_nbt_atomic(&path, root_map, entries)
+}
+
+pub fn delete_instance_server(
+    mc_dir: &Path,
+    instance_folder: &str,
+    index: usize,
+) -> Result<Vec<SavedServerEntry>, String> {
+    let safe_inst = validate_instance_folder(instance_folder)?;
+    let path = mc_dir.join("instances").join(&safe_inst).join("servers.dat");
+    let (root_map, mut entries) = load_raw_servers_nbt(&path)?;
+    if index >= entries.len() {
+        return Err(format!("Índice de servidor fuera de rango: {index}."));
+    }
+    entries.remove(index);
+    write_raw_servers_nbt_atomic(&path, root_map, entries)
+}
+
+pub fn reorder_instance_servers(
+    mc_dir: &Path,
+    instance_folder: &str,
+    from_index: usize,
+    to_index: usize,
+) -> Result<Vec<SavedServerEntry>, String> {
+    let safe_inst = validate_instance_folder(instance_folder)?;
+    let path = mc_dir.join("instances").join(&safe_inst).join("servers.dat");
+    let (root_map, mut entries) = load_raw_servers_nbt(&path)?;
+    if from_index >= entries.len() || to_index >= entries.len() {
+        return Err(format!(
+            "Índices de reordenamiento fuera de rango: {from_index} -> {to_index}."
+        ));
+    }
+    if from_index != to_index {
+        let moved = entries.remove(from_index);
+        entries.insert(to_index, moved);
+    }
+    write_raw_servers_nbt_atomic(&path, root_map, entries)
 }
 
 pub fn list_instance_servers(
@@ -431,5 +700,83 @@ mod tests {
         let res = rt.block_on(ping_server_slp("mc.hypixel.net:25565"));
         println!("PUBLIC_SLP={res:?}");
         assert!(res.online, "error={:?}", res.error);
+    }
+
+    #[test]
+    fn round_trips_servers_dat_preserving_icon_hidden_accept_textures_and_bak() {
+        let tmp = std::env::temp_dir().join(format!(
+            "nebula_srv_edit_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let inst_dir = tmp.join("instances").join("TestInst");
+        fs::create_dir_all(&inst_dir).unwrap();
+        let initial = build_sample_servers_dat();
+        // Inject hidden=1 and unknown custom tag "customFlag"="keep"
+        let (mut root_map, mut entries) = load_raw_servers_nbt(&inst_dir.join("servers.dat")).unwrap_or_default();
+        let parsed = decode_nbt_root(&initial).unwrap();
+        if let NbtTag::Compound(mut m) = parsed {
+            if let Some(NbtTag::List(mut items)) = m.remove("servers") {
+                if let Some(NbtTag::Compound(c)) = items.pop() {
+                    let mut entry = c;
+                    entry.insert("hidden".to_string(), NbtTag::Byte(1));
+                    entry.insert("customFlag".to_string(), NbtTag::String("keep".to_string()));
+                    entries.push(entry);
+                }
+            }
+            root_map = m;
+        }
+        write_raw_servers_nbt_atomic(&inst_dir.join("servers.dat"), root_map, entries).unwrap();
+
+        // Update name/ip -> icon, hidden, customFlag MUST stay preserved, and .bak MUST exist!
+        let updated = update_instance_server(
+            &tmp,
+            "TestInst",
+            0,
+            "Renamed Server",
+            "play.example.org:25565",
+            Some(false),
+        )
+        .unwrap();
+        assert_eq!(updated.len(), 1);
+        assert_eq!(updated[0].name, "Renamed Server");
+        assert_eq!(updated[0].accept_textures, Some(false));
+        assert_eq!(updated[0].hidden, Some(true));
+        assert_eq!(
+            updated[0].icon_data_url.as_deref(),
+            Some("data:image/png;base64,iVBORw0KGgo=")
+        );
+        assert!(inst_dir.join("servers.dat.bak").is_file());
+
+        // Verify raw NBT still keeps customFlag and raw base64 icon without data URL prefix
+        let (_rm, raw_entries) = load_raw_servers_nbt(&inst_dir.join("servers.dat")).unwrap();
+        assert_eq!(raw_entries[0].get("customFlag"), Some(&NbtTag::String("keep".to_string())));
+        assert_eq!(raw_entries[0].get("icon"), Some(&NbtTag::String("iVBORw0KGgo=".to_string())));
+
+        // Add + Reorder + Delete
+        let after_add = add_instance_server(&tmp, "TestInst", "Second", "mc.hypixel.net", Some(true)).unwrap();
+        assert_eq!(after_add.len(), 2);
+        let after_move = reorder_instance_servers(&tmp, "TestInst", 1, 0).unwrap();
+        assert_eq!(after_move[0].name, "Second");
+        assert_eq!(after_move[1].name, "Renamed Server");
+        let after_del = delete_instance_server(&tmp, "TestInst", 0).unwrap();
+        assert_eq!(after_del.len(), 1);
+        assert_eq!(after_del[0].name, "Renamed Server");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn validates_server_entries_and_rejects_traversal() {
+        assert!(validate_server_fields("", "mc.hypixel.net").is_err());
+        assert!(validate_server_fields("Valid", "").is_err());
+        assert!(validate_server_fields("Valid", "--inject").is_err());
+        assert!(validate_server_fields("Valid", "host with spaces").is_err());
+        assert!(validate_server_fields("Valid", "mc.hypixel.net:99999").is_err());
+        let tmp = std::env::temp_dir();
+        assert!(add_instance_server(&tmp, "../escape", "Test", "mc.hypixel.net", None).is_err());
+        assert!(save_instance_servers(&tmp, "C:/Windows", &[]).is_err());
     }
 }

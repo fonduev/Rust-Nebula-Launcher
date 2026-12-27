@@ -1,29 +1,39 @@
 import React, { useEffect, useState } from "react";
 import {
   Archive,
+  ArrowDown,
+  ArrowUp,
   Camera,
   Copy,
   Download,
   Globe,
+  Pencil,
+  Play,
+  Plus,
   RefreshCw,
   Save,
   Server,
   SlidersHorizontal,
+  Trash2,
   Upload,
   X,
   Zap,
 } from "lucide-react";
 import {
+  addInstanceServer,
   applyFpsPreset,
   backupWorld,
   copyScreenshot,
+  deleteInstanceServer,
   exportWorld,
   getGameOptions,
   listInstanceServers,
   listInstanceWorlds,
   listScreenshots,
   pingServerSlp,
+  reorderInstanceServers,
   saveGameOptions,
+  updateInstanceServer,
   uploadScreenshotCatbox,
   type GameOptions,
   type SandboxInstance,
@@ -40,6 +50,7 @@ interface WorldsOptionsModalProps {
   initialTab?: InstanceModalTab;
   onClose?: () => void;
   embedded?: boolean;
+  onConnectServer?: (serverIp: string) => void;
 }
 
 function formatLastPlayed(ms: number): string {
@@ -58,6 +69,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   initialTab = "worlds",
   onClose,
   embedded = false,
+  onConnectServer,
 }) => {
   const [tab, setTab] = useState<InstanceModalTab>(initialTab);
 
@@ -71,6 +83,10 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   const [servers, setServers] = useState<SavedServerEntry[]>([]);
   const [pings, setPings] = useState<Record<string, ServerPingResult>>({});
   const [customPingAddr, setCustomPingAddr] = useState("");
+  const [serverNameDraft, setServerNameDraft] = useState("");
+  const [serverIpDraft, setServerIpDraft] = useState("");
+  const [serverTexturesDraft, setServerTexturesDraft] = useState<"prompt" | "yes" | "no">("prompt");
+  const [editingServerIdx, setEditingServerIdx] = useState<number | null>(null);
   const [exportDest, setExportDest] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -130,6 +146,108 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     try {
       const res = await pingServerSlp(clean);
       setPings((prev) => ({ ...prev, [clean]: res }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetServerForm = () => {
+    setServerNameDraft("");
+    setServerIpDraft("");
+    setServerTexturesDraft("prompt");
+    setEditingServerIdx(null);
+  };
+
+  const texturesDraftToBool = (mode: "prompt" | "yes" | "no"): boolean | null => {
+    if (mode === "yes") return true;
+    if (mode === "no") return false;
+    return null;
+  };
+
+  const handleSaveServerForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    try {
+      const accept = texturesDraftToBool(serverTexturesDraft);
+      const updated =
+        editingServerIdx !== null
+          ? await updateInstanceServer(
+              instance.folderName,
+              editingServerIdx,
+              serverNameDraft,
+              serverIpDraft,
+              accept
+            )
+          : await addInstanceServer(instance.folderName, serverNameDraft, serverIpDraft, accept);
+      setServers(updated);
+      setMsg({
+        ok: true,
+        text:
+          editingServerIdx !== null
+            ? "Servidor actualizado en servers.dat (backup .bak creado)."
+            : "Servidor añadido a servers.dat (backup .bak creado si ya existía).",
+      });
+      resetServerForm();
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleQuickSaveFromPing = async (addr: string, ping?: ServerPingResult) => {
+    const cleanIp = addr.trim();
+    if (!cleanIp) return;
+    const defaultName = (ping?.motd?.split(/\r?\n/)[0]?.trim() || ping?.host || cleanIp).slice(0, 48);
+    setBusy(true);
+    setMsg(null);
+    try {
+      const updated = await addInstanceServer(instance.folderName, defaultName, cleanIp, null);
+      setServers(updated);
+      setMsg({ ok: true, text: `Guardado "${defaultName}" (${cleanIp}) en servers.dat.` });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleStartEditServer = (idx: number, srv: SavedServerEntry) => {
+    setEditingServerIdx(idx);
+    setServerNameDraft(srv.name);
+    setServerIpDraft(srv.ip);
+    setServerTexturesDraft(
+      srv.acceptTextures === true ? "yes" : srv.acceptTextures === false ? "no" : "prompt"
+    );
+  };
+
+  const handleDeleteServer = async (idx: number, srv: SavedServerEntry) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const updated = await deleteInstanceServer(instance.folderName, idx);
+      setServers(updated);
+      if (editingServerIdx === idx) resetServerForm();
+      setMsg({ ok: true, text: `Eliminado "${srv.name}" de servers.dat.` });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleMoveServer = async (fromIdx: number, toIdx: number) => {
+    if (toIdx < 0 || toIdx >= servers.length) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const updated = await reorderInstanceServers(instance.folderName, fromIdx, toIdx);
+      setServers(updated);
+      if (editingServerIdx === fromIdx) setEditingServerIdx(toIdx);
+      else if (editingServerIdx === toIdx) setEditingServerIdx(fromIdx);
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -663,34 +781,115 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
             </form>
 
             {pings[customPingAddr.trim()] && (
-              <div className="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-xs">
-                {(() => {
-                  const p = pings[customPingAddr.trim()];
-                  return p.online
-                    ? `ONLINE · ${p.host}:${p.port} · ${p.latencyMs} ms · ${p.playersOnline ?? 0}/${p.playersMax ?? 0} · ${p.versionName ?? "?"} ${p.motd ? `— ${p.motd}` : ""}`
-                    : `OFFLINE · ${p.error ?? "Sin respuesta"}`;
-                })()}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-xs">
+                <span className="min-w-0 flex-1">
+                  {(() => {
+                    const p = pings[customPingAddr.trim()];
+                    return p.online
+                      ? `ONLINE · ${p.host}:${p.port} · ${p.latencyMs} ms · ${p.playersOnline ?? 0}/${p.playersMax ?? 0} · ${p.versionName ?? "?"} ${p.motd ? `— ${p.motd}` : ""}`
+                      : `OFFLINE · ${p.error ?? "Sin respuesta"}`;
+                  })()}
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void handleQuickSaveFromPing(
+                      customPingAddr.trim(),
+                      pings[customPingAddr.trim()]
+                    )
+                  }
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  <Plus className="h-3 w-3" />
+                  Guardar en lista
+                </button>
               </div>
             )}
 
+            {/* Formulario Añadir / Editar servidor en servers.dat */}
+            <form
+              onSubmit={(e) => void handleSaveServerForm(e)}
+              className="grid grid-cols-1 gap-2 rounded-2xl border border-white/10 bg-black/25 p-3 md:grid-cols-12"
+            >
+              <input
+                type="text"
+                required
+                value={serverNameDraft}
+                onChange={(e) => setServerNameDraft(e.target.value)}
+                placeholder="Nombre (ej. Hypixel)"
+                aria-label="Nombre del servidor"
+                className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none md:col-span-3"
+              />
+              <input
+                type="text"
+                required
+                value={serverIpDraft}
+                onChange={(e) => setServerIpDraft(e.target.value)}
+                placeholder="IP o dominio (ej. mc.hypixel.net)"
+                aria-label="Dirección IP del servidor"
+                className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none md:col-span-4"
+              />
+              <select
+                value={serverTexturesDraft}
+                onChange={(e) =>
+                  setServerTexturesDraft(e.target.value as "prompt" | "yes" | "no")
+                }
+                aria-label="Paquetes de recursos del servidor"
+                className="cursor-pointer rounded-xl border border-white/10 bg-black/45 px-2.5 py-2 text-xs text-white focus:border-violet-400 focus:outline-none md:col-span-2"
+              >
+                <option value="prompt" className="bg-[#0b0d1d]">Texturas: Preguntar</option>
+                <option value="yes" className="bg-[#0b0d1d]">Texturas: Aceptar</option>
+                <option value="no" className="bg-[#0b0d1d]">Texturas: Rechazar</option>
+              </select>
+              <div className="flex gap-1.5 md:col-span-3">
+                <button
+                  type="submit"
+                  disabled={busy || !serverNameDraft.trim() || !serverIpDraft.trim()}
+                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl bg-violet-600 px-3 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                >
+                  {editingServerIdx !== null ? (
+                    <>
+                      <Save className="h-3.5 w-3.5" />
+                      Guardar
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-3.5 w-3.5" />
+                      Añadir
+                    </>
+                  )}
+                </button>
+                {editingServerIdx !== null && (
+                  <button
+                    type="button"
+                    onClick={resetServerForm}
+                    className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-2.5 py-2 text-xs text-slate-200 hover:bg-white/15"
+                  >
+                    Cancelar
+                  </button>
+                )}
+              </div>
+            </form>
+
             {servers.length === 0 ? (
-              <div className="flex min-h-[300px] flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/15 bg-black/20 px-6 py-12 text-center">
+              <div className="flex min-h-[240px] flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/15 bg-black/20 px-6 py-10 text-center">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-violet-400/30 bg-violet-500/15 shadow-[0_0_28px_rgba(139,92,246,0.22)]">
                   <Server className="h-8 w-8 text-violet-300" />
                 </div>
                 <div className="space-y-1">
                   <h3 className="text-base font-bold text-white">Sin servidores guardados</h3>
                   <p className="max-w-sm text-xs text-slate-400">
-                    Esta instancia aún no tiene entradas en <code>servers.dat</code>. Añade servidores desde Minecraft o consulta cualquier dirección con el ping SLP manual de arriba.
+                    Añade servidores desde el formulario de arriba o guárdalos rápido desde el ping SLP manual en <code>servers.dat</code>.
                   </p>
                 </div>
               </div>
             ) : (
-              servers.map((srv) => {
+              servers.map((srv, idx) => {
                 const p = pings[srv.ip];
                 return (
                   <div
-                    key={`${srv.name}-${srv.ip}`}
+                    key={`${idx}-${srv.name}-${srv.ip}`}
                     className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-black/30 p-3.5"
                   >
                     {(p?.favicon || srv.iconDataUrl) ? (
@@ -708,6 +907,11 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate font-bold text-white">{srv.name}</span>
                         <code className="text-[10px] text-slate-400">{srv.ip}</code>
+                        {srv.acceptTextures !== null && srv.acceptTextures !== undefined && (
+                          <span className="rounded bg-white/8 px-1.5 py-0.5 text-[9px] text-slate-300">
+                            {srv.acceptTextures ? "Texturas ✓" : "Texturas ✕"}
+                          </span>
+                        )}
                         {p && (
                           <span
                             className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
@@ -726,15 +930,68 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                           : p?.error || "Pulsa Ping para consultar estado SLP."}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handlePing(srv.ip)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      Ping
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {onConnectServer && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onConnectServer(srv.ip)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                        >
+                          <Play className="h-3 w-3 fill-white" />
+                          Entrar ahora
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handlePing(srv.ip)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        Ping
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || idx === 0}
+                        title="Subir"
+                        aria-label={`Subir ${srv.name}`}
+                        onClick={() => void handleMoveServer(idx, idx - 1)}
+                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <ArrowUp className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || idx === servers.length - 1}
+                        title="Bajar"
+                        aria-label={`Bajar ${srv.name}`}
+                        onClick={() => void handleMoveServer(idx, idx + 1)}
+                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <ArrowDown className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        title="Editar"
+                        aria-label={`Editar ${srv.name}`}
+                        onClick={() => handleStartEditServer(idx, srv)}
+                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:border-sky-400/40 hover:text-sky-200 disabled:opacity-50"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        title="Eliminar"
+                        aria-label={`Eliminar ${srv.name}`}
+                        onClick={() => void handleDeleteServer(idx, srv)}
+                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-400 hover:border-rose-400/40 hover:text-rose-300 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
                 );
               })

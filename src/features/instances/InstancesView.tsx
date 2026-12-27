@@ -50,7 +50,11 @@ interface InstancesViewProps {
   selectedInstanceFolder: string | null;
   onSelectInstance: (folderName: string) => void;
   onRefreshBootstrap: () => Promise<void>;
-  onLaunchGame: (versionId: string, instanceFolder: string | null) => Promise<void>;
+  onLaunchGame: (
+    versionId: string,
+    instanceFolder: string | null,
+    connectServer?: string | null
+  ) => Promise<void>;
   onStopGame: () => Promise<void>;
   isGameRunning: boolean;
   isPreparing: boolean;
@@ -975,6 +979,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
         <WorldsOptionsModal
           instance={worldsInstance}
           onClose={() => setWorldsInstance(null)}
+          onConnectServer={(serverIp) => {
+            const target = worldsInstance;
+            setWorldsInstance(null);
+            void onLaunchGame(target.mcVersion, target.folderName, serverIp);
+          }}
         />
       )}
     </div>

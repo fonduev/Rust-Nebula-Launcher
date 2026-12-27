@@ -238,6 +238,7 @@ export interface SavedServerEntry {
   name: string;
   ip: string;
   acceptTextures?: boolean | null;
+  hidden?: boolean | null;
   iconDataUrl?: string | null;
 }
 
@@ -556,6 +557,7 @@ export interface LaunchGameRequest {
   width?: number | null;
   height?: number | null;
   tzOffsetMinutes?: number | null;
+  connectServer?: string | null;
 }
 
 export interface LaunchStartedResponse {
@@ -902,6 +904,58 @@ export async function listInstanceServers(instanceFolder: string): Promise<Saved
 
 export async function pingServerSlp(addr: string): Promise<ServerPingResult> {
   return invoke<ServerPingResult>("ping_server_slp_cmd", { addr });
+}
+
+export async function addInstanceServer(
+  instanceFolder: string,
+  name: string,
+  ip: string,
+  acceptTextures: boolean | null
+): Promise<SavedServerEntry[]> {
+  return invoke<SavedServerEntry[]>("add_instance_server_cmd", {
+    instanceFolder,
+    name,
+    ip,
+    acceptTextures,
+  });
+}
+
+export async function updateInstanceServer(
+  instanceFolder: string,
+  index: number,
+  name: string,
+  ip: string,
+  acceptTextures: boolean | null
+): Promise<SavedServerEntry[]> {
+  return invoke<SavedServerEntry[]>("update_instance_server_cmd", {
+    instanceFolder,
+    index,
+    name,
+    ip,
+    acceptTextures,
+  });
+}
+
+export async function deleteInstanceServer(
+  instanceFolder: string,
+  index: number
+): Promise<SavedServerEntry[]> {
+  return invoke<SavedServerEntry[]>("delete_instance_server_cmd", {
+    instanceFolder,
+    index,
+  });
+}
+
+export async function reorderInstanceServers(
+  instanceFolder: string,
+  fromIndex: number,
+  toIndex: number
+): Promise<SavedServerEntry[]> {
+  return invoke<SavedServerEntry[]>("reorder_instance_servers_cmd", {
+    instanceFolder,
+    fromIndex,
+    toIndex,
+  });
 }
 
 export async function validateSkinPng(dataBase64: string): Promise<[number, number]> {

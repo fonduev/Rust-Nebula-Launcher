@@ -6,6 +6,7 @@ use crate::core::java::{check_java_compatibility, detect_installed_javas_with_da
 use crate::core::loaders::ensure_loader_profile_json;
 use crate::core::manifest::{expand_argument_values, substitute_vars, validate_version_id};
 use crate::core::migration::load_launcher_config;
+use crate::core::servers::split_host_port;
 use crate::core::stats::record_game_session;
 use crate::core::supabase::{
     ensure_skin_agent_jar, format_uuid_with_dashes, resolve_nebula_launch_profile,
@@ -52,6 +53,8 @@ pub struct LaunchGameRequest {
     pub height: Option<u32>,
     #[serde(default)]
     pub tz_offset_minutes: Option<i32>,
+    #[serde(default)]
+    pub connect_server: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -249,6 +252,34 @@ fn emit_state(
     );
 }
 
+pub fn validate_connect_server(addr: &str) -> Result<(String, u16), String> {
+    let trimmed = addr.trim();
+    if trimmed.is_empty()
+        || trimmed.starts_with('-')
+        || trimmed.contains('\0')
+        || trimmed.chars().any(|c| c.is_whitespace())
+    {
+        return Err(format!("Dirección de conexión directa inválida: '{addr}'"));
+    }
+    let (host, port) = split_host_port(trimmed)?;
+    if host.is_empty() || host.starts_with('-') {
+        return Err(format!("Host de conexión directa inválido: '{addr}'"));
+    }
+    Ok((host, port))
+}
+
+fn supports_quick_play_multiplayer(meta: &crate::core::manifest::VersionMetadata) -> bool {
+    meta.arguments
+        .as_ref()
+        .map(|arg_block| {
+            arg_block
+                .game
+                .iter()
+                .any(|v| v.to_string().contains("is_quick_play_multiplayer"))
+        })
+        .unwrap_or(false)
+}
+
 pub fn build_game_command_args(
     meta: &crate::core::manifest::VersionMetadata,
     mc_dir: &Path,
@@ -262,6 +293,7 @@ pub fn build_game_command_args(
     extra_jvm_flags: &[String],
     width: Option<u32>,
     height: Option<u32>,
+    connect_server: Option<&(String, u16)>,
 ) -> Vec<String> {
     let cp_joined = classpath
         .iter()
@@ -274,6 +306,10 @@ pub fn build_game_command_args(
     features.insert("has_custom_resolution".to_string(), has_res);
     features.insert("is_demo_user".to_string(), false);
     features.insert("has_quick_plays_support".to_string(), false);
+    let use_quick_play_mp = connect_server.is_some() && supports_quick_play_multiplayer(meta);
+    if use_quick_play_mp {
+        features.insert("is_quick_play_multiplayer".to_string(), true);
+    }
 
     let mut vars = HashMap::new();
     vars.insert("auth_player_name".to_string(), auth.username.clone());
@@ -317,6 +353,16 @@ pub fn build_game_command_args(
     if let (Some(w), Some(h)) = (width, height) {
         vars.insert("resolution_width".to_string(), w.to_string());
         vars.insert("resolution_height".to_string(), h.to_string());
+    }
+    if use_quick_play_mp {
+        if let Some((host, port)) = connect_server {
+            let target = if *port == 25565 {
+                host.clone()
+            } else {
+                format!("{host}:{port}")
+            };
+            vars.insert("quickPlayMultiplayer".to_string(), target);
+        }
     }
 
     let clamped_ram = ram_mb.clamp(512, 32768);
@@ -366,6 +412,15 @@ pub fn build_game_command_args(
     } else if let Some(legacy_args) = &meta.minecraft_arguments {
         for token in legacy_args.split_whitespace() {
             args.push(substitute_vars(token, &vars));
+        }
+    }
+
+    if let Some((host, port)) = connect_server {
+        if !use_quick_play_mp {
+            args.push("--server".to_string());
+            args.push(host.clone());
+            args.push("--port".to_string());
+            args.push(port.to_string());
         }
     }
 
@@ -651,6 +706,11 @@ pub async fn launch_game_flow(
         }
     }
 
+    let connect_target = match req.connect_server.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(addr) => Some(validate_connect_server(addr)?),
+        None => None,
+    };
+
     let launch_args = build_game_command_args(
         &prepared.version_meta,
         &mc_dir,
@@ -664,7 +724,23 @@ pub async fn launch_game_flow(
         &extra_jvm_flags,
         req.width,
         req.height,
+        connect_target.as_ref(),
     );
+
+    if let Some((ref host, port)) = connect_target {
+        let mode = if supports_quick_play_multiplayer(&prepared.version_meta) {
+            "--quickPlayMultiplayer"
+        } else {
+            "--server/--port"
+        };
+        emit_log(
+            &app,
+            &run_id,
+            &effective_version_id,
+            "system",
+            format!("Conexión directa al servidor {host}:{port} ({mode})"),
+        );
+    }
 
     emit_log(
         &app,
@@ -1106,5 +1182,95 @@ mod tests {
         assert!(validate_offline_username("").is_err());
         assert!(validate_offline_username("NameTooLong1234567").is_err());
         assert!(validate_offline_username("bad name!").is_err());
+    }
+
+    #[test]
+    fn validates_direct_connect_server_and_emits_right_flag() {
+        assert_eq!(
+            validate_connect_server("mc.hypixel.net").unwrap(),
+            ("mc.hypixel.net".to_string(), 25565)
+        );
+        assert_eq!(
+            validate_connect_server("play.example.org:25566").unwrap(),
+            ("play.example.org".to_string(), 25566)
+        );
+        assert!(validate_connect_server("--evil").is_err());
+        assert!(validate_connect_server("a b").is_err());
+        assert!(validate_connect_server("").is_err());
+
+        let auth = ResolvedAuthParams {
+            username: "Neb".into(),
+            uuid_hex: "0".repeat(32),
+            access_token: "0".into(),
+            xuid: "0".into(),
+            client_id: "0".into(),
+            user_type: "legacy".into(),
+        };
+        let target = ("mc.hypixel.net".to_string(), 25565u16);
+
+        // Modern 1.20+ metadata -> --quickPlayMultiplayer
+        let modern_meta: crate::core::manifest::VersionMetadata = serde_json::from_str(
+            r#"{
+                "id": "1.21.1",
+                "mainClass": "net.minecraft.client.main.Main",
+                "libraries": [],
+                "arguments": {
+                    "jvm": [],
+                    "game": [
+                        "--username", "${auth_player_name}",
+                        {"rules":[{"action":"allow","features":{"is_quick_play_multiplayer":true}}],"value":["--quickPlayMultiplayer","${quickPlayMultiplayer}"]}
+                    ]
+                }
+            }"#,
+        )
+        .unwrap();
+        let modern_args = build_game_command_args(
+            &modern_meta,
+            Path::new("C:/mc"),
+            Path::new("C:/inst"),
+            Path::new("C:/nat"),
+            &[],
+            None,
+            "17",
+            &auth,
+            2048,
+            &[],
+            None,
+            None,
+            Some(&target),
+        );
+        let qpm_idx = modern_args.iter().position(|a| a == "--quickPlayMultiplayer").unwrap();
+        assert_eq!(modern_args[qpm_idx + 1], "mc.hypixel.net");
+        assert!(!modern_args.contains(&"--server".to_string()));
+
+        // Legacy <=1.19 metadata -> --server / --port
+        let legacy_meta: crate::core::manifest::VersionMetadata = serde_json::from_str(
+            r#"{
+                "id": "1.16.5",
+                "mainClass": "net.minecraft.client.main.Main",
+                "libraries": [],
+                "minecraftArguments": "--username ${auth_player_name}"
+            }"#,
+        )
+        .unwrap();
+        let legacy_args = build_game_command_args(
+            &legacy_meta,
+            Path::new("C:/mc"),
+            Path::new("C:/inst"),
+            Path::new("C:/nat"),
+            &[],
+            None,
+            "1.16",
+            &auth,
+            2048,
+            &[],
+            None,
+            None,
+            Some(&("play.example.org".to_string(), 25566)),
+        );
+        let s_idx = legacy_args.iter().position(|a| a == "--server").unwrap();
+        let p_idx = legacy_args.iter().position(|a| a == "--port").unwrap();
+        assert_eq!(legacy_args[s_idx + 1], "play.example.org");
+        assert_eq!(legacy_args[p_idx + 1], "25566");
     }
 }

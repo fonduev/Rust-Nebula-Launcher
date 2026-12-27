@@ -39,7 +39,9 @@ use crate::core::screenshots::{
     copy_screenshot_to_clipboard, list_screenshots, upload_screenshot_catbox, ScreenshotEntry,
 };
 use crate::core::servers::{
-    list_instance_servers, ping_server_slp, SavedServerEntry, ServerPingResult,
+    add_instance_server, delete_instance_server, list_instance_servers, ping_server_slp,
+    reorder_instance_servers, save_instance_servers, update_instance_server, SavedServerEntry,
+    ServerPingResult,
 };
 use crate::core::skins::{
     fetch_player_skin_from_mojang, save_local_skin_png, upload_skin_to_mojang,
@@ -524,6 +526,57 @@ pub fn list_instance_servers_cmd(
 #[tauri::command]
 pub async fn ping_server_slp_cmd(addr: String) -> Result<ServerPingResult, String> {
     Ok(ping_server_slp(&addr).await)
+}
+
+#[tauri::command]
+pub fn save_instance_servers_cmd(
+    instance_folder: String,
+    servers: Vec<SavedServerEntry>,
+) -> Result<Vec<SavedServerEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    save_instance_servers(&mc_dir, &instance_folder, &servers)
+}
+
+#[tauri::command]
+pub fn add_instance_server_cmd(
+    instance_folder: String,
+    name: String,
+    ip: String,
+    accept_textures: Option<bool>,
+) -> Result<Vec<SavedServerEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    add_instance_server(&mc_dir, &instance_folder, &name, &ip, accept_textures)
+}
+
+#[tauri::command]
+pub fn update_instance_server_cmd(
+    instance_folder: String,
+    index: usize,
+    name: String,
+    ip: String,
+    accept_textures: Option<bool>,
+) -> Result<Vec<SavedServerEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    update_instance_server(&mc_dir, &instance_folder, index, &name, &ip, accept_textures)
+}
+
+#[tauri::command]
+pub fn delete_instance_server_cmd(
+    instance_folder: String,
+    index: usize,
+) -> Result<Vec<SavedServerEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    delete_instance_server(&mc_dir, &instance_folder, index)
+}
+
+#[tauri::command]
+pub fn reorder_instance_servers_cmd(
+    instance_folder: String,
+    from_index: usize,
+    to_index: usize,
+) -> Result<Vec<SavedServerEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    reorder_instance_servers(&mc_dir, &instance_folder, from_index, to_index)
 }
 
 #[tauri::command]

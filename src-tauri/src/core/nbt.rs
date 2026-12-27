@@ -207,6 +207,108 @@ pub fn decode_nbt_root(raw_bytes: &[u8]) -> Result<NbtTag, String> {
     cur.read_payload(10, 0)
 }
 
+fn write_nbt_str(out: &mut Vec<u8>, s: &str) -> Result<(), String> {
+    let bytes = s.as_bytes();
+    if bytes.len() > u16::MAX as usize {
+        return Err(format!(
+            "Cadena NBT demasiado larga ({} bytes, máx. {}).",
+            bytes.len(),
+            u16::MAX
+        ));
+    }
+    out.extend_from_slice(&(bytes.len() as u16).to_be_bytes());
+    out.extend_from_slice(bytes);
+    Ok(())
+}
+
+fn nbt_tag_id(tag: &NbtTag) -> u8 {
+    match tag {
+        NbtTag::Byte(_) => 1,
+        NbtTag::Short(_) => 2,
+        NbtTag::Int(_) => 3,
+        NbtTag::Long(_) => 4,
+        NbtTag::Float(_) => 5,
+        NbtTag::Double(_) => 6,
+        NbtTag::ByteArray(_) => 7,
+        NbtTag::String(_) => 8,
+        NbtTag::List(_) => 9,
+        NbtTag::Compound(_) => 10,
+        NbtTag::IntArray(_) => 11,
+        NbtTag::LongArray(_) => 12,
+    }
+}
+
+fn write_nbt_payload(out: &mut Vec<u8>, tag: &NbtTag, depth: usize) -> Result<(), String> {
+    if depth > MAX_NBT_DEPTH {
+        return Err("Profundidad máxima NBT excedida al serializar.".to_string());
+    }
+    match tag {
+        NbtTag::Byte(v) => out.push(*v as u8),
+        NbtTag::Short(v) => out.extend_from_slice(&v.to_be_bytes()),
+        NbtTag::Int(v) => out.extend_from_slice(&v.to_be_bytes()),
+        NbtTag::Long(v) => out.extend_from_slice(&v.to_be_bytes()),
+        NbtTag::Float(v) => out.extend_from_slice(&v.to_be_bytes()),
+        NbtTag::Double(v) => out.extend_from_slice(&v.to_be_bytes()),
+        NbtTag::ByteArray(arr) => {
+            out.extend_from_slice(&(arr.len() as i32).to_be_bytes());
+            out.extend_from_slice(arr);
+        }
+        NbtTag::String(s) => write_nbt_str(out, s)?,
+        NbtTag::List(items) => {
+            if items.is_empty() {
+                out.push(0); // TAG_End para listas vacías (convención de Minecraft)
+                out.extend_from_slice(&0i32.to_be_bytes());
+            } else {
+                let elem_id = nbt_tag_id(&items[0]);
+                out.push(elem_id);
+                out.extend_from_slice(&(items.len() as i32).to_be_bytes());
+                for item in items {
+                    if nbt_tag_id(item) != elem_id {
+                        return Err("Lista NBT inválida: contiene tipos mezclados.".to_string());
+                    }
+                    write_nbt_payload(out, item, depth + 1)?;
+                }
+            }
+        }
+        NbtTag::Compound(map) => {
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort();
+            for key in keys {
+                let val = &map[key];
+                out.push(nbt_tag_id(val));
+                write_nbt_str(out, key)?;
+                write_nbt_payload(out, val, depth + 1)?;
+            }
+            out.push(0); // TAG_End
+        }
+        NbtTag::IntArray(arr) => {
+            out.extend_from_slice(&(arr.len() as i32).to_be_bytes());
+            for v in arr {
+                out.extend_from_slice(&v.to_be_bytes());
+            }
+        }
+        NbtTag::LongArray(arr) => {
+            out.extend_from_slice(&(arr.len() as i32).to_be_bytes());
+            for v in arr {
+                out.extend_from_slice(&v.to_be_bytes());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Serializa un Compound raíz a NBT binario big-endian sin comprimir (formato de `servers.dat`).
+pub fn encode_nbt_root(root_name: &str, root: &NbtTag) -> Result<Vec<u8>, String> {
+    if !matches!(root, NbtTag::Compound(_)) {
+        return Err("La raíz NBT para serializar debe ser un Compound.".to_string());
+    }
+    let mut out = Vec::new();
+    out.push(10);
+    write_nbt_str(&mut out, root_name)?;
+    write_nbt_payload(&mut out, root, 0)?;
+    Ok(out)
+}
+
 pub fn parse_level_dat(raw_bytes: &[u8]) -> Result<LevelDatSummary, String> {
     let root = decode_nbt_root(raw_bytes)?;
     let NbtTag::Compound(root_map) = root else {

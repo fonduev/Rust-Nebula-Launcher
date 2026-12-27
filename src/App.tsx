@@ -336,8 +336,13 @@ export function App() {
 
   const canLaunchNow = true;
 
-  const handleLaunchGame = useCallback(async (versionId: string, instanceFolder: string | null) => {
-    setLaunchError(null);
+  const handleLaunchGame = useCallback(
+    async (
+      versionId: string,
+      instanceFolder: string | null,
+      connectServer?: string | null
+    ) => {
+      setLaunchError(null);
     setCrashReport(null);
     setProgress({
       runId: "pending",
@@ -371,6 +376,7 @@ export function App() {
         account,
         ramMb,
         tzOffsetMinutes: new Date().getTimezoneOffset(),
+        connectServer: connectServer ?? null,
       });
       setSelectedInstanceFolder(res.instanceFolder);
       await refreshBootstrap();
@@ -649,6 +655,14 @@ export function App() {
               instance={activeInstanceForServers}
               initialTab="servers"
               embedded
+              onConnectServer={(serverIp) => {
+                setSelectedInstanceFolder(activeInstanceForServers.folderName);
+                void handleLaunchGame(
+                  activeInstanceForServers.mcVersion,
+                  activeInstanceForServers.folderName,
+                  serverIp
+                );
+              }}
             />
           ) : (
             <div className="relative z-10 flex flex-1 items-center justify-center p-6">
@@ -697,6 +711,12 @@ export function App() {
           instance={homeModalState.instance}
           initialTab={homeModalState.tab}
           onClose={() => setHomeModalState(null)}
+          onConnectServer={(serverIp) => {
+            const target = homeModalState.instance;
+            setHomeModalState(null);
+            setSelectedInstanceFolder(target.folderName);
+            void handleLaunchGame(target.mcVersion, target.folderName, serverIp);
+          }}
         />
       )}
     </div>
