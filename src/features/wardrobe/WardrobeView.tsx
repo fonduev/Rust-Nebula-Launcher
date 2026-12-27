@@ -580,7 +580,8 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
 
       <SkinEditor2DModal
         open={editorOpen}
-        initialSkinUrl={composedUrl}
+        initialSkinUrl={selectedClothingId ? composedUrl : baseSkinUrl}
+        isComposed64={Boolean(selectedClothingId)}
         playerName={activeMicrosoftAccount?.username || activeNebulaAccount?.username || offlineUsername || "Steve"}
         hasNebulaAccount={Boolean(activeNebulaAccount)}
         busy={busy}

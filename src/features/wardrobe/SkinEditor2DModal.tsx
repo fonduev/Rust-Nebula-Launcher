@@ -38,6 +38,7 @@ import {
 interface SkinEditor2DModalProps {
   open: boolean;
   initialSkinUrl: string;
+  isComposed64?: boolean;
   playerName: string;
   hasNebulaAccount: boolean;
   busy: boolean;
@@ -73,6 +74,7 @@ function pixelsToDataUrl(pixels: Uint8ClampedArray, width: number, height: numbe
 export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
   open,
   initialSkinUrl,
+  isComposed64 = false,
   playerName,
   hasNebulaAccount,
   busy,
@@ -335,7 +337,13 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
             <div>
               <h2 className="text-base font-bold text-white">Taller de Skins 2D</h2>
               <p className="text-[11px] text-slate-400">
-                Textura {dims.w}×{dims.h} · {hoverInfo} · Historial {history.past.length}/{MAX_HISTORY_STEPS}
+                Textura {dims.w}×{dims.h}
+                {isComposed64 && (
+                  <span className="ml-1.5 rounded bg-violet-500/25 px-1.5 py-0.5 text-[10px] font-medium text-violet-200">
+                    Editas la versión compuesta 64×64
+                  </span>
+                )}{" "}
+                · {hoverInfo} · Historial {history.past.length}/{MAX_HISTORY_STEPS}
               </p>
             </div>
           </div>
@@ -396,7 +404,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
 
         {/* Cuerpo: Lienzo 2D a la izquierda + Controles y visor 3D a la derecha */}
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-12">
-          <div className="galaxy-scrollbar flex items-start justify-center overflow-auto rounded-2xl border border-white/10 bg-[#060714] p-3 lg:col-span-7">
+          <div className="galaxy-scrollbar flex items-start overflow-auto rounded-2xl border border-white/10 bg-[#060714] p-3 lg:col-span-7">
             <canvas
               ref={canvasRef}
               onMouseDown={(e) => {
@@ -427,7 +435,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
                 strokeStartedRef.current = false;
               }}
               style={{ imageRendering: "pixelated" }}
-              className="cursor-crosshair rounded border border-white/15"
+              className="mx-auto shrink-0 cursor-crosshair rounded border border-white/15"
             />
           </div>
 
