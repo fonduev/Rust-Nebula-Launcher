@@ -188,7 +188,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               <div className="space-y-1.5">
                 <h3 className="text-sm font-bold text-white">5. Pestaña Social</h3>
                 <p className="text-slate-300">
-                  Actualmente la sección <strong>Social</strong> es solo una interfaz de vista previa con datos de ejemplo locales; no tiene backend conectado ni envía mensajes por red.
+                  Si inicias sesión con una <strong>Nebula Account</strong>, la sección <strong>Social</strong> utiliza Supabase (tablas <code>nebula_friendships</code> y <code>nebula_messages</code>, además de Realtime Presence) para amistades, solicitudes, estado en línea y chat de texto en tiempo real.
                 </p>
               </div>
             </>

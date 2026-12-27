@@ -629,7 +629,12 @@ export async function openExternalUrl(url: string): Promise<void> {
     throw new Error(`URL externa rechazada: ${url}`);
   }
   if (isTauriRuntime()) {
-    await openUrl(url);
+    try {
+      await openUrl(url);
+    } catch (err) {
+      console.error("[openExternalUrl] tauri-plugin-opener error:", url, err);
+      throw err;
+    }
   } else {
     window.open(url, "_blank", "noopener,noreferrer");
   }
