@@ -468,13 +468,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           onClick={() =>
                             void handleSelectAccount(isActive ? null : acc.id)
                           }
+                          title={
+                            isActive && acc.accountType === "nebula"
+                              ? "Desactivar como cuenta activa predeterminada"
+                              : undefined
+                          }
                           className={`cursor-pointer rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
                             isActive
                               ? "border border-white/20 bg-white/10 text-white"
                               : "bg-violet-600 text-white hover:bg-violet-500"
                           }`}
                         >
-                          {isActive ? "Usar Offline" : "Seleccionar"}
+                          {isActive
+                            ? acc.accountType === "nebula"
+                              ? `Activa · ${acc.username}`
+                              : "Usar Offline"
+                            : acc.accountType === "nebula"
+                              ? "Usar Nebula Account"
+                              : "Seleccionar"}
                         </button>
                       )}
                       <button
