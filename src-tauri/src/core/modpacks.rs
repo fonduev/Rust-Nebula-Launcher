@@ -1149,6 +1149,97 @@ pub async fn quarantine_instance_mod(
     Ok(dst.to_string_lossy().replace('\\', "/"))
 }
 
+pub async fn list_quarantined_mods(
+    mc_dir: &Path,
+    instance_folder: &str,
+) -> Result<Vec<InstalledModEntry>, String> {
+    let safe_folder = validate_instance_folder(instance_folder)?;
+    let q_dir = mc_dir
+        .join("instances")
+        .join(&safe_folder)
+        .join("mods")
+        .join(".quarantine");
+    if !q_dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut rd = fs::read_dir(&q_dir)
+        .await
+        .map_err(|e| format!("Error leyendo mods/.quarantine/: {e}"))?;
+    let mut out = Vec::new();
+    while let Ok(Some(entry)) = rd.next_entry().await {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !name.ends_with(".jar") && !name.ends_with(".jar.disabled") {
+            continue;
+        }
+        let size_bytes = entry.metadata().await.map(|m| m.len()).unwrap_or(0);
+        let sha1 = fs::read(&p)
+            .await
+            .map(|b| compute_sha1_bytes(&b))
+            .unwrap_or_default();
+        out.push(InstalledModEntry {
+            filename: name,
+            enabled: false,
+            size_bytes,
+            sha1,
+        });
+    }
+    out.sort_by(|a, b| a.filename.to_lowercase().cmp(&b.filename.to_lowercase()));
+    Ok(out)
+}
+
+pub async fn restore_quarantined_mod(
+    mc_dir: &Path,
+    instance_folder: &str,
+    filename: &str,
+) -> Result<InstalledModEntry, String> {
+    let safe_folder = validate_instance_folder(instance_folder)?;
+    let safe_file = validate_mod_filename(filename)?;
+    let mods_dir = mc_dir.join("instances").join(&safe_folder).join("mods");
+    let src = mods_dir.join(".quarantine").join(&safe_file);
+    if !src.is_file() {
+        return Err(format!("No existe '{safe_file}' en cuarentena."));
+    }
+    let dst = mods_dir.join(&safe_file);
+    if dst.exists() {
+        return Err(format!("Ya existe un mod llamado '{safe_file}' en mods/."));
+    }
+    fs::rename(&src, &dst)
+        .await
+        .map_err(|e| format!("Error restaurando mod desde cuarentena: {e}"))?;
+    let bytes = fs::read(&dst).await.unwrap_or_default();
+    Ok(InstalledModEntry {
+        filename: safe_file.clone(),
+        enabled: safe_file.ends_with(".jar"),
+        size_bytes: bytes.len() as u64,
+        sha1: compute_sha1_bytes(&bytes),
+    })
+}
+
+pub async fn delete_quarantined_mod(
+    mc_dir: &Path,
+    instance_folder: &str,
+    filename: &str,
+) -> Result<(), String> {
+    let safe_folder = validate_instance_folder(instance_folder)?;
+    let safe_file = validate_mod_filename(filename)?;
+    let path = mc_dir
+        .join("instances")
+        .join(&safe_folder)
+        .join("mods")
+        .join(".quarantine")
+        .join(&safe_file);
+    if !path.is_file() {
+        return Err(format!("No existe '{safe_file}' en cuarentena."));
+    }
+    fs::remove_file(&path)
+        .await
+        .map_err(|e| format!("Error eliminando mod en cuarentena: {e}"))
+}
+
 pub async fn delete_instance_mod(
     mc_dir: &Path,
     instance_folder: &str,
@@ -1243,6 +1334,20 @@ mod tests {
         assert_eq!(res.pending_proxy_cf_files, 1);
         assert!(sandbox.join("instances/TestCF/config/jei.toml").is_file());
         assert!(sandbox.join("instances/TestCF/mods/bundled.jar").is_file());
+
+        // Cuarentena: mover -> listar -> restaurar -> cuarentena -> eliminar definitivo
+        let q_path = rt
+            .block_on(quarantine_instance_mod(&sandbox, "TestCF", "bundled.jar"))
+            .unwrap();
+        assert!(Path::new(&q_path).is_file());
+        let q_list = rt.block_on(list_quarantined_mods(&sandbox, "TestCF")).unwrap();
+        assert_eq!(q_list.len(), 1);
+        assert_eq!(q_list[0].filename, "bundled.jar");
+        rt.block_on(restore_quarantined_mod(&sandbox, "TestCF", "bundled.jar")).unwrap();
+        assert!(sandbox.join("instances/TestCF/mods/bundled.jar").is_file());
+        rt.block_on(quarantine_instance_mod(&sandbox, "TestCF", "bundled.jar")).unwrap();
+        rt.block_on(delete_quarantined_mod(&sandbox, "TestCF", "bundled.jar")).unwrap();
+        assert!(rt.block_on(list_quarantined_mods(&sandbox, "TestCF")).unwrap().is_empty());
 
         let _ = std::fs::remove_dir_all(&sandbox);
     }

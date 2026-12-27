@@ -460,6 +460,8 @@ export interface SandboxInstance {
   javaPath?: string | null;
   requiredJavaMajor: number;
   customBannerUrl?: string | null;
+  customIconUrl?: string | null;
+  description?: string | null;
 }
 
 export interface LocalVersionSummary {
@@ -1229,4 +1231,36 @@ export async function installFabricFpsBoost(
   instanceFolder: string
 ): Promise<FabricPackInstallReport> {
   return invoke<FabricPackInstallReport>("install_fabric_fps_boost_cmd", { instanceFolder });
+}
+
+export async function listQuarantinedMods(instanceFolder: string): Promise<InstalledModEntry[]> {
+  return invoke<InstalledModEntry[]>("list_quarantined_mods_cmd", { instanceFolder });
+}
+
+export async function restoreQuarantinedMod(
+  instanceFolder: string,
+  filename: string
+): Promise<InstalledModEntry> {
+  return invoke<InstalledModEntry>("restore_quarantined_mod_cmd", { instanceFolder, filename });
+}
+
+export async function deleteQuarantinedMod(
+  instanceFolder: string,
+  filename: string
+): Promise<void> {
+  return invoke<void>("delete_quarantined_mod_cmd", { instanceFolder, filename });
+}
+
+export async function updateInstanceAppearance(params: {
+  instanceFolder: string;
+  description?: string | null;
+  bannerInput?: string | null;
+  iconInput?: string | null;
+}): Promise<SandboxInstance> {
+  return invoke<SandboxInstance>("update_instance_appearance_cmd", {
+    instanceFolder: params.instanceFolder,
+    description: params.description ?? null,
+    bannerInput: params.bannerInput ?? null,
+    iconInput: params.iconInput ?? null,
+  });
 }

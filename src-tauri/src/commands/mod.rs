@@ -23,10 +23,11 @@ use crate::core::migration::{
     ElectronMigrationResult, ElectronMigrationStatus, LauncherConfig,
 };
 use crate::core::modpacks::{
-    delete_instance_in_sandbox, delete_instance_mod, export_instance_zip, generate_share_code,
-    import_local_modpack_bytes, import_local_modpack_path, install_modrinth_modpack,
-    list_instance_mods, quarantine_instance_mod, redeem_share_code, toggle_instance_mod,
-    ExportInstanceZipResult, InstalledModEntry, ModpackImportResult, ShareCodeResult,
+    delete_instance_in_sandbox, delete_instance_mod, delete_quarantined_mod, export_instance_zip,
+    generate_share_code, import_local_modpack_bytes, import_local_modpack_path,
+    install_modrinth_modpack, list_instance_mods, list_quarantined_mods, quarantine_instance_mod,
+    redeem_share_code, restore_quarantined_mod, toggle_instance_mod, ExportInstanceZipResult,
+    InstalledModEntry, ModpackImportResult, ShareCodeResult,
 };
 use crate::core::modrinth::{
     get_modrinth_project_versions, install_modrinth_project_to_instance, search_modrinth,
@@ -473,6 +474,49 @@ pub async fn delete_instance_mod_cmd(
 ) -> Result<(), String> {
     let mc_dir = resolve_sandbox_mc_dir();
     delete_instance_mod(&mc_dir, &instance_folder, &filename).await
+}
+
+#[tauri::command]
+pub async fn list_quarantined_mods_cmd(
+    instance_folder: String,
+) -> Result<Vec<InstalledModEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    list_quarantined_mods(&mc_dir, &instance_folder).await
+}
+
+#[tauri::command]
+pub async fn restore_quarantined_mod_cmd(
+    instance_folder: String,
+    filename: String,
+) -> Result<InstalledModEntry, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    restore_quarantined_mod(&mc_dir, &instance_folder, &filename).await
+}
+
+#[tauri::command]
+pub async fn delete_quarantined_mod_cmd(
+    instance_folder: String,
+    filename: String,
+) -> Result<(), String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    delete_quarantined_mod(&mc_dir, &instance_folder, &filename).await
+}
+
+#[tauri::command]
+pub fn update_instance_appearance_cmd(
+    instance_folder: String,
+    description: Option<String>,
+    banner_input: Option<String>,
+    icon_input: Option<String>,
+) -> Result<SandboxInstance, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    crate::core::update_instance_appearance(
+        &mc_dir,
+        &instance_folder,
+        description.as_deref(),
+        banner_input.as_deref(),
+        icon_input.as_deref(),
+    )
 }
 
 #[tauri::command]

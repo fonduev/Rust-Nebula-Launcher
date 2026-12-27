@@ -18,6 +18,7 @@ import {
   Square,
   Trash2,
   X,
+  Zap,
 } from "lucide-react";
 import { WorldsOptionsModal } from "./WorldsOptionsModal";
 import {
@@ -25,16 +26,21 @@ import {
   createVanillaInstance,
   deleteInstance,
   deleteInstanceMod,
+  deleteQuarantinedMod,
   detectJavas,
   exportInstanceZip,
   fetchLoaderVersions,
   fetchVanillaVersions,
   generateShareCode,
+  installFabricFpsBoost,
   installLoaderInstance,
   listInstanceMods,
+  listQuarantinedMods,
   openInstanceFolder,
   quarantineInstanceMod,
+  restoreQuarantinedMod,
   toggleInstanceMod,
+  updateInstanceAppearance,
   type AppBootstrap,
   type InstalledModEntry,
   type JavaCompatibilityReport,
@@ -90,30 +96,62 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [loadingLoaders, setLoadingLoaders] = useState(false);
   const [loaderError, setLoaderError] = useState<string | null>(null);
   const [instanceNameDraft, setInstanceNameDraft] = useState<string>("");
+  const [instanceDescDraft, setInstanceDescDraft] = useState<string>("");
+  const [instanceBannerDraft, setInstanceBannerDraft] = useState<string>("");
+  const [instanceIconDraft, setInstanceIconDraft] = useState<string>("");
   const [javaReport, setJavaReport] = useState<JavaCompatibilityReport | null>(null);
   const [javas, setJavas] = useState<JavaRuntime[]>(bootstrap.detectedJavas);
   const [creatingInstance, setCreatingInstance] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [managedInstance, setManagedInstance] = useState<SandboxInstance | null>(null);
+  const [manageTab, setManageTab] = useState<"mods" | "quarantine" | "appearance">("mods");
   const [worldsInstance, setWorldsInstance] = useState<SandboxInstance | null>(null);
   const [modsList, setModsList] = useState<InstalledModEntry[]>([]);
+  const [quarantinedList, setQuarantinedList] = useState<InstalledModEntry[]>([]);
+  const [confirmDeleteQuarantined, setConfirmDeleteQuarantined] = useState<string | null>(null);
+  const [editDescDraft, setEditDescDraft] = useState("");
+  const [editBannerDraft, setEditBannerDraft] = useState("");
+  const [editIconDraft, setEditIconDraft] = useState("");
   const [loadingMods, setLoadingMods] = useState(false);
   const [shareResult, setShareResult] = useState<ShareCodeResult | null>(null);
   const [busyManage, setBusyManage] = useState(false);
   const [manageMsg, setManageMsg] = useState<string | null>(null);
 
+  const readImageFileAsDataUrl = (file: File | undefined, cb: (dataUrl: string) => void) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") cb(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const refreshManagedMods = async (folderName: string) => {
+    const [active, q] = await Promise.all([
+      listInstanceMods(folderName),
+      listQuarantinedMods(folderName),
+    ]);
+    setModsList(active);
+    setQuarantinedList(q);
+  };
+
   const openManageModal = async (inst: SandboxInstance) => {
     setManagedInstance(inst);
+    setManageTab("mods");
     setShareResult(null);
     setManageMsg(null);
+    setConfirmDeleteQuarantined(null);
+    setEditDescDraft(inst.description ?? "");
+    setEditBannerDraft("");
+    setEditIconDraft("");
     setLoadingMods(true);
     try {
-      const list = await listInstanceMods(inst.folderName);
-      setModsList(list);
+      await refreshManagedMods(inst.folderName);
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
       setModsList([]);
+      setQuarantinedList([]);
     } finally {
       setLoadingMods(false);
     }
@@ -123,7 +161,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     if (!managedInstance) return;
     try {
       await toggleInstanceMod(managedInstance.folderName, mod.filename);
-      setModsList(await listInstanceMods(managedInstance.folderName));
+      await refreshManagedMods(managedInstance.folderName);
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
     }
@@ -133,8 +171,31 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     if (!managedInstance) return;
     try {
       await quarantineInstanceMod(managedInstance.folderName, mod.filename);
-      setModsList(await listInstanceMods(managedInstance.folderName));
+      await refreshManagedMods(managedInstance.folderName);
       setManageMsg(`"${mod.filename}" movido a mods/.quarantine/.`);
+    } catch (err) {
+      setManageMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleRestoreQuarantined = async (mod: InstalledModEntry) => {
+    if (!managedInstance) return;
+    try {
+      await restoreQuarantinedMod(managedInstance.folderName, mod.filename);
+      await refreshManagedMods(managedInstance.folderName);
+      setManageMsg(`"${mod.filename}" restaurado a mods/.`);
+    } catch (err) {
+      setManageMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleDeleteQuarantinedPermanent = async (mod: InstalledModEntry) => {
+    if (!managedInstance) return;
+    try {
+      await deleteQuarantinedMod(managedInstance.folderName, mod.filename);
+      setConfirmDeleteQuarantined(null);
+      await refreshManagedMods(managedInstance.folderName);
+      setManageMsg(`"${mod.filename}" eliminado definitivamente de cuarentena.`);
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
     }
@@ -144,10 +205,53 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     if (!managedInstance) return;
     try {
       await deleteInstanceMod(managedInstance.folderName, mod.filename);
-      setModsList(await listInstanceMods(managedInstance.folderName));
+      await refreshManagedMods(managedInstance.folderName);
       setManageMsg(`"${mod.filename}" eliminado.`);
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleInstallFpsBoost = async () => {
+    if (!managedInstance) return;
+    setBusyManage(true);
+    setManageMsg(null);
+    try {
+      const report = await installFabricFpsBoost(managedInstance.folderName);
+      await refreshManagedMods(managedInstance.folderName);
+      const parts = [
+        `Instalados: ${report.installed.length}`,
+        report.skipped.length > 0 ? `ya estaban: ${report.skipped.length}` : null,
+        report.warnings.length > 0 ? `avisos: ${report.warnings.join(" | ")}` : null,
+      ].filter(Boolean);
+      setManageMsg(`Pack FPS Boost aplicado (${parts.join(" · ")}).`);
+    } catch (err) {
+      setManageMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyManage(false);
+    }
+  };
+
+  const handleSaveAppearance = async (overrideBanner?: string, overrideIcon?: string) => {
+    if (!managedInstance) return;
+    setBusyManage(true);
+    setManageMsg(null);
+    try {
+      const updated = await updateInstanceAppearance({
+        instanceFolder: managedInstance.folderName,
+        description: editDescDraft,
+        bannerInput: overrideBanner ?? (editBannerDraft.trim() || null),
+        iconInput: overrideIcon ?? (editIconDraft.trim() || null),
+      });
+      setManagedInstance(updated);
+      setEditBannerDraft("");
+      setEditIconDraft("");
+      await onRefreshBootstrap();
+      setManageMsg("Apariencia actualizada en instance.json.");
+    } catch (err) {
+      setManageMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyManage(false);
     }
   };
 
@@ -300,9 +404,20 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           includeFabricOptimizationPack: selectedLoader === "fabric" ? includeFabricOptPack : false,
         });
       }
+      if (instanceDescDraft.trim() || instanceBannerDraft.trim() || instanceIconDraft.trim()) {
+        created = await updateInstanceAppearance({
+          instanceFolder: created.folderName,
+          description: instanceDescDraft.trim() || null,
+          bannerInput: instanceBannerDraft.trim() || null,
+          iconInput: instanceIconDraft.trim() || null,
+        });
+      }
       await onRefreshBootstrap();
       onSelectInstance(created.folderName);
       setInstanceNameDraft("");
+      setInstanceDescDraft("");
+      setInstanceBannerDraft("");
+      setInstanceIconDraft("");
       setFeedback(
         `Instancia "${created.name}" (${created.loader} ${created.mcVersion}) lista en ${bootstrap.sandboxMcDir}/instances/${created.folderName}`
       );
@@ -408,7 +523,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               </button>
             </div>
 
-            <div className="galaxy-scrollbar grid flex-1 grid-cols-1 gap-3 overflow-y-auto pr-1 pt-1 md:grid-cols-2 lg:grid-cols-3">
+            <div className="galaxy-scrollbar grid flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto pr-1 pt-1 md:grid-cols-2 lg:grid-cols-3">
               {bootstrap.instances.map((inst, idx) => {
                 const selected = inst.folderName === selectedInstanceFolder;
                 const fallbackBg = `/wallpapers/${inst.bannerWallpaper}`;
@@ -421,7 +536,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     key={inst.folderName}
                     onClick={() => onSelectInstance(inst.folderName)}
                     style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}
-                    className={`nebula-card-enter group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(139,92,246,0.28)] ${
+                    className={`nebula-card-enter group relative flex min-h-[154px] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(139,92,246,0.28)] ${
                       selected
                         ? "border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.34)] hover:shadow-[0_12px_32px_rgba(139,92,246,0.48)]"
                         : "border-white/15 hover:border-violet-300/45"
@@ -463,12 +578,29 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                           {inst.mcVersion}
                         </span>
                       </div>
-                      <h3 className="truncate text-base font-bold text-white drop-shadow">
-                        {inst.name}
-                      </h3>
+                      <div className="flex items-center gap-2">
+                        {inst.customIconUrl && (
+                          <img
+                            src={inst.customIconUrl}
+                            alt=""
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                            }}
+                            className="h-7 w-7 shrink-0 rounded-lg border border-white/20 object-cover"
+                          />
+                        )}
+                        <h3 className="truncate text-base font-bold text-white drop-shadow">
+                          {inst.name}
+                        </h3>
+                      </div>
                       <p className="truncate font-mono text-[11px] text-slate-300/85">
                         instances/{inst.folderName}
                       </p>
+                      {inst.description && (
+                        <p className="mt-0.5 truncate text-[10px] text-slate-300/80">
+                          {inst.description}
+                        </p>
+                      )}
                     </div>
 
                     <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-white/15 pt-3">
@@ -669,7 +801,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
             </div>
 
             {/* Derecha: Panel de creación con Vanilla / Fabric / Quilt */}
-            <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/35 p-4 lg:col-span-4">
+            <div className="galaxy-scrollbar flex min-h-0 flex-col justify-between overflow-y-auto rounded-2xl border border-white/10 bg-black/35 p-4 lg:col-span-4">
               <div className="space-y-3">
                 <div>
                   <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-violet-200">
@@ -760,6 +892,45 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     </span>
                   </label>
                 )}
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-slate-300">Descripción (opcional)</span>
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={instanceDescDraft}
+                    onChange={(e) => setInstanceDescDraft(e.target.value)}
+                    placeholder="Ej. Mi survival con shaders"
+                    className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <label className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/5 px-2 py-1.5 text-center text-slate-200 hover:border-violet-400/50 hover:bg-white/10">
+                    <span>{instanceIconDraft ? "Ícono listo ✓" : "Subir ícono"}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        readImageFileAsDataUrl(e.target.files?.[0], setInstanceIconDraft);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  <label className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/5 px-2 py-1.5 text-center text-slate-200 hover:border-violet-400/50 hover:bg-white/10">
+                    <span>{instanceBannerDraft ? "Banner listo ✓" : "Subir banner"}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        readImageFileAsDataUrl(e.target.files?.[0], setInstanceBannerDraft);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
 
                 {javaReport && (
                   <div
@@ -903,6 +1074,46 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-black/25 px-5 py-2.5">
+              <div className="mr-1 flex rounded-xl border border-white/10 bg-black/35 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setManageTab("mods")}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
+                    manageTab === "mods" ? "bg-violet-500/35 text-white" : "text-slate-300"
+                  }`}
+                >
+                  Mods ({modsList.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManageTab("quarantine")}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
+                    manageTab === "quarantine" ? "bg-amber-500/30 text-amber-100" : "text-slate-300"
+                  }`}
+                >
+                  Cuarentena ({quarantinedList.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManageTab("appearance")}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
+                    manageTab === "appearance" ? "bg-sky-500/30 text-sky-100" : "text-slate-300"
+                  }`}
+                >
+                  Apariencia
+                </button>
+              </div>
+              {managedInstance.loader.toLowerCase() === "fabric" && (
+                <button
+                  type="button"
+                  disabled={busyManage}
+                  onClick={() => void handleInstallFpsBoost()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  FPS Boost (1 clic)
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busyManage}
@@ -980,7 +1191,158 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
             )}
 
             <div className="galaxy-scrollbar flex-1 space-y-1.5 overflow-y-auto p-5">
-              {loadingMods ? (
+              {manageTab === "appearance" ? (
+                <div className="space-y-4 text-xs">
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-200">Descripción</span>
+                    <input
+                      type="text"
+                      maxLength={400}
+                      value={editDescDraft}
+                      onChange={(e) => setEditDescDraft(e.target.value)}
+                      placeholder="Descripción corta de esta instancia"
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                    />
+                  </label>
+
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-semibold text-slate-200">Banner</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={editBannerDraft.startsWith("data:") ? "(Imagen local cargada)" : editBannerDraft}
+                        onChange={(e) => setEditBannerDraft(e.target.value)}
+                        placeholder="https://... o sube PNG/JPG/WebP"
+                        className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                      />
+                      <label className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-[11px] font-medium text-white hover:bg-white/15">
+                        Subir PNG/JPG
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            readImageFileAsDataUrl(e.target.files?.[0], setEditBannerDraft);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={busyManage}
+                        onClick={() => void handleSaveAppearance("__clear__", undefined)}
+                        className="cursor-pointer rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                      >
+                        Restaurar
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-semibold text-slate-200">Ícono</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={editIconDraft.startsWith("data:") ? "(Imagen local cargada)" : editIconDraft}
+                        onChange={(e) => setEditIconDraft(e.target.value)}
+                        placeholder="https://... o sube PNG/JPG/WebP"
+                        className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                      />
+                      <label className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-[11px] font-medium text-white hover:bg-white/15">
+                        Subir ícono
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            readImageFileAsDataUrl(e.target.files?.[0], setEditIconDraft);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={busyManage}
+                        onClick={() => void handleSaveAppearance(undefined, "__clear__")}
+                        className="cursor-pointer rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={busyManage}
+                    onClick={() => void handleSaveAppearance()}
+                    className="cursor-pointer rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                  >
+                    Guardar apariencia
+                  </button>
+                </div>
+              ) : manageTab === "quarantine" ? (
+                loadingMods ? (
+                  <div className="py-8 text-center text-xs text-slate-400">
+                    Escaneando mods/.quarantine/...
+                  </div>
+                ) : quarantinedList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">
+                    No hay mods en <code>mods/.quarantine/</code>.
+                  </div>
+                ) : (
+                  quarantinedList.map((mod) => (
+                    <div
+                      key={mod.filename}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-50"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-mono text-[11px]">{mod.filename}</div>
+                        <div className="text-[10px] text-amber-200/75">
+                          {(mod.sizeBytes / 1024).toFixed(1)} KB · En cuarentena
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {confirmDeleteQuarantined === mod.filename ? (
+                          <>
+                            <span className="text-[10px] text-rose-200">¿Borrar?</span>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteQuarantinedPermanent(mod)}
+                              className="cursor-pointer rounded-lg bg-rose-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-rose-500"
+                            >
+                              Sí, borrar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteQuarantined(null)}
+                              className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2 py-1 text-[10px] text-slate-200"
+                            >
+                              Cancelar
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void handleRestoreQuarantined(mod)}
+                              className="cursor-pointer rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-emerald-500"
+                            >
+                              Restaurar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteQuarantined(mod.filename)}
+                              className="cursor-pointer rounded-lg border border-rose-400/35 bg-rose-500/20 px-2.5 py-1 text-[10px] font-semibold text-rose-100 hover:bg-rose-500/30"
+                            >
+                              Eliminar definitivo
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )
+              ) : loadingMods ? (
                 <div className="py-8 text-center text-xs text-slate-400">Escaneando mods/...</div>
               ) : modsList.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-400">

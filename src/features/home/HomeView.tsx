@@ -533,8 +533,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="truncate text-[15px] font-bold text-white drop-shadow">
-                      {instance.name}
+                    <div className="flex items-center gap-1.5">
+                      {instance.customIconUrl && (
+                        <img
+                          src={instance.customIconUrl}
+                          alt=""
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                          className="h-5 w-5 shrink-0 rounded-md border border-white/20 object-cover"
+                        />
+                      )}
+                      <div className="truncate text-[15px] font-bold text-white drop-shadow">
+                        {instance.name}
+                      </div>
                     </div>
                     <div className="text-[11px] text-slate-300/80">
                       {formatPlaytime(instance.playtimeMinutes)}

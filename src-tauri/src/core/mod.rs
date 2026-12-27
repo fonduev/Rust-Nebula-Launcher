@@ -69,6 +69,10 @@ pub struct SandboxInstance {
     pub required_java_major: u32,
     #[serde(default)]
     pub custom_banner_url: Option<String>,
+    #[serde(default)]
+    pub custom_icon_url: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -143,6 +147,8 @@ struct RawInstanceJson {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     banner_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    icon_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     source: Option<String>,
@@ -152,6 +158,29 @@ struct RawInstanceJson {
 
 fn pick_galaxy_wallpaper(index: usize) -> String {
     GALAXY_WALLPAPERS[index % GALAXY_WALLPAPERS.len()].to_string()
+}
+
+fn resolve_local_image_data_url(inst_dir: &Path, stem: &str, max_bytes: u64) -> Option<String> {
+    for ext in ["png", "jpg", "jpeg", "webp"] {
+        let local = inst_dir.join(format!("{stem}.{ext}"));
+        if local.is_file() {
+            if let Ok(meta) = fs::metadata(&local) {
+                if meta.len() > 0 && meta.len() <= max_bytes {
+                    if let Ok(bytes) = fs::read(&local) {
+                        use base64::engine::general_purpose::STANDARD as BASE64_STD;
+                        use base64::Engine;
+                        let mime = match ext {
+                            "png" => "image/png",
+                            "webp" => "image/webp",
+                            _ => "image/jpeg",
+                        };
+                        return Some(format!("data:{mime};base64,{}", BASE64_STD.encode(bytes)));
+                    }
+                }
+            }
+        }
+    }
+    None
 }
 
 fn resolve_custom_banner_url(inst_dir: &Path, meta: Option<&RawInstanceJson>) -> Option<String> {
@@ -166,26 +195,135 @@ fn resolve_custom_banner_url(inst_dir: &Path, meta: Option<&RawInstanceJson>) ->
             }
         }
     }
-    for candidate in ["banner.png", "banner.jpg", "banner.jpeg", "banner.webp"] {
-        let local = inst_dir.join(candidate);
-        if local.is_file() {
-            if let Ok(bytes) = fs::read(&local) {
-                if !bytes.is_empty() && bytes.len() <= 4 * 1024 * 1024 {
-                    use base64::engine::general_purpose::STANDARD as BASE64_STD;
-                    use base64::Engine;
-                    let mime = if candidate.ends_with(".png") {
-                        "image/png"
-                    } else if candidate.ends_with(".webp") {
-                        "image/webp"
-                    } else {
-                        "image/jpeg"
-                    };
-                    return Some(format!("data:{mime};base64,{}", BASE64_STD.encode(bytes)));
-                }
+    resolve_local_image_data_url(inst_dir, "banner", 4 * 1024 * 1024)
+}
+
+fn resolve_custom_icon_url(inst_dir: &Path, meta: Option<&RawInstanceJson>) -> Option<String> {
+    if let Some(m) = meta {
+        if let Some(raw) = m.icon_url.as_deref() {
+            let trimmed = raw.trim();
+            if trimmed.starts_with("https://") || trimmed.starts_with("http://") {
+                return Some(trimmed.to_string());
             }
         }
     }
-    None
+    resolve_local_image_data_url(inst_dir, "icon", 2 * 1024 * 1024)
+}
+
+fn detect_image_ext_from_bytes(bytes: &[u8]) -> Result<&'static str, String> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Ok("png")
+    } else if bytes.len() >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF {
+        Ok("jpg")
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Ok("webp")
+    } else {
+        Err("Formato de imagen no soportado (usa PNG, JPEG o WebP).".to_string())
+    }
+}
+
+fn apply_instance_media_input(
+    inst_dir: &Path,
+    stem: &str,
+    input: &str,
+    max_bytes: usize,
+) -> Result<Option<String>, String> {
+    let trimmed = input.trim();
+    if trimmed == "__clear__" {
+        for ext in ["png", "jpg", "jpeg", "webp"] {
+            let p = inst_dir.join(format!("{stem}.{ext}"));
+            if p.is_file() {
+                let _ = fs::remove_file(&p);
+            }
+        }
+        return Ok(None);
+    }
+    if trimmed.starts_with("https://") || trimmed.starts_with("http://") {
+        for ext in ["png", "jpg", "jpeg", "webp"] {
+            let p = inst_dir.join(format!("{stem}.{ext}"));
+            if p.is_file() {
+                let _ = fs::remove_file(&p);
+            }
+        }
+        return Ok(Some(trimmed.to_string()));
+    }
+    use base64::engine::general_purpose::STANDARD as BASE64_STD;
+    use base64::Engine;
+    let b64 = trimmed
+        .split_once(',')
+        .map(|(_, rest)| rest)
+        .unwrap_or(trimmed);
+    let bytes = BASE64_STD
+        .decode(b64.trim())
+        .map_err(|e| format!("Imagen base64 inválida para {stem}: {e}"))?;
+    if bytes.is_empty() || bytes.len() > max_bytes {
+        return Err(format!(
+            "La imagen de {stem} debe pesar entre 1 B y {} MB.",
+            max_bytes / (1024 * 1024)
+        ));
+    }
+    let ext = detect_image_ext_from_bytes(&bytes)?;
+    for old_ext in ["png", "jpg", "jpeg", "webp"] {
+        let p = inst_dir.join(format!("{stem}.{old_ext}"));
+        if p.is_file() {
+            let _ = fs::remove_file(&p);
+        }
+    }
+    fs::write(inst_dir.join(format!("{stem}.{ext}")), &bytes)
+        .map_err(|e| format!("Error guardando {stem}.{ext}: {e}"))?;
+    Ok(None)
+}
+
+pub fn update_instance_appearance(
+    mc_dir: &Path,
+    instance_folder: &str,
+    description: Option<&str>,
+    banner_input: Option<&str>,
+    icon_input: Option<&str>,
+) -> Result<SandboxInstance, String> {
+    let folder = validate_instance_folder(instance_folder)?;
+    let inst_dir = mc_dir.join("instances").join(&folder);
+    let inst_json_path = inst_dir.join("instance.json");
+    if !inst_json_path.is_file() {
+        return Err(format!("No existe instance.json para '{folder}'."));
+    }
+    let raw = fs::read_to_string(&inst_json_path)
+        .map_err(|e| format!("Error leyendo instance.json: {e}"))?;
+    let mut meta: RawInstanceJson = serde_json::from_str(&raw)
+        .map_err(|e| format!("instance.json inválido en '{folder}': {e}"))?;
+
+    if let Some(desc) = description {
+        let clean = desc.trim();
+        meta.description = if clean.is_empty() {
+            None
+        } else {
+            Some(clean.chars().take(400).collect())
+        };
+    }
+    if let Some(b_in) = banner_input.filter(|s| !s.trim().is_empty()) {
+        meta.banner_url = apply_instance_media_input(&inst_dir, "banner", b_in, 4 * 1024 * 1024)?;
+        if b_in.trim() == "__clear__" {
+            meta.screenshot_url = None;
+        }
+    }
+    if let Some(i_in) = icon_input.filter(|s| !s.trim().is_empty()) {
+        meta.icon_url = apply_instance_media_input(&inst_dir, "icon", i_in, 2 * 1024 * 1024)?;
+    }
+
+    let payload = serde_json::to_string_pretty(&meta)
+        .map_err(|e| format!("Error serializando instance.json: {e}"))?;
+    let tmp = inst_json_path.with_extension("json.tmp");
+    fs::write(&tmp, payload).map_err(|e| format!("Error escribiendo {}: {e}", tmp.display()))?;
+    if inst_json_path.exists() {
+        let _ = fs::remove_file(&inst_json_path);
+    }
+    fs::rename(&tmp, &inst_json_path)
+        .map_err(|e| format!("Error actualizando instance.json: {e}"))?;
+
+    scan_sandbox_instances(mc_dir)
+        .into_iter()
+        .find(|i| i.folder_name == folder)
+        .ok_or_else(|| format!("Instancia '{folder}' no encontrada tras actualizar apariencia."))
 }
 
 pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
@@ -210,8 +348,9 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             .and_then(|raw| serde_json::from_str::<RawInstanceJson>(&raw).ok());
 
         let custom_banner_url = resolve_custom_banner_url(&inst_dir, parsed.as_ref());
+        let custom_icon_url = resolve_custom_icon_url(&inst_dir, parsed.as_ref());
 
-        let (name, mc_version, loader, loader_version, playtime_minutes, java_path) = match parsed {
+        let (name, mc_version, loader, loader_version, playtime_minutes, java_path, description) = match parsed {
             Some(meta) => (
                 meta.name
                     .filter(|s| !s.trim().is_empty() && s.trim() != "—")
@@ -227,6 +366,9 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
                 meta.java_path
                     .map(|s| s.trim().to_string())
                     .filter(|s| !s.is_empty()),
+                meta.description
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty()),
             ),
             None => (
                 folder.clone(),
@@ -234,6 +376,7 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
                 "vanilla".to_string(),
                 String::new(),
                 0,
+                None,
                 None,
             ),
         };
@@ -259,6 +402,8 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             java_path,
             required_java_major,
             custom_banner_url,
+            custom_icon_url,
+            description,
         });
     }
 
@@ -349,6 +494,7 @@ pub fn resolve_instance_launch_target(
         java_path: None,
         screenshot_url: None,
         banner_url: None,
+        icon_url: None,
         description: Some(format!("Instancia Vanilla {version_id} en sandbox")),
         source: Some("mojang".to_string()),
         extra: BTreeMap::new(),
@@ -596,6 +742,49 @@ mod tests {
 
         let cleared = set_instance_java_path(&tmp, "CustomJava", None).unwrap();
         assert!(cleared.java_path.is_none());
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn update_instance_appearance_saves_media_and_preserves_unknown_keys() {
+        use base64::engine::general_purpose::STANDARD as BASE64_STD;
+        use base64::Engine;
+        let tmp = unique_temp_dir("appearance");
+        let inst_dir = tmp.join("instances").join("StyledPack");
+        fs::create_dir_all(&inst_dir).unwrap();
+        fs::write(
+            inst_dir.join("instance.json"),
+            r#"{"name":"StyledPack","mcVersion":"1.21.1","loader":"fabric","extraField":42}"#,
+        )
+        .unwrap();
+        let tiny_png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde";
+        let data_url = format!("data:image/png;base64,{}", BASE64_STD.encode(tiny_png));
+
+        let updated = update_instance_appearance(
+            &tmp,
+            "StyledPack",
+            Some("Mi pack de galaxia"),
+            Some(&data_url),
+            Some(&data_url),
+        )
+        .unwrap();
+        assert_eq!(updated.description.as_deref(), Some("Mi pack de galaxia"));
+        assert!(updated.custom_banner_url.as_deref().unwrap().starts_with("data:image/png;base64,"));
+        assert!(updated.custom_icon_url.as_deref().unwrap().starts_with("data:image/png;base64,"));
+        assert!(inst_dir.join("banner.png").is_file());
+        assert!(inst_dir.join("icon.png").is_file());
+
+        let raw: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(inst_dir.join("instance.json")).unwrap()).unwrap();
+        assert_eq!(raw["extraField"], 42);
+
+        let cleared =
+            update_instance_appearance(&tmp, "StyledPack", None, Some("__clear__"), Some("__clear__"))
+                .unwrap();
+        assert!(cleared.custom_banner_url.is_none());
+        assert!(cleared.custom_icon_url.is_none());
+        assert!(!inst_dir.join("banner.png").exists());
+        assert!(!inst_dir.join("icon.png").exists());
         let _ = fs::remove_dir_all(&tmp);
     }
 }
