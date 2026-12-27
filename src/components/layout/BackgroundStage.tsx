@@ -107,9 +107,12 @@ export const BackgroundStage: React.FC<BackgroundStageProps> = ({
         className="absolute left-1/2 top-[46%] h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45 blur-3xl"
         style={{
           background:
-            "radial-gradient(circle, rgba(139, 92, 246, 0.36) 0%, rgba(56, 189, 248, 0.16) 45%, transparent 72%)",
+            "radial-gradient(circle, rgba(139, 92, 246, 0.34) 0%, rgba(244, 114, 182, 0.14) 36%, rgba(34, 211, 238, 0.12) 60%, transparent 74%)",
         }}
       />
+
+      {/* Textura sutil de grano (~4%) para romper el acabado plástico del glassmorphism */}
+      <div aria-hidden="true" className="nebula-grain absolute inset-0" />
     </div>
   );
 };

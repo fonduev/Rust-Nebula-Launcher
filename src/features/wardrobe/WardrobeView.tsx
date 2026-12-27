@@ -387,14 +387,14 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
       </section>
 
       {/* Derecha: Editor, Ladrón de skins, Compositor de ropa y Subida */}
-      <section className="galaxy-glass galaxy-scrollbar flex flex-col gap-4 overflow-y-auto rounded-3xl p-5 lg:col-span-7">
+      <section className="galaxy-glass galaxy-scrollbar flex flex-col gap-4 overflow-y-auto rounded-2xl p-5 lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/20">
-              <Shirt className="h-4 w-4 text-violet-200" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-pink-400/35 bg-pink-500/15 shadow-[0_0_18px_rgba(244,114,182,0.18)]">
+              <Shirt className="h-4 w-4 text-pink-200" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-white">Armario 3D y Compositor de Skins</h1>
+              <h1 className="font-display text-lg font-bold text-white">Armario 3D y Compositor de Skins</h1>
               <p className="text-[11px] text-slate-400">
                 Editor PNG (64×64 / 64×32), Ladrón Mojang y prendas desde <code>clothing/catalog.json</code>
               </p>
@@ -405,7 +405,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
             <button
               type="button"
               onClick={() => setEditorOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-violet-400/40 bg-violet-500/20 px-3 py-1.5 font-semibold text-violet-100 transition hover:bg-violet-500/30"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-pink-400/40 bg-pink-500/15 px-3 py-1.5 font-semibold text-pink-100 transition hover:bg-pink-500/25"
             >
               <Paintbrush className="h-3.5 w-3.5" />
               Taller de Skins 2D
@@ -417,7 +417,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
                 onClick={() => setVariant(v)}
                 className={`cursor-pointer rounded-lg border px-2.5 py-1 font-medium capitalize ${
                   variant === v
-                    ? "border-violet-400 bg-violet-500/30 text-white"
+                    ? "border-pink-400/65 bg-pink-500/25 text-white"
                     : "border-white/10 bg-black/30 text-slate-300"
                 }`}
               >
@@ -441,8 +441,8 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
 
         {/* 1. Carga local + 2. Ladrón de skins */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="space-y-2 rounded-2xl border border-white/10 bg-black/30 p-3.5 text-xs">
-            <div className="text-sm font-semibold text-white">1. Cargar skin PNG local</div>
+          <div className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs">
+            <div className="font-display text-sm font-semibold text-white">1. Cargar skin PNG local</div>
             <p className="text-[11px] text-slate-400">
               Acepta <code>64×64</code> o clásica <code>64×32</code>. Validada en Rust.
             </p>
@@ -461,8 +461,8 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
             </label>
           </div>
 
-          <div className="space-y-2 rounded-2xl border border-white/10 bg-black/30 p-3.5 text-xs">
-            <div className="text-sm font-semibold text-white">2. Ladrón de skins (Mojang)</div>
+          <div className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs">
+            <div className="font-display text-sm font-semibold text-white">2. Ladrón de skins (Mojang)</div>
             <p className="text-[11px] text-slate-400">
               Username o UUID. Vacío usa ejemplo offline/dev (<code>{EXAMPLE_UUID.slice(0, 8)}…</code>).
             </p>
@@ -493,10 +493,10 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
         </div>
 
         {/* 3. Compositor de ropa (Canvas 2D) */}
-        <div className="space-y-2.5 rounded-2xl border border-white/10 bg-black/30 p-3.5 text-xs">
+        <div className="space-y-2.5 rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-sm font-semibold text-white">3. Compositor de ropa (Canvas 2D)</div>
+              <div className="font-display text-sm font-semibold text-white">3. Compositor de ropa (Canvas 2D)</div>
               <p className="text-[11px] text-slate-400">
                 Combina skin base + prenda seleccionada y actualiza el visor 3D al instante.
               </p>

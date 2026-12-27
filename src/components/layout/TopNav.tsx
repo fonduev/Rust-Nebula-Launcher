@@ -164,18 +164,22 @@ export const TopNav: React.FC<TopNavProps> = ({
     >
       {/* Marca izquierda */}
       <div data-tauri-drag-region className="flex shrink-0 items-center gap-2">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/15 shadow-[0_0_20px_rgba(139,92,246,0.3)]">
-          <svg viewBox="0 0 24 24" className="h-4 w-4 text-violet-300" fill="currentColor">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet-400/35 bg-gradient-to-br from-violet-500/20 to-pink-500/10 shadow-[0_0_20px_rgba(139,92,246,0.3)]">
+          <svg
+            viewBox="0 0 24 24"
+            className="nebula-star-spin h-4 w-4 text-violet-200"
+            fill="currentColor"
+          >
             <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
           </svg>
         </div>
         <div data-tauri-drag-region className="flex shrink-0 flex-nowrap items-center gap-1.5 leading-none">
-          <span className="shrink-0 whitespace-nowrap text-xs font-bold tracking-[0.09em] text-white">
+          <span className="font-display shrink-0 whitespace-nowrap text-sm font-bold tracking-[0.12em] text-white">
             NEBULA
           </span>
           <span
             style={{ whiteSpace: "nowrap" }}
-            className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-sky-400/30 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-wide text-sky-300"
+            className="inline-flex shrink-0 items-center whitespace-nowrap rounded border border-cyan-400/30 bg-cyan-500/12 px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-wide text-cyan-200"
           >
             Rust · {buildMode}
           </span>

@@ -1213,17 +1213,17 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
             </form>
 
             {servers.length === 0 ? (
-              <div className="flex min-h-[240px] flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/15 bg-black/20 px-6 py-10 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-violet-400/30 bg-violet-500/15 shadow-[0_0_28px_rgba(139,92,246,0.22)]">
-                  <Server className="h-8 w-8 text-violet-300" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-base font-bold text-white">Sin servidores guardados</h3>
-                  <p className="max-w-sm text-xs text-slate-400">
-                    Añade servidores desde el formulario de arriba o guárdalos rápido desde el ping SLP manual en <code>servers.dat</code>.
-                  </p>
-                </div>
+            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-teal-400/25 bg-black/20 px-6 py-10 text-center">
+              <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-xl border border-teal-400/35 bg-teal-500/12 shadow-[0_0_28px_rgba(45,212,191,0.18)]">
+                <Server className="h-8 w-8 text-teal-200" />
               </div>
+              <div className="space-y-1">
+                <h3 className="font-display text-base font-bold text-white">Sin servidores en órbita</h3>
+                <p className="max-w-sm text-xs text-slate-300/80">
+                  Añade una dirección arriba o guarda un servidor desde el ping SLP manual en <code>servers.dat</code>.
+                </p>
+              </div>
+            </div>
             ) : (
               servers.map((srv, idx) => {
                 const p = pings[srv.ip];

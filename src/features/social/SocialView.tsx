@@ -469,7 +469,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-400/35 bg-violet-500/20">
             <Users className="h-6 w-6 text-violet-200" />
           </div>
-          <h1 className="text-lg font-bold text-white">Social en tiempo real</h1>
+          <h1 className="font-display text-lg font-bold text-white">Social en tiempo real</h1>
           <p className="mt-2 text-xs leading-relaxed text-slate-300">
             Inicia sesión con una <strong>Nebula Account</strong> para agregar amigos por username, ver quién está conectado (Presence) y chatear en tiempo real.
           </p>
@@ -492,14 +492,14 @@ export const SocialView: React.FC<SocialViewProps> = ({
   return (
     <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 pb-6 pt-3">
       {/* Cabecera */}
-      <div className="galaxy-glass flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-3.5">
+      <div className="galaxy-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/20">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-violet-400/35 bg-violet-500/20">
             <Users className="h-4 w-4 text-violet-200" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold text-white">Social y Amigos</h1>
+              <h1 className="font-display text-lg font-bold text-white">Social y Amigos</h1>
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
                   realtimeState === "live"
@@ -588,7 +588,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
       {/* Contenido principal */}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
         {/* Lista de amigos */}
-        <section className="galaxy-glass flex min-h-0 flex-col rounded-3xl p-4 lg:col-span-4">
+        <section className="galaxy-glass flex min-h-0 flex-col rounded-2xl p-4 lg:col-span-4">
           <div className="relative mb-3">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
@@ -606,9 +606,9 @@ export const SocialView: React.FC<SocialViewProps> = ({
                 Conectando con Supabase...
               </div>
             ) : filteredFriends.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/12 bg-black/20 p-6 text-center text-xs text-slate-400">
+              <div className="rounded-xl border border-dashed border-white/12 bg-black/20 p-6 text-center text-xs text-slate-300/85">
                 {friends.length === 0
-                  ? "Aún no tienes amigos agregados. Envía una solicitud por username en el panel derecho."
+                  ? "Tu constelación está vacía. Envía una solicitud por username en el panel derecho."
                   : "Sin coincidencias."}
               </div>
             ) : (
@@ -653,7 +653,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
         </section>
 
         {/* Chat en tiempo real */}
-        <section className="galaxy-glass flex min-h-0 flex-col rounded-3xl p-4 lg:col-span-5">
+        <section className="galaxy-glass flex min-h-0 flex-col rounded-2xl p-4 lg:col-span-5">
           <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-violet-300" />
@@ -691,7 +691,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
               </div>
             ) : messages.length === 0 ? (
               <div className="py-10 text-center text-slate-400">
-                Aún no hay mensajes con {activeFriend.username}. ¡Di hola!
+                Aún sin señales con {activeFriend.username}. ¡Rompe el hielo!
               </div>
             ) : (
               messages.map((msg) => {
@@ -745,10 +745,10 @@ export const SocialView: React.FC<SocialViewProps> = ({
         </section>
 
         {/* Solicitudes */}
-        <section className="galaxy-glass flex min-h-0 flex-col rounded-3xl p-4 lg:col-span-3">
+        <section className="galaxy-glass flex min-h-0 flex-col rounded-2xl p-4 lg:col-span-3">
           <div className="mb-3 flex items-center gap-2 border-b border-white/10 pb-2.5">
-            <UserPlus className="h-4 w-4 text-sky-300" />
-            <h2 className="text-base font-bold text-white">
+            <UserPlus className="h-4 w-4 text-cyan-300" />
+            <h2 className="font-display text-base font-bold text-white">
               Solicitudes ({requests.length})
             </h2>
           </div>
@@ -774,7 +774,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
           <div className="galaxy-scrollbar flex-1 space-y-2 overflow-y-auto pr-1 text-xs">
             {requests.length === 0 ? (
               <div className="rounded-xl border border-white/10 bg-black/25 p-3 text-center text-[11px] text-slate-400">
-                Sin solicitudes pendientes.
+                Sin transmisiones pendientes.
               </div>
             ) : (
               requests.map((req) => (

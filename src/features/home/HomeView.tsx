@@ -170,7 +170,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="col-span-4 flex flex-col justify-center gap-3 pr-2">
           {activeInstance && activeInstance.isSupportedPhase1 ? (
             <div className="space-y-1">
-              <h1 className="line-clamp-2 text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
+              <h1 className="font-display line-clamp-2 text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
                 {activeInstance.name}
               </h1>
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200/85">
@@ -197,7 +197,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           ) : (
             <div className="space-y-1.5">
-              <h1 className="text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
+              <h1 className="font-display text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] xl:text-4xl">
                 Minecraft {selectedVanillaVersion}
               </h1>
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200/85">
@@ -421,9 +421,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <Globe className="h-5 w-5 text-sky-300" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-bold text-white">Mundos</div>
-                <div className="truncate text-[11px] text-slate-400">
-                  Partidas guardadas y backups
+                <div className="font-display text-sm font-bold text-white">Mundos</div>
+                <div className="truncate text-[11px] text-slate-300/80">
+                  Partidas y respaldos
                 </div>
               </div>
               <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-sky-300" />
@@ -435,13 +435,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
               onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "screenshots")}
               className="galaxy-glass group flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3.5 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.015] hover:border-violet-400/50 hover:bg-violet-500/12 hover:shadow-[0_10px_24px_rgba(139,92,246,0.22)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100"
             >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/15 transition-transform duration-200 group-hover:scale-105">
-                <Camera className="h-5 w-5 text-violet-300" />
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-pink-400/30 bg-pink-500/15 transition-transform duration-200 group-hover:scale-105">
+                <Camera className="h-5 w-5 text-pink-300" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-bold text-white">Capturas</div>
-                <div className="truncate text-[11px] text-slate-400">
-                  Galería, portapapeles y enlaces
+                <div className="font-display text-sm font-bold text-white">Capturas</div>
+                <div className="truncate text-[11px] text-slate-300/80">
+                  Momentos y enlaces
                 </div>
               </div>
               <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-violet-300" />
@@ -457,9 +457,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <SlidersHorizontal className="h-5 w-5 text-amber-300" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-bold text-white">Opciones</div>
-                <div className="truncate text-[11px] text-slate-400">
-                  options.txt y preset de FPS
+                <div className="font-display text-sm font-bold text-white">Opciones</div>
+                <div className="truncate text-[11px] text-slate-300/80">
+                  options.txt y FPS
                 </div>
               </div>
               <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-amber-300" />

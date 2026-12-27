@@ -136,6 +136,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
             "radial-gradient(circle at 50% 25%, rgba(99,102,241,0.12), rgba(5,6,17,0.72) 72%)",
         }}
       />
+      <div aria-hidden="true" className="nebula-grain absolute inset-0" />
 
       {/* Barra superior mínima propia (arrastre + controles de ventana) */}
       <div
@@ -176,13 +177,13 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
         <div className="flex flex-col items-center text-center">
           <div className="relative mb-3">
             <div className="pointer-events-none absolute -inset-4 rounded-full bg-violet-500/25 blur-2xl" />
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-violet-300/45 bg-gradient-to-br from-violet-500/30 to-indigo-600/25 shadow-[0_0_40px_rgba(139,92,246,0.45)]">
-              <svg viewBox="0 0 24 24" className="h-9 w-9 text-violet-100" fill="currentColor">
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-xl border border-violet-300/45 bg-gradient-to-br from-violet-500/30 via-fuchsia-500/20 to-indigo-600/25 shadow-[0_0_40px_rgba(139,92,246,0.45)]">
+              <svg viewBox="0 0 24 24" className="nebula-star-spin h-9 w-9 text-violet-100" fill="currentColor">
                 <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
               </svg>
             </div>
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]">
             Bienvenido a Nebula Launcher
           </h1>
           <p className="mt-1.5 max-w-lg text-sm text-slate-300/90">
@@ -205,7 +206,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                 </span>
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">Premium (Microsoft)</h2>
+                <h2 className="font-display text-lg font-bold text-white">Premium (Microsoft)</h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-400">
                   Cuenta oficial con verificación de licencia para entrar a servidores premium.
                 </p>

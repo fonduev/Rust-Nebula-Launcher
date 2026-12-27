@@ -295,11 +295,11 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
   return (
     <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3">
-      <div className="galaxy-glass flex flex-1 flex-col overflow-hidden rounded-3xl p-5 shadow-2xl">
+      <div className="galaxy-glass flex flex-1 flex-col overflow-hidden rounded-2xl p-5 shadow-2xl">
         {/* Cabecera */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
           <div>
-            <h1 className="text-lg font-bold text-white">
+            <h1 className="font-display text-lg font-bold text-white">
               Explorar Modrinth, CurseForge (Contrato Proxy) y Share Codes
             </h1>
             <p className="text-[11px] text-slate-400">
@@ -311,13 +311,13 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-white/10 bg-black/30 p-1 text-xs">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-black/30 p-1 text-xs">
             {subTabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setSubTab(t.id)}
-                className={`cursor-pointer rounded-xl px-3 py-1.5 font-medium transition ${
+                className={`cursor-pointer rounded-lg px-3 py-1.5 font-medium transition ${
                   subTab === t.id
                     ? "bg-violet-500/35 text-white"
                     : "text-slate-300/80 hover:text-white"
@@ -366,7 +366,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={`Buscar ${subTab} en Modrinth (ej. Sodium, Fabulously Optimized, BSL)...`}
+                  placeholder={`Buscar ${subTab} en Modrinth (Sodium, BSL, modpacks)...`}
                   className="w-full rounded-xl border border-white/10 bg-black/35 py-2 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
                 />
               </div>

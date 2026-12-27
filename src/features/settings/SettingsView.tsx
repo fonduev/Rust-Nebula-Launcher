@@ -345,7 +345,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <KeyRound className="h-4 w-4 text-violet-200" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-white">
+                <h2 className="font-display text-base font-bold text-white">
                   Cuentas Microsoft (OAuth 2.0 + PKCE) y DPAPI Vault
                 </h2>
                 <p className="text-[11px] text-slate-400">
@@ -579,7 +579,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <ArrowRightLeft className="h-4 w-4 text-sky-300" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-white">Migración desde Electron</h2>
+                  <h2 className="font-display text-base font-bold text-white">Migración desde Electron</h2>
                   <p className="truncate font-mono text-[10px] text-slate-400">
                     {mig.electronDir || "AppData/Roaming/astral-nebula-launcher"}
                   </p>
@@ -654,7 +654,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <Gamepad2 className="h-4 w-4 text-indigo-200" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-white">Discord Rich Presence</h2>
+                  <h2 className="font-display text-base font-bold text-white">Discord Rich Presence</h2>
                   <p className="text-[11px] text-slate-400">
                     ID {bootstrap.discordRpc.clientId} ·{" "}
                     {bootstrap.discordRpc.connected ? "Conectado a Discord IPC" : "Esperando Discord"}
@@ -922,7 +922,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <Download className="h-4 w-4 text-sky-300" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-white">Actualizaciones</h2>
+                  <h2 className="font-display text-base font-bold text-white">Actualizaciones</h2>
                   <p className="text-[11px] text-slate-400">
                     Versión actual <strong>v{bootstrap.appVersion}</strong> · Consulta GitHub Releases API (<code>releases/latest</code>)
                   </p>
@@ -978,7 +978,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <Cpu className="h-4 w-4 text-fuchsia-200" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-white">Rendimiento y GPU</h2>
+                <h2 className="font-display text-base font-bold text-white">Rendimiento y GPU</h2>
                 <p className="text-[11px] text-slate-400">
                   Preferencia DirectX GPU dedicada, prioridad alta de proceso Java, Vulkan y compatibilidad Mesa3D opcional
                 </p>
@@ -1132,7 +1132,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <FolderCheck className="h-4 w-4 text-emerald-300" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-white">Diagnóstico del sistema</h2>
+                <h2 className="font-display text-base font-bold text-white">Diagnóstico del sistema</h2>
                 <p className="text-[11px] text-slate-400">
                   Estado del entorno sandbox, runtime Java, Discord RPC y compilación
                 </p>
@@ -1391,7 +1391,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <MessageSquare className="h-4 w-4 text-violet-200" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">Comunidad y soporte</h2>
+              <h2 className="font-display text-base font-bold text-white">Comunidad y soporte</h2>
               <p className="text-[11px] text-slate-400">
                 Reporta fallos, consulta el aviso legal o revisa cómo tratamos tus datos
               </p>
@@ -1454,7 +1454,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <History className="h-4 w-4 text-sky-300" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">Registro de cambios</h2>
+              <h2 className="font-display text-base font-bold text-white">Registro de cambios</h2>
               <p className="text-[11px] text-slate-400">
                 Leído directamente desde <code>CHANGELOG.md</code>
               </p>

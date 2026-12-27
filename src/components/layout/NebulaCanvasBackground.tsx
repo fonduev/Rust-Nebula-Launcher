@@ -35,7 +35,8 @@ const STAR_COLORS = [
   "248,250,252", // --galaxy-text white
   "224,231,255", // soft indigo-white
   "196,181,253", // soft violet
-  "186,230,253", // soft sky (--galaxy-accent-2)
+  "34,211,238",  // --galaxy-star-cyan
+  "244,114,182", // --galaxy-nebula-pink (sutil)
 ];
 
 function createCloudSprite(stops: [number, string][]): HTMLCanvasElement {
@@ -245,7 +246,8 @@ export const NebulaCanvasBackground: React.FC<NebulaCanvasBackgroundProps> = ({
       }
       ctx.restore();
 
-      // Capas de polvo estelar y estrellas con parpadeo sutil
+      // Capas de polvo estelar y estrellas con parpadeo sutil + coordenadas para constelaciones
+      const constellationNodes: { px: number; py: number; alpha: number; color: string }[] = [];
       for (const s of stars) {
         const parallaxMul = s.layer === 0 ? 5 : s.layer === 1 ? 12 : 20;
         let sx = (s.x + t * s.speedX) % 1;
@@ -259,6 +261,10 @@ export const NebulaCanvasBackground: React.FC<NebulaCanvasBackgroundProps> = ({
           0.05,
           Math.min(1, s.baseAlpha + Math.sin(t * s.twinkleSpeed + s.phase) * s.twinkleAmp)
         );
+
+        if (s.layer >= 1) {
+          constellationNodes.push({ px, py, alpha, color: s.color });
+        }
 
         ctx.fillStyle = `rgba(${s.color},${alpha.toFixed(3)})`;
         ctx.beginPath();
@@ -277,6 +283,36 @@ export const NebulaCanvasBackground: React.FC<NebulaCanvasBackgroundProps> = ({
           ctx.stroke();
         }
       }
+
+      // Líneas finas de constelación (mapa estelar sutil entre nodos cercanos)
+      const linkDist = Math.min(175, Math.max(115, width * 0.125));
+      const linkDistSq = linkDist * linkDist;
+      ctx.save();
+      ctx.lineWidth = 0.75;
+      for (let i = 0; i < constellationNodes.length; i++) {
+        const a = constellationNodes[i];
+        let connections = 0;
+        for (let j = i + 1; j < constellationNodes.length; j++) {
+          if (connections >= 2) break;
+          const b = constellationNodes[j];
+          const dx = a.px - b.px;
+          const dy = a.py - b.py;
+          const dSq = dx * dx + dy * dy;
+          if (dSq > 900 && dSq < linkDistSq) {
+            const strength = 1 - Math.sqrt(dSq) / linkDist;
+            const lineAlpha = strength * Math.min(a.alpha, b.alpha) * 0.28;
+            if (lineAlpha > 0.02) {
+              ctx.strokeStyle = `rgba(167,139,250,${lineAlpha.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.moveTo(a.px, a.py);
+              ctx.lineTo(b.px, b.py);
+              ctx.stroke();
+              connections++;
+            }
+          }
+        }
+      }
+      ctx.restore();
     };
 
     const stopLoop = () => {

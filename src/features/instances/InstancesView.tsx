@@ -456,11 +456,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
 
   return (
     <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3">
-      <div className="galaxy-glass flex flex-1 flex-col overflow-hidden rounded-3xl p-5 shadow-2xl">
+      <div className="galaxy-glass flex flex-1 flex-col overflow-hidden rounded-2xl p-5 shadow-2xl">
         {/* Cabecera */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
           <div>
-            <h1 className="text-lg font-bold text-white">
+            <h1 className="font-display text-lg font-bold text-white">
               Instancias, Loaders (Vanilla / Fabric / Quilt / Forge / NeoForge / OptiFine) y Java
             </h1>
             <p className="font-mono text-[11px] text-slate-400">
@@ -542,7 +542,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     key={inst.folderName}
                     onClick={() => onSelectInstance(inst.folderName)}
                     style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}
-                    className={`nebula-card-enter group relative flex min-h-[154px] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(139,92,246,0.28)] ${
+                    className={`nebula-card-enter group relative flex min-h-[154px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border p-4 transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(139,92,246,0.28)] ${
                       selected
                         ? "border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.34)] hover:shadow-[0_12px_32px_rgba(139,92,246,0.48)]"
                         : "border-white/15 hover:border-violet-300/45"
@@ -1344,9 +1344,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/10">
                       <ShieldCheck className="h-5 w-5 text-emerald-300" />
                     </div>
-                    <p className="text-sm font-semibold text-white">Sin mods en cuarentena</p>
+                    <p className="font-display text-sm font-semibold text-white">Cuarentena despejada</p>
                     <p className="mt-1 max-w-sm text-xs text-slate-300/80">
-                      Los mods que pongas en cuarentena se guardarán en <code>mods/.quarantine/</code> para restaurarlos o borrarlos cuando quieras.
+                      Los mods apartados descansan en <code>mods/.quarantine/</code> listos para restaurarse o eliminarse.
                     </p>
                   </div>
                 ) : (

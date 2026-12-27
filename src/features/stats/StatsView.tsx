@@ -154,13 +154,13 @@ export const StatsView: React.FC = () => {
   return (
     <div className="galaxy-scrollbar relative z-10 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6 pt-3">
       {/* Encabezado */}
-      <div className="galaxy-glass flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-3.5">
+      <div className="galaxy-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-violet-400/35 bg-violet-500/20">
-            <BarChart3 className="h-5 w-5 text-violet-200" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-cyan-400/35 bg-cyan-500/15 shadow-[0_0_20px_rgba(34,211,238,0.18)]">
+            <BarChart3 className="h-5 w-5 text-cyan-200" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-white">Estadísticas y Limpiador</h1>
+            <h1 className="font-display text-lg font-bold text-white">Estadísticas y Limpiador</h1>
             <p className="text-[11px] text-slate-400">
               Hardware en vivo (<code>sysinfo</code>), registro local en <code>stats.json</code> y limpieza segura de sandbox
             </p>
@@ -204,18 +204,18 @@ export const StatsView: React.FC = () => {
 
       {/* Hardware del sistema */}
       <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <div className="galaxy-glass rounded-2xl p-4">
+        <div className="galaxy-glass rounded-xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="flex items-center gap-1.5">
-              <Cpu className="h-3.5 w-3.5 text-violet-300" />
+              <Cpu className="h-3.5 w-3.5 text-cyan-300" />
               CPU
             </span>
-            <span className="font-mono text-violet-200">
+            <span className="font-mono text-cyan-200">
               {hardware ? `${hardware.cpuUsagePercent.toFixed(1)}%` : "—"}
             </span>
           </div>
           <div className="mt-2 truncate text-[15px] font-semibold text-white" title={hardware?.cpuName}>
-            {hardware?.cpuName ?? "Leyendo..."}
+            {hardware?.cpuName ?? "Sondeando hardware..."}
           </div>
           <div className="mt-1 text-[11px] text-slate-400">
             {hardware
@@ -224,13 +224,13 @@ export const StatsView: React.FC = () => {
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-violet-500 to-sky-400 transition-all"
+              className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-400 transition-all"
               style={{ width: `${Math.min(100, hardware?.cpuUsagePercent ?? 0)}%` }}
             />
           </div>
         </div>
 
-        <div className="galaxy-glass rounded-2xl p-4">
+        <div className="galaxy-glass rounded-xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="flex items-center gap-1.5">
               <Monitor className="h-3.5 w-3.5 text-sky-300" />
@@ -241,7 +241,7 @@ export const StatsView: React.FC = () => {
             </span>
           </div>
           <div className="mt-2 truncate text-[15px] font-semibold text-white" title={primaryGpu?.name}>
-            {primaryGpu?.name ?? (loading ? "Leyendo..." : "No detectada")}
+            {primaryGpu?.name ?? (loading ? "Sondeando hardware..." : "No detectada")}
           </div>
           <div className="mt-1 truncate text-[11px] text-slate-400">
             {hardware && hardware.gpus.length > 1
@@ -250,33 +250,33 @@ export const StatsView: React.FC = () => {
           </div>
         </div>
 
-        <div className="galaxy-glass rounded-2xl p-4">
+        <div className="galaxy-glass rounded-xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="flex items-center gap-1.5">
-              <MemoryStick className="h-3.5 w-3.5 text-emerald-300" />
+              <MemoryStick className="h-3.5 w-3.5 text-teal-300" />
               RAM
             </span>
-            <span className="font-mono text-emerald-200">
+            <span className="font-mono text-teal-200">
               {hardware ? `${hardware.ramUsagePercent.toFixed(1)}%` : "—"}
             </span>
           </div>
           <div className="mt-2 text-[15px] font-semibold text-white">
             {hardware
               ? `${(hardware.ramUsedMb / 1024).toFixed(1)} / ${(hardware.ramTotalMb / 1024).toFixed(1)} GB`
-              : "Leyendo..."}
+              : "Sondeando hardware..."}
           </div>
           <div className="mt-1 text-[11px] text-slate-400">
             {hardware ? `${hardware.ramUsedMb} MB en uso de ${hardware.ramTotalMb} MB` : "—"}
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all"
+              className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-teal-300 transition-all"
               style={{ width: `${Math.min(100, hardware?.ramUsagePercent ?? 0)}%` }}
             />
           </div>
         </div>
 
-        <div className="galaxy-glass rounded-2xl p-4">
+        <div className="galaxy-glass rounded-xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="flex items-center gap-1.5">
               <Activity className="h-3.5 w-3.5 text-amber-300" />
@@ -285,7 +285,7 @@ export const StatsView: React.FC = () => {
             <span className="font-mono text-amber-200">{hardware?.cpuArch ?? "—"}</span>
           </div>
           <div className="mt-2 text-[15px] font-semibold text-white">
-            {hardware ? formatUptime(hardware.uptimeSeconds) : "Leyendo..."}
+            {hardware ? formatUptime(hardware.uptimeSeconds) : "Sondeando hardware..."}
           </div>
           <div className="mt-1 truncate text-[11px] text-slate-400">
             {hardware?.osVersion ?? "—"}
@@ -295,26 +295,26 @@ export const StatsView: React.FC = () => {
 
       {/* KPIs de juego */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="galaxy-glass rounded-2xl p-4">
+        <div className="galaxy-glass rounded-xl p-4">
           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
-            <Clock className="h-3.5 w-3.5 text-violet-300" />
+            <Clock className="h-3.5 w-3.5 text-cyan-300" />
             Tiempo total jugado
           </div>
-          <div className="mt-1.5 text-2xl font-bold text-white">
+          <div className="font-display mt-1.5 text-2xl font-bold text-white">
             {stats ? formatMinutes(stats.totalPlayTimeMinutes) : "—"}
           </div>
         </div>
 
-        <div className="galaxy-glass rounded-2xl p-4">
+        <div className="galaxy-glass rounded-xl p-4">
           <div className="text-xs font-medium text-slate-300">Sesiones totales</div>
-          <div className="mt-1.5 text-2xl font-bold text-white">
+          <div className="font-display mt-1.5 text-2xl font-bold text-white">
             {stats ? stats.totalSessions : "—"}
           </div>
         </div>
 
-        <div className="galaxy-glass rounded-2xl p-4">
+        <div className="galaxy-glass rounded-xl p-4">
           <div className="text-xs font-medium text-slate-300">Últimos 7 días</div>
-          <div className="mt-1.5 text-2xl font-bold text-sky-200">
+          <div className="font-display mt-1.5 text-2xl font-bold text-cyan-200">
             {stats ? formatMinutes(stats.last7DaysMinutes) : "—"}
           </div>
           <div className="text-[11px] text-slate-400">
@@ -322,9 +322,9 @@ export const StatsView: React.FC = () => {
           </div>
         </div>
 
-        <div className="galaxy-glass rounded-2xl p-4">
+        <div className="galaxy-glass rounded-xl p-4">
           <div className="text-xs font-medium text-slate-300">Última partida</div>
-          <div className="mt-1.5 text-lg font-bold text-white">
+          <div className="font-display mt-1.5 text-lg font-bold text-white">
             {stats ? formatIsoShort(stats.lastPlayedDate) : "—"}
           </div>
           <div className="text-[10px] text-slate-400">
@@ -335,15 +335,15 @@ export const StatsView: React.FC = () => {
 
       {/* Gráfica 7 días + Top versiones */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="galaxy-glass flex flex-col rounded-3xl p-5 lg:col-span-7">
+        <div className="galaxy-glass flex flex-col rounded-2xl p-5 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-white">Actividad de los últimos 7 días</h2>
+              <h2 className="font-display text-base font-bold text-white">Actividad de los últimos 7 días</h2>
               <p className="text-[11px] text-slate-400">
                 Minutos jugados y número de sesiones registrados al cerrar Minecraft
               </p>
             </div>
-            <span className="rounded-lg border border-white/10 bg-black/30 px-2.5 py-1 text-[10px] text-slate-300">
+            <span className="rounded-md border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-1 text-[10px] text-cyan-100">
               {stats ? `${stats.last7DaysMinutes} min / ${stats.last7DaysSessions} ses.` : "—"}
             </span>
           </div>
@@ -362,9 +362,9 @@ export const StatsView: React.FC = () => {
                   </span>
                   <div className="flex w-full flex-1 items-end">
                     <div
-                      className={`w-full rounded-t-xl border transition-all ${
+                      className={`w-full rounded-t-lg border transition-all ${
                         day.minutes > 0
-                          ? "border-violet-300/40 bg-gradient-to-t from-indigo-600/80 via-violet-500/85 to-sky-400/90 shadow-[0_0_16px_rgba(139,92,246,0.3)]"
+                          ? "border-cyan-300/40 bg-gradient-to-t from-sky-700/80 via-cyan-500/85 to-teal-300/90 shadow-[0_0_16px_rgba(34,211,238,0.26)]"
                           : "border-white/5 bg-white/8"
                       }`}
                       style={{ height: `${pct}%` }}
@@ -410,7 +410,7 @@ export const StatsView: React.FC = () => {
               })
             ) : (
               <div className="flex flex-1 items-center justify-center rounded-xl border border-white/10 bg-black/20 p-4 text-xs text-slate-400">
-                Aún no hay sesiones registradas.
+                Aún sin vuelos registrados.
               </div>
             )}
           </div>
@@ -422,7 +422,7 @@ export const StatsView: React.FC = () => {
         <div className="galaxy-glass flex flex-col rounded-3xl p-5 lg:col-span-6">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-white">Historial de sesiones</h2>
+              <h2 className="font-display text-base font-bold text-white">Historial de sesiones</h2>
               <p className="text-[11px] text-slate-400">
                 Últimas {stats?.recentSessions.length ?? 0} partidas guardadas en <code>stats.history</code>
               </p>
@@ -452,8 +452,8 @@ export const StatsView: React.FC = () => {
                 );
               })
             ) : (
-              <div className="rounded-xl border border-white/10 bg-black/20 p-4 text-center text-slate-400">
-                No hay sesiones en el historial.
+              <div className="rounded-lg border border-white/10 bg-black/20 p-4 text-center text-slate-400">
+                Sin registros de vuelo recientes.
               </div>
             )}
           </div>
@@ -462,7 +462,7 @@ export const StatsView: React.FC = () => {
         <div className="galaxy-glass flex flex-col rounded-3xl p-5 lg:col-span-6">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-white">Espacio en disco por instancia</h2>
+              <h2 className="font-display text-base font-bold text-white">Espacio en disco por instancia</h2>
               <p className="text-[11px] text-slate-400">
                 Total: {formatBytes(diskUsage.reduce((acc, i) => acc + i.totalBytes, 0))} · Mundos / Mods / Otros
               </p>
@@ -485,7 +485,7 @@ export const StatsView: React.FC = () => {
                       </div>
                       <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-sky-400 via-violet-500 to-fuchsia-500"
+                          className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-500"
                           style={{ width: `${pct}%` }}
                         />
                       </div>

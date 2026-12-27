@@ -731,8 +731,8 @@ export function App() {
           <div className="relative z-10 mx-6 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/35 px-4 py-3 backdrop-blur-md">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-white">Servidores por instancia</h1>
-                <span className="rounded-md border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-200">
+                <h1 className="font-display text-lg font-bold text-white">Servidores por instancia</h1>
+                <span className="rounded border border-teal-400/35 bg-teal-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-teal-200">
                   servers.dat
                 </span>
               </div>
