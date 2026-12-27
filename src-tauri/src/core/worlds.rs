@@ -315,6 +315,112 @@ pub async fn backup_world_async(
     .map_err(|e| format!("Error generando backup: {e}"))?
 }
 
+pub async fn backup_all_worlds_async(
+    mc_dir: &Path,
+    instance_folder: &str,
+) -> Result<WorldArchiveResult, String> {
+    let safe_inst = validate_instance_folder(instance_folder)?;
+    let mc_owned = mc_dir.to_path_buf();
+
+    tokio::task::spawn_blocking(move || -> Result<WorldArchiveResult, String> {
+        let saves_dir = mc_owned.join("instances").join(&safe_inst).join("saves");
+        if !saves_dir.is_dir() {
+            return Err(format!("La instancia '{safe_inst}' no tiene carpeta saves/."));
+        }
+        let canon_saves = std::fs::canonicalize(&saves_dir)
+            .map_err(|e| format!("No se pudo resolver carpeta saves/: {e}"))?;
+        let rd = std::fs::read_dir(&canon_saves)
+            .map_err(|e| format!("Error leyendo saves/: {e}"))?;
+
+        let mut world_dirs: Vec<(String, PathBuf)> = Vec::new();
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if !p.is_dir() {
+                continue;
+            }
+            let meta = match std::fs::symlink_metadata(&p) {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if validate_world_folder(&name).is_err() {
+                continue;
+            }
+            if let Ok(canon_world) = std::fs::canonicalize(&p) {
+                if canon_world.starts_with(&canon_saves) {
+                    world_dirs.push((name, canon_world));
+                }
+            }
+        }
+        if world_dirs.is_empty() {
+            return Err("No hay mundos para respaldar en saves/.".to_string());
+        }
+        world_dirs.sort_by(|a, b| a.0.cmp(&b.0));
+
+        let mut entries = Vec::new();
+        for (name, canon_world) in &world_dirs {
+            let stem = sanitize_archive_stem(name);
+            collect_world_zip_entries_safe(canon_world, canon_world, &stem, &mut entries)?;
+        }
+        let inst_stem = sanitize_archive_stem(&safe_inst);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let archive_name = format!("{inst_stem}_AllWorlds_Backup_{ts}.zip");
+        let backups_dir = mc_owned
+            .join(".nebula-launcher")
+            .join("backups")
+            .join(&inst_stem);
+        std::fs::create_dir_all(&backups_dir)
+            .map_err(|e| format!("Error creando carpeta backups: {e}"))?;
+        let out_path = backups_dir.join(&archive_name);
+        let zip_bytes = build_zip_bytes(&entries)?;
+        std::fs::write(&out_path, &zip_bytes)
+            .map_err(|e| format!("Error guardando backup global ZIP: {e}"))?;
+
+        Ok(WorldArchiveResult {
+            world_folder: format!("{} mundos", world_dirs.len()),
+            output_path: out_path.to_string_lossy().replace('\\', "/"),
+            archive_name,
+            entries_count: entries.len(),
+            size_bytes: zip_bytes.len() as u64,
+        })
+    })
+    .await
+    .map_err(|e| format!("Error generando backup de todos los mundos: {e}"))?
+}
+
+pub async fn delete_world_async(
+    mc_dir: &Path,
+    instance_folder: &str,
+    world_folder: &str,
+) -> Result<(), String> {
+    let safe_inst = validate_instance_folder(instance_folder)?;
+    let safe_world = validate_world_folder(world_folder)?;
+    let mc_owned = mc_dir.to_path_buf();
+
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let saves_dir = mc_owned.join("instances").join(&safe_inst).join("saves");
+        let world_path = saves_dir.join(&safe_world);
+        let meta = std::fs::symlink_metadata(&world_path)
+            .map_err(|_| format!("El mundo '{safe_world}' no existe en '{safe_inst}'."))?;
+        if meta.file_type().is_symlink() || !meta.is_dir() {
+            return Err(format!(
+                "Ruta de mundo inválida o enlace simbólico rechazado: '{safe_world}'."
+            ));
+        }
+        let (_, canon_world) = resolve_world_dir_checked(&mc_owned, &safe_inst, &safe_world)?;
+        std::fs::remove_dir_all(&canon_world)
+            .map_err(|e| format!("Error eliminando mundo '{safe_world}': {e}"))
+    })
+    .await
+    .map_err(|e| format!("Error eliminando mundo: {e}"))?
+}
+
 pub async fn export_world_async(
     mc_dir: &Path,
     instance_folder: &str,
@@ -453,6 +559,29 @@ mod tests {
             .block_on(export_world_async(&sandbox, "Pack", "MyWorld", None))
             .unwrap();
         assert!(Path::new(&exported.output_path).is_file());
+
+        // Segundo mundo + backup global + borrado seguro
+        let w2 = sandbox.join("instances/Pack/saves/SecondWorld");
+        std::fs::create_dir_all(&w2).unwrap();
+        let gz2 = crate::core::nbt::tests::build_sample_level_dat_gzip(
+            "Segundo",
+            1,
+            false,
+            1_735_222_333_444,
+            "1.21.1",
+        );
+        std::fs::write(w2.join("level.dat"), &gz2).unwrap();
+        std::fs::write(w2.join("session.lock"), b"lock").unwrap();
+
+        let all_bk = rt.block_on(backup_all_worlds_async(&sandbox, "Pack")).unwrap();
+        let all_entries = read_zip_entries_bytes(&std::fs::read(&all_bk.output_path).unwrap()).unwrap();
+        assert!(all_entries.iter().any(|e| e.path == "MyWorld/level.dat"));
+        assert!(all_entries.iter().any(|e| e.path == "SecondWorld/level.dat"));
+        assert!(!all_entries.iter().any(|e| e.path.ends_with("session.lock")));
+
+        assert!(rt.block_on(delete_world_async(&sandbox, "Pack", "../other")).is_err());
+        rt.block_on(delete_world_async(&sandbox, "Pack", "SecondWorld")).unwrap();
+        assert!(!w2.exists());
 
         let _ = std::fs::remove_dir_all(&sandbox);
     }

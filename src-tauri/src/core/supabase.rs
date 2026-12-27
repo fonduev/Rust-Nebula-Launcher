@@ -790,6 +790,68 @@ pub async fn upload_nebula_skin(
     .await
 }
 
+pub async fn request_nebula_password_reset_with_config(
+    base_url: &str,
+    publishable_key: &str,
+    email: &str,
+) -> Result<String, String> {
+    let base = validate_supabase_url(base_url)?;
+    let key = validate_publishable_key(publishable_key)?;
+    let clean_email = validate_email(email)?;
+    let client = build_http_client()?;
+    let resp = client
+        .post(format!("{base}/auth/v1/recover"))
+        .header("apikey", &key)
+        .header("Content-Type", "application/json")
+        .json(&json!({ "email": clean_email }))
+        .send()
+        .await
+        .map_err(|e| format!("Error solicitando restablecimiento de contraseña: {e}"))?;
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(parse_supabase_error(status, &body));
+    }
+    Ok(format!(
+        "Si {clean_email} está registrado, enviamos un enlace para restablecer la contraseña."
+    ))
+}
+
+pub async fn resend_nebula_verification_with_config(
+    base_url: &str,
+    publishable_key: &str,
+    email: &str,
+) -> Result<String, String> {
+    let base = validate_supabase_url(base_url)?;
+    let key = validate_publishable_key(publishable_key)?;
+    let clean_email = validate_email(email)?;
+    let client = build_http_client()?;
+    let resp = client
+        .post(format!("{base}/auth/v1/resend"))
+        .header("apikey", &key)
+        .header("Content-Type", "application/json")
+        .json(&json!({ "type": "signup", "email": clean_email }))
+        .send()
+        .await
+        .map_err(|e| format!("Error reenviando email de verificación: {e}"))?;
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(parse_supabase_error(status, &body));
+    }
+    Ok(format!(
+        "Correo de verificación reenviado a {clean_email} (si la cuenta existe y sigue pendiente)."
+    ))
+}
+
+pub async fn request_nebula_password_reset(email: &str) -> Result<String, String> {
+    request_nebula_password_reset_with_config(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, email).await
+}
+
+pub async fn resend_nebula_verification(email: &str) -> Result<String, String> {
+    resend_nebula_verification_with_config(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, email).await
+}
+
 /// Localiza `nebula-skin-agent.jar` (bundled en resources) y lo copia a `<data_dir>/nebula-skin-agent.jar`.
 pub fn ensure_skin_agent_jar(data_dir: &Path, resource_dir: Option<&Path>) -> Result<PathBuf, String> {
     let dest = data_dir.join("nebula-skin-agent.jar");

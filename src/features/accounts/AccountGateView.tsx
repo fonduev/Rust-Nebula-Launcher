@@ -18,6 +18,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   isTauriRuntime,
   nebulaLogin,
+  nebulaResendVerification,
+  nebulaResetPassword,
   nebulaSignup,
   openExternalUrl,
   type StoredAccountMeta,
@@ -392,6 +394,67 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                       : "Entrar con Nebula Account"}
                 </span>
               </button>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] text-slate-300/85">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (!email.trim()) {
+                      setFeedback({
+                        ok: false,
+                        text: "Escribe tu correo arriba para enviar el enlace de recuperación.",
+                      });
+                      return;
+                    }
+                    setBusy(true);
+                    setFeedback(null);
+                    try {
+                      const msg = await nebulaResetPassword(email);
+                      setFeedback({ ok: true, text: msg });
+                    } catch (err) {
+                      setFeedback({
+                        ok: false,
+                        text: err instanceof Error ? err.message : String(err),
+                      });
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="cursor-pointer underline decoration-white/25 transition hover:text-violet-200 disabled:opacity-50"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (!email.trim()) {
+                      setFeedback({
+                        ok: false,
+                        text: "Escribe tu correo arriba para reenviar la verificación.",
+                      });
+                      return;
+                    }
+                    setBusy(true);
+                    setFeedback(null);
+                    try {
+                      const msg = await nebulaResendVerification(email);
+                      setFeedback({ ok: true, text: msg });
+                    } catch (err) {
+                      setFeedback({
+                        ok: false,
+                        text: err instanceof Error ? err.message : String(err),
+                      });
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="cursor-pointer underline decoration-white/25 transition hover:text-violet-200 disabled:opacity-50"
+                >
+                  Reenviar verificación
+                </button>
+              </div>
             </form>
           </section>
 

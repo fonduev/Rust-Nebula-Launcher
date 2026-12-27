@@ -36,7 +36,8 @@ use crate::core::options::{
     apply_fps_preset, get_game_options, save_game_options, GameOptions,
 };
 use crate::core::screenshots::{
-    copy_screenshot_to_clipboard, list_screenshots, upload_screenshot_catbox, ScreenshotEntry,
+    copy_screenshot_to_clipboard, delete_screenshot, list_screenshots, reveal_screenshot,
+    upload_screenshot_catbox, ScreenshotEntry,
 };
 use crate::core::servers::{
     add_instance_server, delete_instance_server, list_instance_servers, ping_server_slp,
@@ -52,12 +53,13 @@ use crate::core::stats::{
     load_stats_dashboard, read_system_hardware, StatsDashboard, SystemHardwareInfo,
 };
 use crate::core::supabase::{
-    login_nebula_account, signup_nebula_account, upload_nebula_skin, NebulaAuthResponse,
+    login_nebula_account, request_nebula_password_reset, resend_nebula_verification,
+    signup_nebula_account, upload_nebula_skin, NebulaAuthResponse,
 };
 use crate::core::updater::{check_for_updates, UpdateCheckResult};
 use crate::core::worlds::{
-    backup_world_async, export_world_async, list_instance_worlds, SavedWorldSummary,
-    WorldArchiveResult,
+    backup_all_worlds_async, backup_world_async, delete_world_async, export_world_async,
+    list_instance_worlds, validate_world_folder, SavedWorldSummary, WorldArchiveResult,
 };
 use crate::core::{
     self, create_vanilla_instance_in_sandbox, resolve_launcher_data_dir, resolve_sandbox_mc_dir,
@@ -750,4 +752,151 @@ pub async fn upload_nebula_skin_cmd(
         skin_model.as_deref().unwrap_or("classic"),
     )
     .await
+}
+
+pub fn resolve_safe_instance_folder(
+    mc_dir: &std::path::Path,
+    instance_folder: &str,
+    target: &str,
+    sub_name: Option<&str>,
+) -> Result<std::path::PathBuf, String> {
+    let safe_inst = crate::core::validate_instance_folder(instance_folder)?;
+    let instances_root = mc_dir.join("instances");
+    let inst_dir = instances_root.join(&safe_inst);
+    if !inst_dir.is_dir() {
+        return Err(format!("La instancia '{safe_inst}' no existe."));
+    }
+    let dir = match target.trim().to_lowercase().as_str() {
+        "instance" => inst_dir.clone(),
+        "mods" => {
+            let p = inst_dir.join("mods");
+            std::fs::create_dir_all(&p)
+                .map_err(|e| format!("No se pudo crear carpeta mods/: {e}"))?;
+            p
+        }
+        "screenshots" => {
+            let p = inst_dir.join("screenshots");
+            std::fs::create_dir_all(&p)
+                .map_err(|e| format!("No se pudo crear carpeta screenshots/: {e}"))?;
+            p
+        }
+        "saves" => {
+            let p = inst_dir.join("saves");
+            std::fs::create_dir_all(&p)
+                .map_err(|e| format!("No se pudo crear carpeta saves/: {e}"))?;
+            p
+        }
+        "world" => {
+            let name = sub_name
+                .ok_or_else(|| "Falta el nombre de la carpeta del mundo.".to_string())?;
+            let safe_world = validate_world_folder(name)?;
+            let p = inst_dir.join("saves").join(&safe_world);
+            if !p.is_dir() {
+                return Err(format!("El mundo '{safe_world}' no existe."));
+            }
+            p
+        }
+        other => return Err(format!("Destino de carpeta no válido: '{other}'")),
+    };
+    let canon_root = std::fs::canonicalize(&instances_root)
+        .map_err(|e| format!("Error resolviendo instances/: {e}"))?;
+    let canon_dir = std::fs::canonicalize(&dir)
+        .map_err(|e| format!("Error resolviendo carpeta destino: {e}"))?;
+    if !canon_dir.starts_with(&canon_root) {
+        return Err("Ruta rechazada por salir del directorio de instancias.".to_string());
+    }
+    Ok(canon_dir)
+}
+
+#[tauri::command]
+pub fn open_instance_folder_cmd(
+    instance_folder: String,
+    target: String,
+    sub_name: Option<String>,
+) -> Result<String, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let dir = resolve_safe_instance_folder(&mc_dir, &instance_folder, &target, sub_name.as_deref())?;
+    let path_str = dir.to_string_lossy().replace('/', "\\");
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(&path_str)
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir el Explorador de Windows: {e}"))?;
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&dir)
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
+    }
+    Ok(path_str)
+}
+
+#[tauri::command]
+pub async fn backup_all_worlds_cmd(instance_folder: String) -> Result<WorldArchiveResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    backup_all_worlds_async(&mc_dir, &instance_folder).await
+}
+
+#[tauri::command]
+pub async fn delete_world_cmd(
+    instance_folder: String,
+    world_folder: String,
+) -> Result<(), String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    delete_world_async(&mc_dir, &instance_folder, &world_folder).await
+}
+
+#[tauri::command]
+pub fn delete_screenshot_cmd(
+    instance_folder: String,
+    filename: String,
+) -> Result<(), String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    delete_screenshot(&mc_dir, &instance_folder, &filename)
+}
+
+#[tauri::command]
+pub fn reveal_screenshot_cmd(
+    instance_folder: String,
+    filename: String,
+) -> Result<(), String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    reveal_screenshot(&mc_dir, &instance_folder, &filename)
+}
+
+#[tauri::command]
+pub async fn nebula_reset_password_cmd(email: String) -> Result<String, String> {
+    request_nebula_password_reset(&email).await
+}
+
+#[tauri::command]
+pub async fn nebula_resend_verification_cmd(email: String) -> Result<String, String> {
+    resend_nebula_verification(&email).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn resolves_only_safe_instance_subfolders() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let sandbox = std::env::temp_dir().join(format!("nebula_openfolder_{nanos}"));
+        std::fs::create_dir_all(sandbox.join("instances/Pack/saves/MyWorld")).unwrap();
+        assert!(resolve_safe_instance_folder(&sandbox, "Pack", "instance", None).is_ok());
+        assert!(resolve_safe_instance_folder(&sandbox, "Pack", "mods", None).is_ok());
+        assert!(resolve_safe_instance_folder(&sandbox, "Pack", "screenshots", None).is_ok());
+        assert!(resolve_safe_instance_folder(&sandbox, "Pack", "world", Some("MyWorld")).is_ok());
+        assert!(resolve_safe_instance_folder(&sandbox, "Pack", "world", Some("../evil")).is_err());
+        assert!(resolve_safe_instance_folder(&sandbox, "../outside", "instance", None).is_err());
+        assert!(resolve_safe_instance_folder(&sandbox, "Pack", "unknown", None).is_err());
+        let _ = std::fs::remove_dir_all(&sandbox);
+    }
 }

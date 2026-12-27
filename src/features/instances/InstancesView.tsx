@@ -5,6 +5,7 @@ import {
   Cpu,
   Download,
   FileArchive,
+  FolderOpen,
   FolderPlus,
   Globe,
   Layers,
@@ -31,6 +32,7 @@ import {
   generateShareCode,
   installLoaderInstance,
   listInstanceMods,
+  openInstanceFolder,
   quarantineInstanceMod,
   toggleInstanceMod,
   type AppBootstrap,
@@ -474,6 +476,20 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
+                          title="Abrir carpeta de la instancia"
+                          aria-label={`Abrir carpeta de ${inst.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void openInstanceFolder(inst.folderName, "instance").catch((err) =>
+                              setFeedback(err instanceof Error ? err.message : String(err))
+                            );
+                          }}
+                          className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/8 p-1.5 text-slate-200 transition-all duration-200 ease-out hover:scale-[1.03] hover:border-violet-400/45 hover:bg-white/15 active:scale-[0.97]"
+                        >
+                          <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             setWorldsInstance(inst);
@@ -888,6 +904,30 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               >
                 <FileArchive className="h-3.5 w-3.5" />
                 Exportar ZIP portable
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void openInstanceFolder(managedInstance.folderName, "mods").catch((err) =>
+                    setManageMsg(err instanceof Error ? err.message : String(err))
+                  )
+                }
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
+                Carpeta mods
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void openInstanceFolder(managedInstance.folderName, "instance").catch((err) =>
+                    setManageMsg(err instanceof Error ? err.message : String(err))
+                  )
+                }
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-sky-200" />
+                Carpeta instancia
               </button>
               <button
                 type="button"

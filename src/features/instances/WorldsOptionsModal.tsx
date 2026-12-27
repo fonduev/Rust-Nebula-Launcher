@@ -6,6 +6,7 @@ import {
   Camera,
   Copy,
   Download,
+  FolderOpen,
   Globe,
   Pencil,
   Play,
@@ -22,16 +23,21 @@ import {
 import {
   addInstanceServer,
   applyFpsPreset,
+  backupAllWorlds,
   backupWorld,
   copyScreenshot,
   deleteInstanceServer,
+  deleteScreenshot,
+  deleteWorld,
   exportWorld,
   getGameOptions,
   listInstanceServers,
   listInstanceWorlds,
   listScreenshots,
+  openInstanceFolder,
   pingServerSlp,
   reorderInstanceServers,
+  revealScreenshot,
   saveGameOptions,
   updateInstanceServer,
   uploadScreenshotCatbox,
@@ -88,6 +94,8 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   const [serverTexturesDraft, setServerTexturesDraft] = useState<"prompt" | "yes" | "no">("prompt");
   const [editingServerIdx, setEditingServerIdx] = useState<number | null>(null);
   const [exportDest, setExportDest] = useState("");
+  const [confirmDeleteWorld, setConfirmDeleteWorld] = useState<string | null>(null);
+  const [confirmDeleteShot, setConfirmDeleteShot] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -277,6 +285,63 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     }
   };
 
+  const handleBackupAllWorlds = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await backupAllWorlds(instance.folderName);
+      setMsg({
+        ok: true,
+        text: `Backup global creado (${res.worldFolder}, ${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB): ${res.outputPath}`,
+      });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleConfirmDeleteWorld = async (worldFolder: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await deleteWorld(instance.folderName, worldFolder);
+      setConfirmDeleteWorld(null);
+      setWorlds(await listInstanceWorlds(instance.folderName));
+      setMsg({ ok: true, text: `Mundo "${worldFolder}" eliminado.` });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleConfirmDeleteShot = async (filename: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await deleteScreenshot(instance.folderName, filename);
+      setConfirmDeleteShot(null);
+      setScreenshots(await listScreenshots(instance.folderName));
+      setMsg({ ok: true, text: `Captura "${filename}" eliminada.` });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOpenFolder = async (
+    target: "instance" | "mods" | "screenshots" | "saves" | "world",
+    subName?: string
+  ) => {
+    try {
+      await openInstanceFolder(instance.folderName, target, subName);
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
   const handleExport = async (worldFolder: string) => {
     setBusy(true);
     setMsg(null);
@@ -429,6 +494,26 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
 
         {tab === "worlds" ? (
           <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={busy || worlds.length === 0}
+                onClick={() => void handleBackupAllWorlds()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Archive className="h-3.5 w-3.5" />
+                Backup todos los mundos ({worlds.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleOpenFolder("saves")}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-xs font-medium text-slate-100 hover:bg-white/15"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
+                Abrir carpeta saves
+              </button>
+            </div>
+
             <label className="block space-y-1 text-xs">
               <span className="text-[11px] text-slate-400">
                 Ruta destino opcional para exportar (.zip) — si queda vacía usa <code>.nebula-launcher/exports/</code>
@@ -482,25 +567,68 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       {formatLastPlayed(w.lastPlayedMs)}
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleBackup(w.folderName)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
-                    >
-                      <Archive className="h-3.5 w-3.5" />
-                      Backup ZIP
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleExport(w.folderName)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/20 px-3 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-500/30 disabled:opacity-50"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Exportar
-                    </button>
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {confirmDeleteWorld === w.folderName ? (
+                      <>
+                        <span className="text-[10px] font-semibold text-rose-200">
+                          ¿Eliminar?
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleConfirmDeleteWorld(w.folderName)}
+                          className="cursor-pointer rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                        >
+                          Sí, eliminar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteWorld(null)}
+                          className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-white/15"
+                        >
+                          Cancelar
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          title="Abrir carpeta del mundo"
+                          onClick={() => void handleOpenFolder("world", w.folderName)}
+                          className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/8 p-1.5 text-slate-200 hover:bg-white/15"
+                        >
+                          <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleBackup(w.folderName)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                        >
+                          <Archive className="h-3.5 w-3.5" />
+                          Backup ZIP
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleExport(w.folderName)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/20 px-3 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-500/30 disabled:opacity-50"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Exportar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          title={`Eliminar mundo ${w.name}`}
+                          aria-label={`Eliminar mundo ${w.name}`}
+                          onClick={() => setConfirmDeleteWorld(w.folderName)}
+                          className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-rose-400/30 bg-rose-500/15 p-1.5 text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               ))
@@ -705,7 +833,20 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
             )}
           </div>
         ) : tab === "screenshots" ? (
-          <div className="galaxy-scrollbar flex-1 overflow-y-auto p-5 text-xs">
+          <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] text-slate-400">
+                {screenshots.length} captura(s) en <code>screenshots/</code>
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleOpenFolder("screenshots")}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-[11px] font-medium text-slate-100 hover:bg-white/15"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
+                Abrir carpeta capturas
+              </button>
+            </div>
             {screenshots.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-black/25 py-8 text-center text-slate-400">
                 No hay capturas <code>.png</code> en <code>screenshots/</code>.
@@ -736,25 +877,76 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                         {shot.width && shot.height ? `${shot.width}×${shot.height} · ` : ""}
                         {(shot.sizeBytes / 1024).toFixed(1)} KB · {formatLastPlayed(shot.createdMs)}
                       </div>
-                      <div className="flex gap-1.5">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleCopyShot(shot.filename)}
-                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-white/15 disabled:opacity-50"
-                        >
-                          <Copy className="h-3 w-3" />
-                          Copiar
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleUploadShot(shot.filename)}
-                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
-                        >
-                          <Upload className="h-3 w-3" />
-                          catbox.moe
-                        </button>
+                      <div className="flex flex-wrap gap-1.5">
+                        {confirmDeleteShot === shot.filename ? (
+                          <>
+                            <span className="self-center text-[10px] font-semibold text-rose-200">
+                              ¿Eliminar?
+                            </span>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleConfirmDeleteShot(shot.filename)}
+                              className="cursor-pointer rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                            >
+                              Sí, eliminar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteShot(null)}
+                              className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-white/15"
+                            >
+                              Cancelar
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleCopyShot(shot.filename)}
+                              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-white/15 disabled:opacity-50"
+                            >
+                              <Copy className="h-3 w-3" />
+                              Copiar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleUploadShot(shot.filename)}
+                              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                            >
+                              <Upload className="h-3 w-3" />
+                              catbox.moe
+                            </button>
+                            <button
+                              type="button"
+                              title="Revelar en el Explorador"
+                              onClick={() =>
+                                void revealScreenshot(instance.folderName, shot.filename).catch(
+                                  (err) =>
+                                    setMsg({
+                                      ok: false,
+                                      text: err instanceof Error ? err.message : String(err),
+                                    })
+                                )
+                              }
+                              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/8 p-1.5 text-slate-200 hover:bg-white/15"
+                            >
+                              <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              title={`Eliminar ${shot.filename}`}
+                              aria-label={`Eliminar ${shot.filename}`}
+                              onClick={() => setConfirmDeleteShot(shot.filename)}
+                              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-rose-400/30 bg-rose-500/15 p-1.5 text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

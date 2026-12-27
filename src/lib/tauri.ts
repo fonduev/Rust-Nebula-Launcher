@@ -1175,3 +1175,41 @@ export async function listenJavaDownloadProgress(
   if (!isTauriRuntime()) return () => {};
   return listen<JavaDownloadProgressEvent>("java-download-progress", (ev) => handler(ev.payload));
 }
+
+export type InstanceFolderTarget = "instance" | "mods" | "screenshots" | "saves" | "world";
+
+export async function openInstanceFolder(
+  instanceFolder: string,
+  target: InstanceFolderTarget,
+  subName?: string | null
+): Promise<string> {
+  return invoke<string>("open_instance_folder_cmd", {
+    instanceFolder,
+    target,
+    subName: subName ?? null,
+  });
+}
+
+export async function backupAllWorlds(instanceFolder: string): Promise<WorldArchiveResult> {
+  return invoke<WorldArchiveResult>("backup_all_worlds_cmd", { instanceFolder });
+}
+
+export async function deleteWorld(instanceFolder: string, worldFolder: string): Promise<void> {
+  return invoke<void>("delete_world_cmd", { instanceFolder, worldFolder });
+}
+
+export async function deleteScreenshot(instanceFolder: string, filename: string): Promise<void> {
+  return invoke<void>("delete_screenshot_cmd", { instanceFolder, filename });
+}
+
+export async function revealScreenshot(instanceFolder: string, filename: string): Promise<void> {
+  return invoke<void>("reveal_screenshot_cmd", { instanceFolder, filename });
+}
+
+export async function nebulaResetPassword(email: string): Promise<string> {
+  return invoke<string>("nebula_reset_password_cmd", { email });
+}
+
+export async function nebulaResendVerification(email: string): Promise<string> {
+  return invoke<string>("nebula_resend_verification_cmd", { email });
+}

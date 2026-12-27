@@ -197,6 +197,13 @@ pub fn run() {
             commands::nebula_signup_cmd,
             commands::nebula_login_cmd,
             commands::upload_nebula_skin_cmd,
+            commands::open_instance_folder_cmd,
+            commands::backup_all_worlds_cmd,
+            commands::delete_world_cmd,
+            commands::delete_screenshot_cmd,
+            commands::reveal_screenshot_cmd,
+            commands::nebula_reset_password_cmd,
+            commands::nebula_resend_verification_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nebula Launcher");

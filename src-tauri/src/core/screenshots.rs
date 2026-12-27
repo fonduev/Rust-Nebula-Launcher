@@ -262,6 +262,45 @@ pub async fn upload_screenshot_catbox(
     Ok(url)
 }
 
+pub fn delete_screenshot(
+    mc_dir: &Path,
+    instance_folder: &str,
+    filename: &str,
+) -> Result<(), String> {
+    let checked_path = resolve_screenshot_checked(mc_dir, instance_folder, filename)?;
+    std::fs::remove_file(&checked_path)
+        .map_err(|e| format!("Error eliminando captura '{filename}': {e}"))
+}
+
+#[cfg(windows)]
+pub fn reveal_file_in_explorer(path: &Path) -> Result<(), String> {
+    let raw = path.to_string_lossy().replace('/', "\\");
+    let mut cmd = std::process::Command::new("explorer.exe");
+    cmd.arg(format!("/select,{raw}"));
+    cmd.spawn()
+        .map_err(|e| format!("No se pudo abrir el Explorador de Windows: {e}"))?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn reveal_file_in_explorer(path: &Path) -> Result<(), String> {
+    let target = path.parent().unwrap_or(path);
+    std::process::Command::new("xdg-open")
+        .arg(target)
+        .spawn()
+        .map_err(|e| format!("No se pudo abrir el gestor de archivos: {e}"))?;
+    Ok(())
+}
+
+pub fn reveal_screenshot(
+    mc_dir: &Path,
+    instance_folder: &str,
+    filename: &str,
+) -> Result<(), String> {
+    let checked = resolve_screenshot_checked(mc_dir, instance_folder, filename)?;
+    reveal_file_in_explorer(&checked)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -290,6 +329,11 @@ mod tests {
         std::fs::create_dir_all(sandbox.join("instances/Pack/screenshots")).unwrap();
         std::fs::write(sandbox.join("instances/Pack/secret.png"), b"nope").unwrap();
         assert!(resolve_screenshot_checked(&sandbox, "Pack", "../secret.png").is_err());
+        let valid_shot = sandbox.join("instances/Pack/screenshots/ok.png");
+        std::fs::write(&valid_shot, b"\x89PNG\r\n\x1a\n").unwrap();
+        assert!(delete_screenshot(&sandbox, "Pack", "../secret.png").is_err());
+        delete_screenshot(&sandbox, "Pack", "ok.png").unwrap();
+        assert!(!valid_shot.exists());
         let _ = std::fs::remove_dir_all(&sandbox);
     }
 
