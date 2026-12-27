@@ -450,9 +450,7 @@ export interface SandboxInstance {
   bannerWallpaper: string;
   javaPath?: string | null;
   requiredJavaMajor: number;
-  versionIconUrl?: string | null;
-  versionEraLabel?: string;
-  versionEraColor?: string;
+  customBannerUrl?: string | null;
 }
 
 export interface LocalVersionSummary {
@@ -1106,6 +1104,13 @@ export async function setInstanceJavaPath(
 
 export async function downloadAdoptiumJava(majorVersion: number): Promise<JavaRuntime> {
   return invoke<JavaRuntime>("download_adoptium_java_cmd", { majorVersion });
+}
+
+export async function getVersionPanoramas(
+  mcVersions: string[]
+): Promise<Record<string, string>> {
+  if (!isTauriRuntime() || mcVersions.length === 0) return {};
+  return invoke<Record<string, string>>("get_version_panoramas_cmd", { mcVersions });
 }
 
 export async function listenJavaDownloadProgress(

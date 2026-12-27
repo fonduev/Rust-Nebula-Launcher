@@ -4,6 +4,7 @@ import {
   consumePendingAutoLaunch,
   downloadAdoptiumJava,
   getAppBootstrap,
+  getVersionPanoramas,
   launchGame,
   loadLocalSkin,
   listenAuthProgress,
@@ -125,6 +126,7 @@ export function App() {
   const [javaDownloadProgress, setJavaDownloadProgress] = useState<JavaDownloadProgressEvent | null>(null);
   const [javaDownloadingMajor, setJavaDownloadingMajor] = useState<number | null>(null);
   const [javaDownloadError, setJavaDownloadError] = useState<string | null>(null);
+  const [versionPanoramas, setVersionPanoramas] = useState<Record<string, string>>({});
   const pendingAutoLaunchRef = useRef<string | null>(null);
   const ramInitializedRef = useRef<boolean>(false);
 
@@ -156,6 +158,27 @@ export function App() {
   useEffect(() => {
     void refreshBootstrap();
   }, [refreshBootstrap]);
+
+  const versionsKey = useMemo(() => {
+    const uniq = Array.from(new Set(bootstrap.instances.map((i) => i.mcVersion))).sort();
+    return uniq.join("|");
+  }, [bootstrap.instances]);
+
+  useEffect(() => {
+    if (!versionsKey) return;
+    let cancelled = false;
+    const versions = versionsKey.split("|").filter(Boolean);
+    void getVersionPanoramas(versions)
+      .then((map) => {
+        if (!cancelled) setVersionPanoramas(map);
+      })
+      .catch(() => {
+        // Fallback silencioso a wallpaper galaxia genérico
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [versionsKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -419,6 +442,14 @@ export function App() {
     bootstrap.instances[0] ??
     null;
 
+  const activeHomeBackgroundUrl = useMemo(() => {
+    if (activeTab !== "home" || !activeInstanceForServers) return null;
+    if (activeInstanceForServers.customBannerUrl) {
+      return activeInstanceForServers.customBannerUrl;
+    }
+    return versionPanoramas[activeInstanceForServers.mcVersion] ?? null;
+  }, [activeTab, activeInstanceForServers, versionPanoramas]);
+
   const returnToAccountGate = useCallback(() => {
     setActiveNebulaOverride(null);
     setConsoleOpen(false);
@@ -449,7 +480,7 @@ export function App() {
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#050611] text-slate-100">
-      <BackgroundStage wallpaper={activeWallpaper} />
+      <BackgroundStage wallpaper={activeWallpaper} backgroundUrl={activeHomeBackgroundUrl} />
 
       <TopNav
         activeTab={activeTab}
@@ -527,6 +558,7 @@ export function App() {
           javaDownloadingMajor={javaDownloadingMajor}
           javaDownloadProgress={javaDownloadProgress}
           javaDownloadError={javaDownloadError}
+          versionPanoramas={versionPanoramas}
         />
       ) : activeTab === "instances" ? (
         <InstancesView
@@ -539,6 +571,7 @@ export function App() {
           isGameRunning={isGameRunning}
           isPreparing={isPreparing}
           canLaunchNow={canLaunchNow}
+          versionPanoramas={versionPanoramas}
         />
       ) : activeTab === "discover" ? (
         <DiscoverView

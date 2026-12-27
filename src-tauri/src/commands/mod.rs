@@ -132,6 +132,19 @@ pub async fn download_adoptium_java_cmd(
 }
 
 #[tauri::command]
+pub async fn get_version_panoramas_cmd(
+    mc_versions: Vec<String>,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    tokio::task::spawn_blocking(move || {
+        crate::core::version_panoramas::load_version_panoramas_map(&mc_dir, &data_dir, &mc_versions)
+    })
+    .await
+    .map_err(|e| format!("Error extrayendo panoramas de versión: {e}"))
+}
+
+#[tauri::command]
 pub async fn create_vanilla_instance(
     version_id: String,
     name: Option<String>,

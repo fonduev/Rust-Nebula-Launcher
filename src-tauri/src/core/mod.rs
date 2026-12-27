@@ -23,7 +23,7 @@ pub mod stats;
 pub mod supabase;
 pub mod updater;
 pub mod vault;
-pub mod version_icons;
+pub mod version_panoramas;
 pub mod worlds;
 pub mod zip_extract;
 
@@ -38,7 +38,6 @@ use crate::core::migration::{
 };
 use crate::core::stats::{compute_recommended_ram_mb, read_total_ram_mb};
 use crate::core::vault::{has_verified_minecraft_account, load_accounts_store};
-use crate::core::version_icons::{load_version_icon_data_url, version_era_info};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
@@ -69,11 +68,7 @@ pub struct SandboxInstance {
     pub java_path: Option<String>,
     pub required_java_major: u32,
     #[serde(default)]
-    pub version_icon_url: Option<String>,
-    #[serde(default)]
-    pub version_era_label: String,
-    #[serde(default)]
-    pub version_era_color: String,
+    pub custom_banner_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -144,6 +139,10 @@ struct RawInstanceJson {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     java_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    screenshot_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    banner_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     source: Option<String>,
@@ -153,6 +152,40 @@ struct RawInstanceJson {
 
 fn pick_galaxy_wallpaper(index: usize) -> String {
     GALAXY_WALLPAPERS[index % GALAXY_WALLPAPERS.len()].to_string()
+}
+
+fn resolve_custom_banner_url(inst_dir: &Path, meta: Option<&RawInstanceJson>) -> Option<String> {
+    if let Some(m) = meta {
+        for raw in [m.banner_url.as_deref(), m.screenshot_url.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            let trimmed = raw.trim();
+            if trimmed.starts_with("https://") || trimmed.starts_with("http://") {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    for candidate in ["banner.png", "banner.jpg", "banner.jpeg", "banner.webp"] {
+        let local = inst_dir.join(candidate);
+        if local.is_file() {
+            if let Ok(bytes) = fs::read(&local) {
+                if !bytes.is_empty() && bytes.len() <= 4 * 1024 * 1024 {
+                    use base64::engine::general_purpose::STANDARD as BASE64_STD;
+                    use base64::Engine;
+                    let mime = if candidate.ends_with(".png") {
+                        "image/png"
+                    } else if candidate.ends_with(".webp") {
+                        "image/webp"
+                    } else {
+                        "image/jpeg"
+                    };
+                    return Some(format!("data:{mime};base64,{}", BASE64_STD.encode(bytes)));
+                }
+            }
+        }
+    }
+    None
 }
 
 pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
@@ -170,10 +203,13 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
 
     let mut out = Vec::new();
     for (idx, folder) in folder_names.into_iter().enumerate() {
-        let inst_json_path = instances_dir.join(&folder).join("instance.json");
+        let inst_dir = instances_dir.join(&folder);
+        let inst_json_path = inst_dir.join("instance.json");
         let parsed = fs::read_to_string(&inst_json_path)
             .ok()
             .and_then(|raw| serde_json::from_str::<RawInstanceJson>(&raw).ok());
+
+        let custom_banner_url = resolve_custom_banner_url(&inst_dir, parsed.as_ref());
 
         let (name, mc_version, loader, loader_version, playtime_minutes, java_path) = match parsed {
             Some(meta) => (
@@ -209,9 +245,6 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             "vanilla" | "fabric" | "quilt" | "forge" | "neoforge" | "optifine"
         );
         let required_java_major = infer_required_java_major(Some(mc_dir), &mc_version);
-        let data_dir = resolve_launcher_data_dir(mc_dir);
-        let era = version_era_info(&mc_version);
-        let version_icon_url = load_version_icon_data_url(mc_dir, &data_dir, &mc_version);
 
         out.push(SandboxInstance {
             folder_name: folder,
@@ -225,9 +258,7 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             banner_wallpaper: pick_galaxy_wallpaper(idx),
             java_path,
             required_java_major,
-            version_icon_url,
-            version_era_label: era.label,
-            version_era_color: era.color_hex,
+            custom_banner_url,
         });
     }
 
@@ -316,6 +347,8 @@ pub fn resolve_instance_launch_target(
         loader_version: Some(String::new()),
         total_playtime_minutes: Some(0),
         java_path: None,
+        screenshot_url: None,
+        banner_url: None,
         description: Some(format!("Instancia Vanilla {version_id} en sandbox")),
         source: Some("mojang".to_string()),
         extra: BTreeMap::new(),

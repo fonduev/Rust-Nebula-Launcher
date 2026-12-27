@@ -1,20 +1,61 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 interface BackgroundStageProps {
   wallpaper: string;
+  backgroundUrl?: string | null;
 }
 
-export const BackgroundStage: React.FC<BackgroundStageProps> = ({ wallpaper }) => {
+export const BackgroundStage: React.FC<BackgroundStageProps> = ({
+  wallpaper,
+  backgroundUrl = null,
+}) => {
+  const fallbackSrc = `/wallpapers/${wallpaper}`;
+  const targetSrc = backgroundUrl || fallbackSrc;
+
+  const [layers, setLayers] = useState<[string, string]>([targetSrc, targetSrc]);
+  const [activeLayer, setActiveLayer] = useState<0 | 1>(0);
+  const currentRef = useRef(targetSrc);
+
+  useEffect(() => {
+    if (targetSrc === currentRef.current) return;
+    currentRef.current = targetSrc;
+    const nextLayer: 0 | 1 = activeLayer === 0 ? 1 : 0;
+    setLayers((prev) => {
+      const next: [string, string] = [prev[0], prev[1]];
+      next[nextLayer] = targetSrc;
+      return next;
+    });
+    const raf = requestAnimationFrame(() => setActiveLayer(nextLayer));
+    return () => cancelAnimationFrame(raf);
+  }, [targetSrc, activeLayer]);
+
+  const handleImgError = (idx: 0 | 1) => {
+    setLayers((prev) => {
+      if (prev[idx] === fallbackSrc) return prev;
+      const next: [string, string] = [prev[0], prev[1]];
+      next[idx] = fallbackSrc;
+      return next;
+    });
+  };
+
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden bg-[#050611]">
-      <div
-        className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-        style={{
-          backgroundImage: `url("/wallpapers/${wallpaper}")`,
-          transform: "scale(1.03)",
-          filter: "brightness(0.72) saturate(1.15)",
-        }}
-      />
+      {([0, 1] as const).map((idx) => (
+        <img
+          key={idx}
+          src={layers[idx]}
+          alt=""
+          aria-hidden="true"
+          onError={() => handleImgError(idx)}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${
+            activeLayer === idx ? "opacity-100" : "opacity-0"
+          }`}
+          style={{
+            transform: "scale(1.04)",
+            filter: "brightness(0.68) saturate(1.12)",
+          }}
+        />
+      ))}
 
       {/* Viñeta oscura lateral e inferior estilo cinemático para contraste */}
       <div

@@ -14,7 +14,6 @@ import {
   User,
 } from "lucide-react";
 import type { InstanceModalTab } from "../instances/WorldsOptionsModal";
-import { VersionIconBadge } from "../../components/instances/VersionIconBadge";
 import type {
   AppBootstrap,
   GameStateEvent,
@@ -53,6 +52,7 @@ interface HomeViewProps {
   javaDownloadingMajor?: number | null;
   javaDownloadProgress?: JavaDownloadProgressEvent | null;
   javaDownloadError?: string | null;
+  versionPanoramas?: Record<string, string>;
 }
 
 function isJavaCompatibleForMajor(requiredMajor: number, javas: JavaRuntime[]): boolean {
@@ -109,6 +109,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   javaDownloadingMajor = null,
   javaDownloadProgress = null,
   javaDownloadError = null,
+  versionPanoramas = {},
 }) => {
   const [pose, setPose] = useState<SkinPose>("idle");
 
@@ -457,6 +458,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="galaxy-scrollbar flex flex-1 items-center gap-3 overflow-x-auto pb-1">
           {instances.map((instance) => {
             const isSelected = activeInstance?.folderName === instance.folderName;
+            const fallbackBg = `/wallpapers/${instance.bannerWallpaper}`;
+            const cardBg =
+              instance.customBannerUrl ||
+              versionPanoramas[instance.mcVersion] ||
+              fallbackBg;
             return (
               <button
                 key={instance.folderName}
@@ -468,11 +474,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     : "border border-white/15 opacity-85 hover:border-white/35 hover:opacity-100"
                 }`}
               >
-                <div
-                  className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
-                  style={{
-                    backgroundImage: `url("/wallpapers/${instance.bannerWallpaper}")`,
+                <img
+                  src={cardBg}
+                  alt=""
+                  aria-hidden="true"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (!img.src.endsWith(fallbackBg)) {
+                      img.src = fallbackBg;
+                    }
                   }}
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div
                   className="absolute inset-0"
@@ -504,22 +516,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex items-end justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[15px] font-bold text-white drop-shadow">
-                        {instance.name}
-                      </div>
-                      <div className="text-[11px] text-slate-300/80">
-                        {formatPlaytime(instance.playtimeMinutes)}
-                      </div>
+                  <div>
+                    <div className="truncate text-[15px] font-bold text-white drop-shadow">
+                      {instance.name}
                     </div>
-                    <VersionIconBadge
-                      mcVersion={instance.mcVersion}
-                      iconUrl={instance.versionIconUrl}
-                      eraLabel={instance.versionEraLabel}
-                      eraColor={instance.versionEraColor}
-                      size="sm"
-                    />
+                    <div className="text-[11px] text-slate-300/80">
+                      {formatPlaytime(instance.playtimeMinutes)}
+                    </div>
                   </div>
                 </div>
               </button>

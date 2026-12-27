@@ -134,6 +134,7 @@ pub fn run() {
             commands::check_version_java,
             commands::set_instance_java_path_cmd,
             commands::download_adoptium_java_cmd,
+            commands::get_version_panoramas_cmd,
             commands::create_vanilla_instance,
             commands::launch_game,
             commands::launch_vanilla,

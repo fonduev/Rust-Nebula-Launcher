@@ -19,7 +19,6 @@ import {
   X,
 } from "lucide-react";
 import { WorldsOptionsModal } from "./WorldsOptionsModal";
-import { VersionIconBadge } from "../../components/instances/VersionIconBadge";
 import {
   checkVersionJava,
   createVanillaInstance,
@@ -56,6 +55,7 @@ interface InstancesViewProps {
   isGameRunning: boolean;
   isPreparing: boolean;
   canLaunchNow: boolean;
+  versionPanoramas?: Record<string, string>;
 }
 
 export const InstancesView: React.FC<InstancesViewProps> = ({
@@ -68,6 +68,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   isGameRunning,
   isPreparing,
   canLaunchNow,
+  versionPanoramas = {},
 }) => {
   const [subTab, setSubTab] = useState<"instances" | "versions" | "java">("instances");
   const [manifest, setManifest] = useState<VersionManifestOverview | null>(null);
@@ -402,20 +403,46 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
             <div className="galaxy-scrollbar grid flex-1 grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-3">
               {bootstrap.instances.map((inst) => {
                 const selected = inst.folderName === selectedInstanceFolder;
+                const fallbackBg = `/wallpapers/${inst.bannerWallpaper}`;
+                const cardBg =
+                  inst.customBannerUrl ||
+                  versionPanoramas[inst.mcVersion] ||
+                  fallbackBg;
                 return (
                   <div
                     key={inst.folderName}
                     onClick={() => onSelectInstance(inst.folderName)}
                     className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition ${
                       selected
-                        ? "border-violet-400 bg-violet-950/35 shadow-[0_0_24px_rgba(139,92,246,0.28)]"
-                        : "border-white/10 bg-black/30 hover:border-white/25"
+                        ? "border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.34)]"
+                        : "border-white/15 hover:border-white/35"
                     }`}
                   >
-                    <div>
+                    <img
+                      src={cardBg}
+                      alt=""
+                      aria-hidden="true"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (!img.src.endsWith(fallbackBg)) {
+                          img.src = fallbackBg;
+                        }
+                      }}
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background:
+                          "linear-gradient(180deg, rgba(6,8,20,0.34) 0%, rgba(6,8,20,0.74) 55%, rgba(5,6,17,0.95) 100%)",
+                      }}
+                    />
+
+                    <div className="relative">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${loaderBadgeClass(inst)}`}
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase backdrop-blur-sm ${loaderBadgeClass(inst)}`}
                         >
                           {inst.isSupportedPhase1
                             ? inst.loaderVersion
@@ -423,26 +450,19 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                               : inst.loader
                             : `${inst.loader} · Fase 2`}
                         </span>
-                        <span className="font-mono text-xs text-slate-300">{inst.mcVersion}</span>
+                        <span className="font-mono text-xs text-slate-200 drop-shadow">
+                          {inst.mcVersion}
+                        </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2.5">
-                        <div className="min-w-0 flex-1">
-                          <h3 className="truncate text-base font-bold text-white">{inst.name}</h3>
-                          <p className="truncate font-mono text-[11px] text-slate-400">
-                            instances/{inst.folderName}
-                          </p>
-                        </div>
-                        <VersionIconBadge
-                          mcVersion={inst.mcVersion}
-                          iconUrl={inst.versionIconUrl}
-                          eraLabel={inst.versionEraLabel}
-                          eraColor={inst.versionEraColor}
-                          size="md"
-                        />
-                      </div>
+                      <h3 className="truncate text-base font-bold text-white drop-shadow">
+                        {inst.name}
+                      </h3>
+                      <p className="truncate font-mono text-[11px] text-slate-300/85">
+                        instances/{inst.folderName}
+                      </p>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
+                    <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-white/15 pt-3">
                       <span className="text-[11px] text-slate-400">
                         {inst.playtimeMinutes} min jugados
                       </span>
