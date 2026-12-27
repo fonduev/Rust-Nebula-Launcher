@@ -1351,6 +1351,20 @@ export async function deleteQuarantinedMod(
   return invoke<void>("delete_quarantined_mod_cmd", { instanceFolder, filename });
 }
 
+export interface NebulaFrontendSession {
+  supabaseUrl: string;
+  publishableKey: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresAtEpochMs: number;
+  userId: string;
+  username: string;
+}
+
+export async function getNebulaRealtimeSession(accountId: string): Promise<NebulaFrontendSession> {
+  return invoke<NebulaFrontendSession>("get_nebula_realtime_session_cmd", { accountId });
+}
+
 export async function updateInstanceAppearance(params: {
   instanceFolder: string;
   description?: string | null;

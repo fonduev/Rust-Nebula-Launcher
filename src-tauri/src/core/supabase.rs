@@ -89,6 +89,18 @@ pub struct NebulaProfileRow {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct NebulaFrontendSession {
+    pub supabase_url: String,
+    pub publishable_key: String,
+    pub access_token: String,
+    pub refresh_token: String,
+    pub expires_at_epoch_ms: u64,
+    pub user_id: String,
+    pub username: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NebulaAuthResponse {
     pub needs_email_confirmation: bool,
     pub message: String,
@@ -908,6 +920,26 @@ pub async fn update_nebula_username(
     .await
 }
 
+/// Obtiene la sesión Nebula vigente desde el vault DPAPI (renovando si falta < 60 s)
+/// para inicializar @supabase/supabase-js en memoria (solo para Social en tiempo real).
+pub async fn get_nebula_frontend_session(
+    data_dir: &Path,
+    account_id: &str,
+) -> Result<NebulaFrontendSession, String> {
+    let (secret, meta) =
+        refresh_nebula_session_if_needed(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, data_dir, account_id)
+            .await?;
+    Ok(NebulaFrontendSession {
+        supabase_url: SUPABASE_URL.to_string(),
+        publishable_key: SUPABASE_PUBLISHABLE_KEY.to_string(),
+        access_token: secret.access_token,
+        refresh_token: secret.refresh_token,
+        expires_at_epoch_ms: secret.expires_at_epoch_ms,
+        user_id: secret.user_id,
+        username: meta.username,
+    })
+}
+
 /// Localiza `nebula-skin-agent.jar` (bundled en resources) y lo copia a `<data_dir>/nebula-skin-agent.jar`.
 pub fn ensure_skin_agent_jar(data_dir: &Path, resource_dir: Option<&Path>) -> Result<PathBuf, String> {
     let dest = data_dir.join("nebula-skin-agent.jar");
@@ -1031,6 +1063,37 @@ mod tests {
         save_nebula_skin_model(&dir, "nebula-user-1234", "invalid").unwrap();
         assert_eq!(load_nebula_skin_model(&dir, "nebula-user-1234"), "classic");
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn frontend_session_bridge_reads_unexpired_dpapi_secret() {
+        let dir = unique_tmp("fe_session");
+        let secret = NebulaSessionSecret {
+            access_token: "ACCESS_OK_123".to_string(),
+            refresh_token: "REFRESH_OK_456".to_string(),
+            expires_at_epoch_ms: now_ms() + 3_600_000,
+            user_id: "uid-fe-1".to_string(),
+            email: "fe@example.com".to_string(),
+        };
+        let vf = save_nebula_secret(&dir, "uid-fe-1", &secret).unwrap();
+        let profile = NebulaProfileRow {
+            id: Some("uid-fe-1".to_string()),
+            user_id: "uid-fe-1".to_string(),
+            username: "FeTester".to_string(),
+            offline_uuid: compute_stable_offline_uuid_dashed("FeTester"),
+            active_skin_url: None,
+            skin_model: "classic".to_string(),
+        };
+        let meta = save_nebula_account_meta(&dir, &profile, &vf).unwrap();
+        let fe = get_nebula_frontend_session(&dir, &meta.id).await.unwrap();
+        assert_eq!(fe.supabase_url, SUPABASE_URL);
+        assert_eq!(fe.publishable_key, SUPABASE_PUBLISHABLE_KEY);
+        assert_eq!(fe.access_token, "ACCESS_OK_123");
+        assert_eq!(fe.refresh_token, "REFRESH_OK_456");
+        assert_eq!(fe.user_id, "uid-fe-1");
+        assert_eq!(fe.username, "FeTester");
+        assert!(get_nebula_frontend_session(&dir, "nebula-missing").await.is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 

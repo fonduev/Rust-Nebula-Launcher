@@ -722,12 +722,9 @@ export function App() {
         />
       ) : activeTab === "social" ? (
         <SocialView
-          profileName={
-            activeMicrosoftAccount?.username ||
-            activeNebulaAccount?.username ||
-            offlineUsername ||
-            "NebulaPlayer"
-          }
+          activeNebulaAccount={activeNebulaAccount}
+          isGameRunning={isGameRunning}
+          onSwitchAccount={returnToAccountGate}
         />
       ) : activeTab === "servers" ? (
         <div className="flex flex-1 flex-col overflow-hidden">

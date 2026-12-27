@@ -55,8 +55,9 @@ use crate::core::stats::{
     InstanceDiskUsage, StatsDashboard, SystemHardwareInfo,
 };
 use crate::core::supabase::{
-    login_nebula_account, request_nebula_password_reset, resend_nebula_verification,
-    signup_nebula_account, update_nebula_username, upload_nebula_skin, NebulaAuthResponse,
+    get_nebula_frontend_session, login_nebula_account, request_nebula_password_reset,
+    resend_nebula_verification, signup_nebula_account, update_nebula_username, upload_nebula_skin,
+    NebulaAuthResponse, NebulaFrontendSession,
 };
 use crate::core::updater::{check_for_updates, UpdateCheckResult};
 use crate::core::worlds::{
@@ -1023,6 +1024,15 @@ pub async fn update_nebula_username_cmd(
     let mc_dir = resolve_sandbox_mc_dir();
     let data_dir = resolve_launcher_data_dir(&mc_dir);
     update_nebula_username(&data_dir, &account_id, &new_username).await
+}
+
+#[tauri::command]
+pub async fn get_nebula_realtime_session_cmd(
+    account_id: String,
+) -> Result<NebulaFrontendSession, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    get_nebula_frontend_session(&data_dir, &account_id).await
 }
 
 #[tauri::command]
