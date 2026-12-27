@@ -154,7 +154,7 @@ export const StatsView: React.FC = () => {
   return (
     <div className="galaxy-scrollbar relative z-10 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6 pt-3">
       {/* Encabezado */}
-      <div className="galaxy-glass hud-edge-cyan flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+      <div className="galaxy-glass hud-edge-cyan flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-cyan-400/35 bg-cyan-500/15 shadow-[0_0_20px_rgba(34,211,238,0.18)]">
             <BarChart3 className="h-5 w-5 text-cyan-200" />
@@ -335,7 +335,7 @@ export const StatsView: React.FC = () => {
 
       {/* Gráfica 7 días + Top versiones */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="galaxy-glass hud-edge-cyan flex flex-col p-5 lg:col-span-7">
+        <div className="galaxy-glass hud-edge-cyan flex flex-col rounded-2xl p-5 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="font-display text-base font-bold text-white">Actividad de los últimos 7 días</h2>

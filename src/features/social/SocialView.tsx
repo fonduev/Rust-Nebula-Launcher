@@ -745,7 +745,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
         </section>
 
         {/* Solicitudes */}
-        <section className="galaxy-glass hud-edge-cyan flex min-h-0 flex-col p-4 lg:col-span-3">
+        <section className="galaxy-glass hud-edge-cyan flex min-h-0 flex-col rounded-2xl p-4 lg:col-span-3">
           <div className="mb-3 flex items-center gap-2 border-b border-white/10 pb-2.5">
             <UserPlus className="h-4 w-4 text-cyan-300" />
             <h2 className="font-display text-base font-bold text-white">

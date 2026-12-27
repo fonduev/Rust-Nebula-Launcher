@@ -42,15 +42,15 @@ interface TopNavProps {
   logCount: number;
 }
 
-const TAB_ACCENT: Record<NavTab, { text: string; line: string; glow: string }> = {
-  home: { text: "text-violet-300", line: "#a78bfa", glow: "0 0 12px rgba(167,139,250,0.75)" },
-  instances: { text: "text-violet-300", line: "#a78bfa", glow: "0 0 12px rgba(167,139,250,0.75)" },
-  discover: { text: "text-sky-300", line: "#38bdf8", glow: "0 0 12px rgba(56,189,248,0.75)" },
-  wardrobe: { text: "text-pink-300", line: "#f472b6", glow: "0 0 12px rgba(244,114,182,0.75)" },
-  social: { text: "text-violet-300", line: "#a78bfa", glow: "0 0 12px rgba(167,139,250,0.75)" },
-  servers: { text: "text-teal-300", line: "#2dd4bf", glow: "0 0 12px rgba(45,212,191,0.75)" },
-  stats: { text: "text-cyan-300", line: "#22d3ee", glow: "0 0 12px rgba(34,211,238,0.75)" },
-  settings: { text: "text-amber-300", line: "#fbbf24", glow: "0 0 12px rgba(251,191,36,0.75)" },
+const TAB_ACCENT: Record<NavTab, { text: string; bg: string; line: string; glow: string }> = {
+  home: { text: "text-violet-200", bg: "bg-violet-500/10", line: "#a78bfa", glow: "0 0 10px rgba(167,139,250,0.55)" },
+  instances: { text: "text-violet-200", bg: "bg-violet-500/10", line: "#a78bfa", glow: "0 0 10px rgba(167,139,250,0.55)" },
+  discover: { text: "text-sky-200", bg: "bg-sky-500/10", line: "#38bdf8", glow: "0 0 10px rgba(56,189,248,0.55)" },
+  wardrobe: { text: "text-pink-200", bg: "bg-pink-500/10", line: "#f472b6", glow: "0 0 10px rgba(244,114,182,0.55)" },
+  social: { text: "text-violet-200", bg: "bg-violet-500/10", line: "#a78bfa", glow: "0 0 10px rgba(167,139,250,0.55)" },
+  servers: { text: "text-teal-200", bg: "bg-teal-500/10", line: "#2dd4bf", glow: "0 0 10px rgba(45,212,191,0.55)" },
+  stats: { text: "text-cyan-200", bg: "bg-cyan-500/10", line: "#22d3ee", glow: "0 0 10px rgba(34,211,238,0.55)" },
+  settings: { text: "text-amber-200", bg: "bg-amber-500/10", line: "#fbbf24", glow: "0 0 10px rgba(251,191,36,0.55)" },
 };
 
 const PLAY_NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
@@ -168,7 +168,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   return (
     <header
       data-tauri-drag-region
-      className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-violet-400/20 bg-[#070918] px-3"
+      className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#070918]/92 px-3 backdrop-blur-[9px]"
     >
       {/* Marca izquierda */}
       <div data-tauri-drag-region className="flex shrink-0 items-center gap-2.5">
@@ -213,16 +213,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             backgroundColor: activeAccent.line,
             boxShadow: activeAccent.glow,
           }}
-        >
-          <span
-            className="absolute -top-[3px] left-0 h-[3px] w-[2px]"
-            style={{ backgroundColor: activeAccent.line }}
-          />
-          <span
-            className="absolute -top-[3px] right-0 h-[3px] w-[2px]"
-            style={{ backgroundColor: activeAccent.line }}
-          />
-        </span>
+        />
 
         <div className="flex h-full flex-col justify-end">
           <span className="mb-0.5 px-2 text-[8px] font-semibold uppercase leading-none tracking-[0.16em] text-slate-500">
@@ -241,8 +232,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => onSelectTab(item.id)}
-                  className={`relative z-10 flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-2.5 pb-2.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors duration-200 ${
-                    active ? accent.text : "text-slate-400 hover:text-slate-100"
+                  className={`relative z-10 mb-1.5 flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-200 ${
+                    active ? `${accent.bg} ${accent.text}` : "text-slate-300/80 hover:bg-white/5 hover:text-white"
                   }`}
                 >
                   {item.icon}
@@ -272,8 +263,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => onSelectTab(item.id)}
-                  className={`relative z-10 flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-2.5 pb-2.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors duration-200 ${
-                    active ? accent.text : "text-slate-400 hover:text-slate-100"
+                  className={`relative z-10 mb-1.5 flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-200 ${
+                    active ? `${accent.bg} ${accent.text}` : "text-slate-300/80 hover:bg-white/5 hover:text-white"
                   }`}
                 >
                   {item.icon}
@@ -292,10 +283,10 @@ export const TopNav: React.FC<TopNavProps> = ({
           aria-current={activeTab === "settings" ? "page" : undefined}
           onClick={() => onSelectTab("settings")}
           title="Ajustes del launcher y diagnóstico del sistema"
-          className={`relative flex cursor-pointer items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors duration-200 ${
+          className={`relative flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-200 ${
             activeTab === "settings"
-              ? "border-b-2 border-amber-400 text-amber-300"
-              : "border-b-2 border-transparent text-slate-400 hover:text-white"
+              ? "bg-amber-500/10 text-amber-200 ring-1 ring-amber-400/25"
+              : "text-slate-300/85 hover:bg-white/5 hover:text-white"
           }`}
         >
           <Settings className="h-3.5 w-3.5" />
@@ -306,7 +297,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           type="button"
           onClick={onOpenConsole}
           title="Abrir consola en vivo de Minecraft"
-          className={`hud-chamfer-sm flex cursor-pointer items-center gap-1 whitespace-nowrap border px-2 py-1.5 text-xs transition-colors ${
+          className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-xs transition-colors ${
             isGameRunning
               ? "border-emerald-400/50 bg-[#0b1f1c] text-emerald-200"
               : "border-white/15 bg-[#0f1328] text-slate-300 hover:border-violet-400/50 hover:text-white"
@@ -325,7 +316,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           type="button"
           onClick={onCycleWallpaper}
           title={`Cambiar fondo actual (${activeWallpaper})`}
-          className="hud-chamfer-sm flex cursor-pointer items-center gap-1.5 whitespace-nowrap border border-white/15 bg-[#0f1328] px-2 py-1.5 text-xs text-violet-200 transition-colors hover:border-violet-400/55"
+          className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-[#0f1328]/85 px-2 py-1.5 text-xs text-violet-200 transition-colors hover:border-violet-400/55"
         >
           <Sparkles className="h-3.5 w-3.5 text-pink-300" />
           <span className="hidden 2xl:inline">{activeWallpaper.replace(".jpg", "")}</span>
@@ -335,7 +326,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           type="button"
           onClick={() => (onSwitchAccount ? onSwitchAccount() : onSelectTab("settings"))}
           title={accountBadge.title}
-          className={`hud-chamfer-sm flex cursor-pointer items-center gap-1.5 whitespace-nowrap border bg-[#0f1328] px-2.5 py-1 text-left transition-colors ${accountBadge.pill}`}
+          className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border bg-[#0f1328]/85 px-2.5 py-1 text-left transition-colors ${accountBadge.pill}`}
         >
           <span className={`h-2 w-2 shrink-0 rounded-full ${accountBadge.dot}`} />
           <span className="flex flex-col leading-none">

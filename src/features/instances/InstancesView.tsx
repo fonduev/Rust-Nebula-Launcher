@@ -542,7 +542,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     key={inst.folderName}
                     onClick={() => onSelectInstance(inst.folderName)}
                     style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}
-                    className={`nebula-card-enter hud-chamfer group relative flex min-h-[154px] cursor-pointer flex-col justify-between overflow-hidden border p-4 transition-all duration-200 ease-out hover:-translate-y-1 ${
+                    className={`nebula-card-enter group relative flex min-h-[154px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border p-4 transition-all duration-200 ease-out hover:-translate-y-1 ${
                       selected
                         ? "border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.34)]"
                         : "border-white/18 hover:border-violet-300/55"

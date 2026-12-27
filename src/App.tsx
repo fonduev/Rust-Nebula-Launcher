@@ -615,13 +615,13 @@ export function App() {
       />
 
       {bootstrapError && (
-        <div className="hud-chamfer-sm relative z-20 mx-6 mt-2 border border-amber-400/45 bg-[#1b1407] px-4 py-2 text-xs text-amber-100">
+        <div className="relative z-20 mx-6 mt-2 rounded-xl border border-amber-400/40 bg-[#1b1407]/92 px-4 py-2 text-xs text-amber-100">
           Aviso al conectar con Rust IPC: {bootstrapError}
         </div>
       )}
 
       {updateInfo?.updateAvailable && !updateDismissed && (
-        <div className="hud-chamfer-sm relative z-20 mx-6 mt-2 flex flex-wrap items-center justify-between gap-2 border border-cyan-400/45 bg-[#081a24] px-4 py-2 text-xs text-cyan-100">
+        <div className="relative z-20 mx-6 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/40 bg-[#081a24]/92 px-4 py-2 text-xs text-cyan-100">
           <span>
             Actualización disponible: <strong>v{updateInfo.currentVersion}</strong> →{" "}
             <strong>v{updateInfo.latestVersion}</strong>{" "}
@@ -728,7 +728,7 @@ export function App() {
         />
       ) : activeTab === "servers" ? (
         <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="galaxy-glass hud-edge-teal relative z-10 mx-6 mt-3 flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div className="galaxy-glass hud-edge-teal relative z-10 mx-6 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3">
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-display text-lg font-bold text-white">Servidores por instancia</h1>

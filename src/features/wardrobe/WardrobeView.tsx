@@ -387,7 +387,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
       </section>
 
       {/* Derecha: Editor, Ladrón de skins, Compositor de ropa y Subida */}
-      <section className="galaxy-glass hud-edge-pink galaxy-scrollbar flex flex-col gap-4 overflow-y-auto p-5 lg:col-span-7">
+      <section className="galaxy-glass hud-edge-pink galaxy-scrollbar flex flex-col gap-4 overflow-y-auto rounded-2xl p-5 lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-pink-400/35 bg-pink-500/15 shadow-[0_0_18px_rgba(244,114,182,0.18)]">
