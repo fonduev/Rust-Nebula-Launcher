@@ -429,6 +429,54 @@ pub fn build_game_command_args(
     args
 }
 
+/// Divide `prependCommand` respetando comillas dobles sin pasar por `cmd.exe /c`.
+pub fn parse_prepend_command_tokens(raw: &str) -> Result<Vec<String>, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(Vec::new());
+    }
+    if trimmed.contains('\n') || trimmed.contains('\r') || trimmed.contains('\0') {
+        return Err("El comando wrapper (prependCommand) no puede contener saltos de línea ni bytes nulos.".to_string());
+    }
+    let mut tokens = Vec::new();
+    let mut cur = String::new();
+    let mut in_quotes = false;
+    for ch in trimmed.chars() {
+        match ch {
+            '"' => in_quotes = !in_quotes,
+            c if c.is_whitespace() && !in_quotes => {
+                if !cur.is_empty() {
+                    tokens.push(std::mem::take(&mut cur));
+                }
+            }
+            c => cur.push(c),
+        }
+    }
+    if in_quotes {
+        return Err("Comillas sin cerrar en comando wrapper (prependCommand).".to_string());
+    }
+    if !cur.is_empty() {
+        tokens.push(cur);
+    }
+    Ok(tokens)
+}
+
+pub fn resolve_command_invocation(
+    prepend_command: &str,
+    java_exe: &str,
+    launch_args: &[String],
+) -> Result<(String, Vec<String>), String> {
+    let mut prefix = parse_prepend_command_tokens(prepend_command)?;
+    if prefix.is_empty() {
+        return Ok((java_exe.to_string(), launch_args.to_vec()));
+    }
+    let wrapper_exe = prefix.remove(0);
+    let mut full_args = prefix;
+    full_args.push(java_exe.to_string());
+    full_args.extend(launch_args.iter().cloned());
+    Ok((wrapper_exe, full_args))
+}
+
 pub async fn launch_game_flow(
     app: AppHandle,
     state: Arc<Mutex<HashMap<String, ActiveGameEntry>>>,
@@ -776,8 +824,20 @@ pub async fn launch_game_flow(
         ),
     );
 
-    let mut cmd = Command::new(&java_console_path);
-    cmd.args(&launch_args)
+    let (spawn_exe, spawn_args) =
+        resolve_command_invocation(&launcher_cfg.prepend_command, &java_console_path, &launch_args)?;
+    if !launcher_cfg.prepend_command.trim().is_empty() {
+        emit_log(
+            &app,
+            &run_id,
+            &effective_version_id,
+            "system",
+            format!("Comando wrapper activo (prependCommand): {spawn_exe}"),
+        );
+    }
+
+    let mut cmd = Command::new(&spawn_exe);
+    cmd.args(&spawn_args)
         .current_dir(&target.game_dir)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1198,6 +1258,23 @@ mod tests {
         assert!(validate_offline_username("").is_err());
         assert!(validate_offline_username("NameTooLong1234567").is_err());
         assert!(validate_offline_username("bad name!").is_err());
+    }
+
+    #[test]
+    fn parses_prepend_command_safely_with_quotes() {
+        let base_args = vec!["-Xmx2G".to_string(), "Main".to_string()];
+        let (exe, args) = resolve_command_invocation("", "java.exe", &base_args).unwrap();
+        assert_eq!(exe, "java.exe");
+        assert_eq!(args, base_args);
+
+        let (exe2, args2) =
+            resolve_command_invocation("\"C:\\My Tools\\wrap.exe\" --fast", "java.exe", &base_args)
+                .unwrap();
+        assert_eq!(exe2, "C:\\My Tools\\wrap.exe");
+        assert_eq!(args2, vec!["--fast", "java.exe", "-Xmx2G", "Main"]);
+
+        assert!(resolve_command_invocation("bad\nexe", "java.exe", &base_args).is_err());
+        assert!(resolve_command_invocation("\"unclosed", "java.exe", &base_args).is_err());
     }
 
     #[test]

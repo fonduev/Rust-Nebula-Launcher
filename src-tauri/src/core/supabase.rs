@@ -852,6 +852,62 @@ pub async fn resend_nebula_verification(email: &str) -> Result<String, String> {
     resend_nebula_verification_with_config(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, email).await
 }
 
+pub async fn update_nebula_username_with_config(
+    base_url: &str,
+    publishable_key: &str,
+    data_dir: &Path,
+    account_id: &str,
+    new_username: &str,
+) -> Result<StoredAccountMeta, String> {
+    let base = validate_supabase_url(base_url)?;
+    let key = validate_publishable_key(publishable_key)?;
+    let clean_name = validate_nebula_username(new_username)?;
+    let (secret, mut meta) =
+        refresh_nebula_session_if_needed(&base, &key, data_dir, account_id).await?;
+
+    let client = build_http_client()?;
+    let patch_url = format!("{base}/rest/v1/nebula_profiles?user_id=eq.{}", secret.user_id);
+    let resp = client
+        .patch(&patch_url)
+        .header("apikey", &key)
+        .bearer_auth(&secret.access_token)
+        .header("Content-Type", "application/json")
+        .header("Prefer", "return=representation")
+        .json(&json!({ "username": clean_name }))
+        .send()
+        .await
+        .map_err(|e| format!("Error actualizando username en nebula_profiles: {e}"))?;
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(parse_supabase_error(status, &body));
+    }
+
+    // Mantiene intacto el offline_uuid existente en nebula_profiles y accounts.json.
+    meta.username = clean_name;
+    meta.updated_at_epoch_ms = now_ms();
+    let mut store = load_accounts_store(data_dir);
+    store.accounts.retain(|a| a.id != meta.id);
+    store.accounts.push(meta.clone());
+    save_accounts_store(data_dir, &store)?;
+    Ok(meta)
+}
+
+pub async fn update_nebula_username(
+    data_dir: &Path,
+    account_id: &str,
+    new_username: &str,
+) -> Result<StoredAccountMeta, String> {
+    update_nebula_username_with_config(
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY,
+        data_dir,
+        account_id,
+        new_username,
+    )
+    .await
+}
+
 /// Localiza `nebula-skin-agent.jar` (bundled en resources) y lo copia a `<data_dir>/nebula-skin-agent.jar`.
 pub fn ensure_skin_agent_jar(data_dir: &Path, resource_dir: Option<&Path>) -> Result<PathBuf, String> {
     let dest = data_dir.join("nebula-skin-agent.jar");

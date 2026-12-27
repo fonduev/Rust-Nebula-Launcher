@@ -39,6 +39,7 @@ import {
   setInstanceJavaPath,
   startMicrosoftLogin,
   updateLauncherConfig,
+  updateNebulaUsername,
   type AppBootstrap,
   type AuthProgressEvent,
   type JavaDownloadProgressEvent,
@@ -119,6 +120,39 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   );
   const [savingJava, setSavingJava] = useState(false);
   const [javaFeedback, setJavaFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const nebulaAccount =
+    bootstrap.accounts.accounts.find((a) => a.accountType === "nebula") ?? null;
+  const [nebulaUsernameDraft, setNebulaUsernameDraft] = useState(nebulaAccount?.username ?? "");
+  const [savingNebulaProfile, setSavingNebulaProfile] = useState(false);
+  const [nebulaProfileMsg, setNebulaProfileMsg] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (nebulaAccount?.username) setNebulaUsernameDraft(nebulaAccount.username);
+  }, [nebulaAccount?.username]);
+
+  const handleSaveNebulaUsername = async () => {
+    if (!nebulaAccount) return;
+    setSavingNebulaProfile(true);
+    setNebulaProfileMsg(null);
+    try {
+      const updated = await updateNebulaUsername(nebulaAccount.id, nebulaUsernameDraft);
+      await onRefreshBootstrap();
+      setNebulaProfileMsg({
+        ok: true,
+        text: `Username actualizado a "${updated.username}" en Supabase (UUID conservado).`,
+      });
+    } catch (err) {
+      setNebulaProfileMsg({
+        ok: false,
+        text: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setSavingNebulaProfile(false);
+    }
+  };
 
   useEffect(() => {
     if (!javaInstanceFolder && bootstrap.instances.length > 0) {
@@ -400,6 +434,59 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               })
             )}
           </div>
+
+          {/* Perfil de Nebula Account (editar username en nebula_profiles) */}
+          <div className="mt-2 space-y-2.5 rounded-2xl border border-violet-400/25 bg-violet-950/20 p-4 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-bold text-white">Perfil de Nebula Account</div>
+              <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+                Supabase · nebula_profiles
+              </span>
+            </div>
+            {nebulaAccount ? (
+              <div className="space-y-2">
+                <div className="text-[11px] text-slate-300">
+                  UUID offline persistente (no cambia al renombrar):{" "}
+                  <code className="text-violet-200">{nebulaAccount.uuid}</code>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    minLength={3}
+                    maxLength={16}
+                    value={nebulaUsernameDraft}
+                    onChange={(e) => setNebulaUsernameDraft(e.target.value)}
+                    placeholder="Nuevo username (3–16 ASCII)"
+                    className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingNebulaProfile || !nebulaUsernameDraft.trim()}
+                    onClick={() => void handleSaveNebulaUsername()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {savingNebulaProfile ? "Guardando..." : "Guardar username"}
+                  </button>
+                </div>
+                {nebulaProfileMsg && (
+                  <div
+                    className={`rounded-xl border px-3 py-1.5 text-[11px] ${
+                      nebulaProfileMsg.ok
+                        ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-100"
+                        : "border-rose-400/30 bg-rose-500/15 text-rose-100"
+                    }`}
+                  >
+                    {nebulaProfileMsg.text}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400">
+                Inicia sesión con una Nebula Account desde el selector de cuentas para editar tu username y sincronizar tu skin.
+              </p>
+            )}
+          </div>
         </section>
 
         {/* Columna derecha: Migración segura desde Electron + Discord RPC + Preferencias */}
@@ -563,10 +650,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </label>
               </div>
 
-              <label className="block space-y-1">
-                <span className="text-[11px] text-slate-300">
-                  Flags JVM adicionales (migrados o personalizados)
-                </span>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-300">
+                    Flags JVM adicionales (migrados o personalizados)
+                  </span>
+                  <div className="flex flex-wrap gap-1 text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfigDraft((p) => ({
+                          ...p,
+                          jvmArgsRaw:
+                            "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1",
+                        }))
+                      }
+                      className="cursor-pointer rounded-md border border-violet-400/35 bg-violet-500/15 px-2 py-0.5 font-semibold text-violet-100 hover:bg-violet-500/25"
+                    >
+                      Aikar's Flags
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfigDraft((p) => ({
+                          ...p,
+                          jvmArgsRaw:
+                            "-XX:+UseZGC -XX:+ZGenerational -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch",
+                        }))
+                      }
+                      className="cursor-pointer rounded-md border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 font-semibold text-sky-100 hover:bg-sky-500/25"
+                    >
+                      ZGC
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfigDraft((p) => ({ ...p, jvmArgsRaw: "" }))}
+                      className="cursor-pointer rounded-md border border-white/15 bg-white/8 px-2 py-0.5 font-medium text-slate-200 hover:bg-white/15"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
                 <textarea
                   rows={3}
                   value={configDraft.jvmArgsRaw}
@@ -575,6 +699,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }
                   placeholder="-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions"
                   className="galaxy-scrollbar w-full resize-y break-all rounded-xl border border-white/10 bg-black/35 px-3 py-2 font-mono text-[11px] leading-relaxed text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                />
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] text-slate-300">
+                  Comando wrapper previo al lanzamiento (prependCommand)
+                </span>
+                <input
+                  type="text"
+                  value={configDraft.prependCommand ?? ""}
+                  onChange={(e) =>
+                    setConfigDraft((p) => ({ ...p, prependCommand: e.target.value }))
+                  }
+                  placeholder='Opcional (ej. "C:\Tools\wrapper.exe" --flag)'
+                  className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-2 font-mono text-[11px] text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
                 />
               </label>
 

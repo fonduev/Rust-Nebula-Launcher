@@ -56,7 +56,7 @@ use crate::core::stats::{
 };
 use crate::core::supabase::{
     login_nebula_account, request_nebula_password_reset, resend_nebula_verification,
-    signup_nebula_account, upload_nebula_skin, NebulaAuthResponse,
+    signup_nebula_account, update_nebula_username, upload_nebula_skin, NebulaAuthResponse,
 };
 use crate::core::updater::{check_for_updates, UpdateCheckResult};
 use crate::core::worlds::{
@@ -1013,6 +1013,16 @@ pub async fn nebula_reset_password_cmd(email: String) -> Result<String, String> 
 #[tauri::command]
 pub async fn nebula_resend_verification_cmd(email: String) -> Result<String, String> {
     resend_nebula_verification(&email).await
+}
+
+#[tauri::command]
+pub async fn update_nebula_username_cmd(
+    account_id: String,
+    new_username: String,
+) -> Result<crate::core::vault::StoredAccountMeta, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    update_nebula_username(&data_dir, &account_id, &new_username).await
 }
 
 #[cfg(test)]

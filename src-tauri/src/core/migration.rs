@@ -15,6 +15,8 @@ pub struct LauncherConfig {
     pub java_path: String,
     pub jvm_flags: Vec<String>,
     pub jvm_args_raw: String,
+    #[serde(default)]
+    pub prepend_command: String,
     pub language: String,
     pub multi_instance: bool,
     pub gpu_compat_mode: bool,
@@ -37,6 +39,7 @@ impl Default for LauncherConfig {
             java_path: String::new(),
             jvm_flags: Vec::new(),
             jvm_args_raw: String::new(),
+            prepend_command: String::new(),
             language: "es".to_string(),
             multi_instance: true,
             gpu_compat_mode: false,

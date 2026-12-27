@@ -140,6 +140,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
   const [stealQuery, setStealQuery] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [isDraggingSkin, setIsDraggingSkin] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
@@ -341,7 +342,39 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
   };
 
   return (
-    <div className="relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden px-6 pb-6 pt-3 lg:grid-cols-12">
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!isDraggingSkin) setIsDraggingSkin(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        setIsDraggingSkin(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDraggingSkin(false);
+        const file = e.dataTransfer.files?.[0];
+        if (!file) return;
+        if (!file.name.toLowerCase().endsWith(".png") && file.type !== "image/png") {
+          setStatus({ ok: false, text: "Solo se aceptan archivos PNG (64×64 o 64×32)." });
+          return;
+        }
+        void handleLoadLocalFile(file);
+      }}
+      className={`relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden px-6 pb-6 pt-3 transition lg:grid-cols-12 ${
+        isDraggingSkin ? "rounded-3xl ring-2 ring-inset ring-violet-400/80 bg-violet-500/10" : ""
+      }`}
+    >
+      {isDraggingSkin && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm">
+          <div className="galaxy-glass-strong flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-violet-400 px-10 py-8 text-center shadow-2xl">
+            <Upload className="h-10 w-10 text-violet-300" />
+            <div className="text-lg font-bold text-white">Suelta tu skin PNG aquí</div>
+            <div className="text-xs text-slate-300">Compatible con 64×64 y clásica 64×32</div>
+          </div>
+        </div>
+      )}
       {/* Izquierda: Visor 3D en vivo */}
       <section className="galaxy-glass flex min-h-[320px] flex-col items-center justify-center rounded-3xl p-4 lg:col-span-5">
         <HeroSkinCanvas

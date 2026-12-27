@@ -229,6 +229,7 @@ pub fn run() {
             commands::reveal_screenshot_cmd,
             commands::nebula_reset_password_cmd,
             commands::nebula_resend_verification_cmd,
+            commands::update_nebula_username_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nebula Launcher");

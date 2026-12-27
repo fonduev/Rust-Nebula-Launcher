@@ -34,6 +34,7 @@ export interface LauncherConfig {
   javaPath: string;
   jvmFlags: string[];
   jvmArgsRaw: string;
+  prependCommand?: string;
   language: string;
   multiInstance: boolean;
   gpuCompatMode: boolean;
@@ -1259,6 +1260,16 @@ export async function nebulaResetPassword(email: string): Promise<string> {
 
 export async function nebulaResendVerification(email: string): Promise<string> {
   return invoke<string>("nebula_resend_verification_cmd", { email });
+}
+
+export async function updateNebulaUsername(
+  accountId: string,
+  newUsername: string
+): Promise<StoredAccountMeta> {
+  return invoke<StoredAccountMeta>("update_nebula_username_cmd", {
+    accountId,
+    newUsername,
+  });
 }
 
 export async function cancelDownload(): Promise<void> {
