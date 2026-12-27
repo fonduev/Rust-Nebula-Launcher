@@ -824,6 +824,36 @@ pub async fn launch_game_flow(
         ),
     );
 
+    // Preferencia GPU de alto rendimiento (HKCU DirectX\UserGpuPreferences) si está activada
+    if launcher_cfg.gpu_high_perf {
+        let java_p = Path::new(&java_console_path);
+        match crate::core::gpu_perf::set_windows_gpu_preference(java_p, true) {
+            Ok(_) => emit_log(
+                &app,
+                &run_id,
+                &effective_version_id,
+                "system",
+                format!("GPU alto rendimiento (GpuPreference=2) aplicada a {java_console_path}"),
+            ),
+            Err(err) => emit_log(&app, &run_id, &effective_version_id, "stderr", &err),
+        }
+    }
+
+    // Modo compatibilidad Mesa3D (solo si el usuario lo activó y descargó previamente)
+    if launcher_cfg.gpu_compat_mode {
+        let mesa = crate::core::gpu_perf::get_mesa3d_status(&data_dir);
+        if let Some(ref ogl_path) = mesa.opengl32_path {
+            extra_jvm_flags.push(format!("-Dorg.lwjgl.opengl.libname={ogl_path}"));
+            emit_log(
+                &app,
+                &run_id,
+                &effective_version_id,
+                "system",
+                format!("Modo compatibilidad Mesa3D activo ({}): {ogl_path}", launcher_cfg.mesa_driver),
+            );
+        }
+    }
+
     let (spawn_exe, spawn_args) =
         resolve_command_invocation(&launcher_cfg.prepend_command, &java_console_path, &launch_args)?;
     if !launcher_cfg.prepend_command.trim().is_empty() {
@@ -843,9 +873,27 @@ pub async fn launch_game_flow(
         .stderr(Stdio::piped())
         .stdin(Stdio::null());
 
+    if launcher_cfg.gpu_compat_mode {
+        let mesa = crate::core::gpu_perf::get_mesa3d_status(&data_dir);
+        if let Some(ref ogl_path) = mesa.opengl32_path {
+            let driver = if launcher_cfg.mesa_driver.eq_ignore_ascii_case("llvmpipe") {
+                "llvmpipe"
+            } else {
+                "d3d12"
+            };
+            cmd.env("GALLIUM_DRIVER", driver);
+            if let Some(parent) = Path::new(ogl_path).parent() {
+                let prev_path = std::env::var("PATH").unwrap_or_default();
+                cmd.env("PATH", format!("{};{prev_path}", parent.to_string_lossy()));
+            }
+        }
+    }
+
     #[cfg(windows)]
     {
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.creation_flags(crate::core::gpu_perf::compute_windows_creation_flags(
+            launcher_cfg.high_process_priority,
+        ));
     }
 
     let mut child = cmd.spawn().map_err(|e| {

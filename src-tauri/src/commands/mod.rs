@@ -1025,6 +1025,54 @@ pub async fn update_nebula_username_cmd(
     update_nebula_username(&data_dir, &account_id, &new_username).await
 }
 
+#[tauri::command]
+pub fn get_gpu_diagnostics_cmd() -> crate::core::gpu_perf::GpuDiagnosticsSnapshot {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    crate::core::gpu_perf::get_gpu_diagnostics(&data_dir)
+}
+
+#[tauri::command]
+pub fn set_launcher_high_perf_gpu_cmd(enabled: bool) -> Result<Option<String>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    let exe_path = std::env::current_exe()
+        .map_err(|e| format!("No se pudo obtener ruta de nebula-launcher.exe: {e}"))?;
+    let val = crate::core::gpu_perf::set_windows_gpu_preference(&exe_path, enabled)?;
+    let mut cfg = crate::core::migration::load_launcher_config(&data_dir);
+    cfg.gpu_high_perf = enabled;
+    save_launcher_config(&data_dir, &cfg)?;
+    Ok(val)
+}
+
+#[tauri::command]
+pub fn detect_render_mod_conflicts_cmd(
+    instance_folder: String,
+) -> Result<Vec<crate::core::gpu_perf::RenderModConflict>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    crate::core::gpu_perf::detect_incompatible_render_mods(&mc_dir, &instance_folder)
+}
+
+#[tauri::command]
+pub async fn download_mesa3d_compat_cmd(
+    driver: Option<String>,
+) -> Result<crate::core::gpu_perf::Mesa3dStatus, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    let status = crate::core::gpu_perf::download_and_install_mesa3d(&data_dir).await?;
+    let mut cfg = crate::core::migration::load_launcher_config(&data_dir);
+    cfg.gpu_compat_mode = true;
+    if let Some(d) = driver {
+        cfg.mesa_driver = if d.eq_ignore_ascii_case("llvmpipe") {
+            "llvmpipe".to_string()
+        } else {
+            "d3d12".to_string()
+        };
+    }
+    save_launcher_config(&data_dir, &cfg)?;
+    Ok(status)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

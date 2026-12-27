@@ -31,17 +31,21 @@ import {
 import {
   cancelMicrosoftLogin,
   checkForUpdates,
+  downloadMesa3dCompat,
+  getGpuDiagnostics,
   openExternalUrl,
   removeSavedAccount,
   runElectronMigration,
   selectActiveAccount,
   setDiscordRpcEnabled,
   setInstanceJavaPath,
+  setLauncherHighPerfGpu,
   startMicrosoftLogin,
   updateLauncherConfig,
   updateNebulaUsername,
   type AppBootstrap,
   type AuthProgressEvent,
+  type GpuDiagnosticsSnapshot,
   type JavaDownloadProgressEvent,
   type JavaRuntime,
   type LauncherConfig,
@@ -128,6 +132,55 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [nebulaProfileMsg, setNebulaProfileMsg] = useState<{ ok: boolean; text: string } | null>(
     null
   );
+  const [gpuDiag, setGpuDiag] = useState<GpuDiagnosticsSnapshot | null>(null);
+  const [gpuBusy, setGpuBusy] = useState(false);
+  const [gpuMsg, setGpuMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    void getGpuDiagnostics().then(setGpuDiag).catch(() => {});
+  }, []);
+
+  const handleToggleHighPerfGpu = async () => {
+    const next = !Boolean(configDraft.gpuHighPerf);
+    setGpuBusy(true);
+    setGpuMsg(null);
+    try {
+      const val = await setLauncherHighPerfGpu(next);
+      setConfigDraft((p) => ({ ...p, gpuHighPerf: next }));
+      setGpuDiag(await getGpuDiagnostics());
+      await onRefreshBootstrap();
+      setGpuMsg({
+        ok: true,
+        text: next
+          ? `Registro actualizado (${val ?? "GpuPreference=2;"}) para nebula-launcher.exe; se aplicará también a java.exe al lanzar.`
+          : "Preferencia GPU de alto rendimiento eliminada del Registro para nebula-launcher.exe.",
+      });
+    } catch (err) {
+      setGpuMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setGpuBusy(false);
+    }
+  };
+
+  const handleDownloadMesa3d = async () => {
+    setGpuBusy(true);
+    setGpuMsg(null);
+    try {
+      const driver = configDraft.mesaDriver === "llvmpipe" ? "llvmpipe" : "d3d12";
+      const status = await downloadMesa3dCompat(driver);
+      setConfigDraft((p) => ({ ...p, gpuCompatMode: true, mesaDriver: driver }));
+      setGpuDiag(await getGpuDiagnostics());
+      await onRefreshBootstrap();
+      setGpuMsg({
+        ok: true,
+        text: `Mesa3D instalado (${status.opengl32Path ?? status.installDir}) y modo compatibilidad activado (${driver}).`,
+      });
+    } catch (err) {
+      setGpuMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setGpuBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (nebulaAccount?.username) setNebulaUsernameDraft(nebulaAccount.username);
@@ -889,6 +942,160 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </section>
         </div>
+
+        {/* Rendimiento y GPU (Fase 9) */}
+        <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5 lg:col-span-12">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-fuchsia-400/35 bg-fuchsia-500/15">
+                <Cpu className="h-4 w-4 text-fuchsia-200" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-white">Rendimiento y GPU</h2>
+                <p className="text-[11px] text-slate-400">
+                  Preferencia DirectX GPU dedicada, prioridad alta de proceso Java, Vulkan y compatibilidad Mesa3D opcional
+                </p>
+              </div>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                gpuDiag?.vulkan.supported
+                  ? "bg-emerald-500/20 text-emerald-300"
+                  : "bg-amber-500/20 text-amber-200"
+              }`}
+            >
+              {gpuDiag?.vulkan.supported ? "Vulkan detectado (vulkan-1.dll)" : "Sin Vulkan DLL"}
+            </span>
+          </div>
+
+          {gpuMsg && (
+            <div
+              className={`rounded-xl border px-3 py-2 text-xs ${
+                gpuMsg.ok
+                  ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100"
+                  : "border-rose-400/35 bg-rose-500/15 text-rose-100"
+              }`}
+            >
+              {gpuMsg.text}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 text-xs lg:grid-cols-3">
+            <div className="flex flex-col justify-between gap-2 rounded-2xl border border-white/10 bg-black/30 p-3.5">
+              <div>
+                <div className="font-semibold text-white">GPU de alto rendimiento</div>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Escribe <code>GpuPreference=2;</code> en <code>HKCU\Software\Microsoft\DirectX\UserGpuPreferences</code> para el launcher y Java.
+                </p>
+                <div className="mt-1.5 font-mono text-[10px] text-sky-200">
+                  Estado actual: {gpuDiag?.launcherGpuPref ?? "Por defecto de Windows"}
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(configDraft.gpuHighPerf)}
+                disabled={gpuBusy}
+                onClick={() => void handleToggleHighPerfGpu()}
+                className="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-left text-[11px] text-slate-100 hover:border-violet-400/40 disabled:opacity-50"
+              >
+                <span>{configDraft.gpuHighPerf ? "Activada (GPU dedicada)" : "Desactivada"}</span>
+                <span
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all ${
+                    configDraft.gpuHighPerf
+                      ? "border-violet-300/50 bg-gradient-to-r from-violet-600 to-indigo-500"
+                      : "border-white/15 bg-white/10"
+                  }`}
+                >
+                  <span
+                    className={`h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                      configDraft.gpuHighPerf ? "translate-x-4" : "translate-x-0.5"
+                    }`}
+                  />
+                </span>
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between gap-2 rounded-2xl border border-white/10 bg-black/30 p-3.5">
+              <div>
+                <div className="font-semibold text-white">Prioridad alta de proceso Java</div>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Inicia Minecraft con <code>HIGH_PRIORITY_CLASS</code> (<code>0x80</code>) en Windows para reducir micro-tirones con apps en segundo plano.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(configDraft.highProcessPriority)}
+                onClick={() => {
+                  const nextCfg = {
+                    ...configDraft,
+                    highProcessPriority: !configDraft.highProcessPriority,
+                  };
+                  setConfigDraft(nextCfg);
+                  void updateLauncherConfig(nextCfg)
+                    .then(() => onRefreshBootstrap())
+                    .catch(() => {});
+                }}
+                className="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-left text-[11px] text-slate-100 hover:border-violet-400/40"
+              >
+                <span>{configDraft.highProcessPriority ? "Prioridad Alta (High)" : "Prioridad Normal"}</span>
+                <span
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all ${
+                    configDraft.highProcessPriority
+                      ? "border-violet-300/50 bg-gradient-to-r from-violet-600 to-indigo-500"
+                      : "border-white/15 bg-white/10"
+                  }`}
+                >
+                  <span
+                    className={`h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                      configDraft.highProcessPriority ? "translate-x-4" : "translate-x-0.5"
+                    }`}
+                  />
+                </span>
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between gap-2 rounded-2xl border border-white/10 bg-black/30 p-3.5">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-white">Compatibilidad Mesa3D</span>
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">
+                    {gpuDiag?.mesa3d.installed ? "Instalado" : "No descargado"}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Avanzado: solo para GPUs con errores OpenGL. Descarga <code>pal1000/mesa-dist-win</code> (~56 MB) únicamente al pulsar el botón.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={configDraft.mesaDriver === "llvmpipe" ? "llvmpipe" : "d3d12"}
+                  onChange={(e) => {
+                    const nextCfg = { ...configDraft, mesaDriver: e.target.value };
+                    setConfigDraft(nextCfg);
+                    void updateLauncherConfig(nextCfg)
+                      .then(() => onRefreshBootstrap())
+                      .catch(() => {});
+                  }}
+                  className="rounded-lg border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11px] text-white"
+                >
+                  <option value="d3d12" className="bg-[#0b0d1d]">d3d12 (DirectX 12)</option>
+                  <option value="llvmpipe" className="bg-[#0b0d1d]">llvmpipe (CPU)</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={gpuBusy}
+                  onClick={() => void handleDownloadMesa3d()}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {gpuDiag?.mesa3d.installed ? "Actualizar Mesa3D" : "Descargar Mesa3D"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* Diagnóstico del sistema (movido desde Inicio) */}
         <section className="galaxy-glass flex flex-col gap-3 rounded-3xl p-5 lg:col-span-12">

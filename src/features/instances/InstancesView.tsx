@@ -28,6 +28,7 @@ import {
   deleteInstanceMod,
   deleteQuarantinedMod,
   detectJavas,
+  detectRenderModConflicts,
   exportInstanceZip,
   fetchLoaderVersions,
   fetchVanillaVersions,
@@ -47,6 +48,7 @@ import {
   type JavaRuntime,
   type LoaderVersionOption,
   type RemoteVersionSummary,
+  type RenderModConflict,
   type SandboxInstance,
   type ShareCodeResult,
   type SupportedLoader,
@@ -109,6 +111,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [worldsInstance, setWorldsInstance] = useState<SandboxInstance | null>(null);
   const [modsList, setModsList] = useState<InstalledModEntry[]>([]);
   const [quarantinedList, setQuarantinedList] = useState<InstalledModEntry[]>([]);
+  const [renderConflicts, setRenderConflicts] = useState<RenderModConflict[]>([]);
   const [confirmDeleteQuarantined, setConfirmDeleteQuarantined] = useState<string | null>(null);
   const [editDescDraft, setEditDescDraft] = useState("");
   const [editBannerDraft, setEditBannerDraft] = useState("");
@@ -128,12 +131,14 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   };
 
   const refreshManagedMods = async (folderName: string) => {
-    const [active, q] = await Promise.all([
+    const [active, q, conflicts] = await Promise.all([
       listInstanceMods(folderName),
       listQuarantinedMods(folderName),
+      detectRenderModConflicts(folderName).catch(() => []),
     ]);
     setModsList(active);
     setQuarantinedList(q);
+    setRenderConflicts(conflicts);
   };
 
   const openManageModal = async (inst: SandboxInstance) => {
@@ -1170,6 +1175,51 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
             {manageMsg && (
               <div className="mx-5 mt-3 rounded-xl border border-violet-400/30 bg-violet-500/15 px-3 py-2 text-xs text-violet-100">
                 {manageMsg}
+              </div>
+            )}
+
+            {renderConflicts.length > 0 && manageTab === "mods" && (
+              <div className="mx-5 mt-3 space-y-2 rounded-xl border border-amber-400/40 bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-100">
+                <div className="flex items-center gap-1.5 font-bold text-amber-200">
+                  <ShieldAlert className="h-4 w-4 shrink-0" />
+                  <span>
+                    Aviso: {renderConflicts.length} conflicto(s) de render detectado(s) (no se desactivan automáticamente)
+                  </span>
+                </div>
+                {renderConflicts.map((c) => (
+                  <div
+                    key={c.ruleId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/20 bg-black/30 px-2.5 py-1.5 text-[11px]"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <strong>{c.modALabel}</strong> ↔ <strong>{c.modBLabel}</strong>: {c.reason}
+                    </span>
+                    <div className="flex shrink-0 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void toggleInstanceMod(managedInstance.folderName, c.modAFile).then(() =>
+                            refreshManagedMods(managedInstance.folderName)
+                          )
+                        }
+                        className="cursor-pointer rounded-md border border-amber-300/35 bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-100 hover:bg-amber-500/35"
+                      >
+                        Desactivar {c.modALabel}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void toggleInstanceMod(managedInstance.folderName, c.modBFile).then(() =>
+                            refreshManagedMods(managedInstance.folderName)
+                          )
+                        }
+                        className="cursor-pointer rounded-md border border-amber-300/35 bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-100 hover:bg-amber-500/35"
+                      >
+                        Desactivar {c.modBLabel}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 

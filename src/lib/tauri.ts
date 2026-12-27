@@ -38,6 +38,9 @@ export interface LauncherConfig {
   language: string;
   multiInstance: boolean;
   gpuCompatMode: boolean;
+  mesaDriver?: string;
+  gpuHighPerf?: boolean;
+  highProcessPriority?: boolean;
   discordRpc: boolean;
   closeAction: string;
   closeToTray: boolean;
@@ -1270,6 +1273,54 @@ export async function updateNebulaUsername(
     accountId,
     newUsername,
   });
+}
+
+export interface VulkanStatus {
+  supported: boolean;
+  dllPath?: string | null;
+  vulkaninfoAvailable: boolean;
+}
+
+export interface RenderModConflict {
+  ruleId: string;
+  modALabel: string;
+  modAFile: string;
+  modBLabel: string;
+  modBFile: string;
+  reason: string;
+}
+
+export interface Mesa3dStatus {
+  installed: boolean;
+  installDir: string;
+  opengl32Path?: string | null;
+  opengl32Bytes: number;
+  hasNativeExtractor: boolean;
+}
+
+export interface GpuDiagnosticsSnapshot {
+  launcherExePath: string;
+  launcherGpuPref?: string | null;
+  vulkan: VulkanStatus;
+  mesa3d: Mesa3dStatus;
+}
+
+export async function getGpuDiagnostics(): Promise<GpuDiagnosticsSnapshot> {
+  return invoke<GpuDiagnosticsSnapshot>("get_gpu_diagnostics_cmd");
+}
+
+export async function setLauncherHighPerfGpu(enabled: boolean): Promise<string | null> {
+  return invoke<string | null>("set_launcher_high_perf_gpu_cmd", { enabled });
+}
+
+export async function detectRenderModConflicts(
+  instanceFolder: string
+): Promise<RenderModConflict[]> {
+  return invoke<RenderModConflict[]>("detect_render_mod_conflicts_cmd", { instanceFolder });
+}
+
+export async function downloadMesa3dCompat(driver?: "d3d12" | "llvmpipe"): Promise<Mesa3dStatus> {
+  return invoke<Mesa3dStatus>("download_mesa3d_compat_cmd", { driver: driver ?? null });
 }
 
 export async function cancelDownload(): Promise<void> {

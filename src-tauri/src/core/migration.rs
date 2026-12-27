@@ -20,6 +20,12 @@ pub struct LauncherConfig {
     pub language: String,
     pub multi_instance: bool,
     pub gpu_compat_mode: bool,
+    #[serde(default = "default_mesa_driver")]
+    pub mesa_driver: String,
+    #[serde(default)]
+    pub gpu_high_perf: bool,
+    #[serde(default)]
+    pub high_process_priority: bool,
     pub discord_rpc: bool,
     pub close_action: String,
     pub close_to_tray: bool,
@@ -29,6 +35,10 @@ pub struct LauncherConfig {
     pub performance_mode: bool,
     pub migrated_from_electron_at: Option<u64>,
     pub omitted_plaintext_secrets_count: usize,
+}
+
+fn default_mesa_driver() -> String {
+    "d3d12".to_string()
 }
 
 impl Default for LauncherConfig {
@@ -43,6 +53,9 @@ impl Default for LauncherConfig {
             language: "es".to_string(),
             multi_instance: true,
             gpu_compat_mode: false,
+            mesa_driver: default_mesa_driver(),
+            gpu_high_perf: false,
+            high_process_priority: false,
             discord_rpc: true,
             close_action: "ask".to_string(),
             close_to_tray: false,

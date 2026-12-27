@@ -230,6 +230,10 @@ pub fn run() {
             commands::nebula_reset_password_cmd,
             commands::nebula_resend_verification_cmd,
             commands::update_nebula_username_cmd,
+            commands::get_gpu_diagnostics_cmd,
+            commands::set_launcher_high_perf_gpu_cmd,
+            commands::detect_render_mod_conflicts_cmd,
+            commands::download_mesa3d_compat_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nebula Launcher");

@@ -5,6 +5,7 @@ pub mod crash_analyzer;
 pub mod curseforge;
 pub mod discord_rpc;
 pub mod downloader;
+pub mod gpu_perf;
 pub mod http;
 pub mod java;
 pub mod launcher;
