@@ -36,10 +36,13 @@ import {
   runElectronMigration,
   selectActiveAccount,
   setDiscordRpcEnabled,
+  setInstanceJavaPath,
   startMicrosoftLogin,
   updateLauncherConfig,
   type AppBootstrap,
   type AuthProgressEvent,
+  type JavaDownloadProgressEvent,
+  type JavaRuntime,
   type LauncherConfig,
   type UpdateCheckResult,
 } from "../../lib/tauri";
@@ -51,6 +54,38 @@ interface SettingsViewProps {
   onActiveAccountRemoved?: () => void;
   updateInfo?: UpdateCheckResult | null;
   onUpdateInfoChange?: (info: UpdateCheckResult) => void;
+  selectedInstanceFolder?: string | null;
+  onDownloadJava?: (majorVersion: number) => Promise<void>;
+  javaDownloadingMajor?: number | null;
+  javaDownloadProgress?: JavaDownloadProgressEvent | null;
+  javaDownloadError?: string | null;
+}
+
+function isJavaCompatibleForMajor(requiredMajor: number, javas: JavaRuntime[]): boolean {
+  if (javas.some((j) => j.majorVersion === requiredMajor)) return true;
+  if (requiredMajor >= 17 && requiredMajor <= 21) {
+    return javas.some((j) => j.majorVersion >= requiredMajor && j.majorVersion <= 21);
+  }
+  return false;
+}
+
+function formatJavaSourceLabel(source: string): string {
+  switch (source) {
+    case "managed-adoptium":
+      return "Nebula / Adoptium";
+    case "registry":
+      return "Registro";
+    case "env":
+      return "JAVA_HOME";
+    case "sandbox-runtime":
+      return "Sandbox";
+    case "standard-dir":
+      return "Sistema";
+    case "path":
+      return "PATH";
+    default:
+      return source;
+  }
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -60,6 +95,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onActiveAccountRemoved,
   updateInfo = null,
   onUpdateInfoChange,
+  selectedInstanceFolder = null,
+  onDownloadJava,
+  javaDownloadingMajor = null,
+  javaDownloadProgress = null,
+  javaDownloadError = null,
 }) => {
   const [loggingIn, setLoggingIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -74,6 +114,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     open: false,
     tab: "terms",
   });
+  const [javaInstanceFolder, setJavaInstanceFolder] = useState<string>(
+    selectedInstanceFolder || bootstrap.instances[0]?.folderName || ""
+  );
+  const [savingJava, setSavingJava] = useState(false);
+  const [javaFeedback, setJavaFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!javaInstanceFolder && bootstrap.instances.length > 0) {
+      setJavaInstanceFolder(selectedInstanceFolder || bootstrap.instances[0].folderName);
+    }
+  }, [bootstrap.instances, javaInstanceFolder, selectedInstanceFolder]);
+
+  const activeJavaInstance =
+    bootstrap.instances.find((i) => i.folderName === javaInstanceFolder) ?? bootstrap.instances[0];
+  const reqMajor = activeJavaInstance?.requiredJavaMajor ?? 21;
+  const reqMajorSatisfied = isJavaCompatibleForMajor(reqMajor, bootstrap.detectedJavas);
+  const recommendedRamMb = bootstrap.recommendedRamMb || 4096;
+
+  const handleSaveInstanceJava = async (value: string) => {
+    if (!activeJavaInstance) return;
+    setSavingJava(true);
+    setJavaFeedback(null);
+    try {
+      const next = value.trim() === "" ? null : value.trim();
+      await setInstanceJavaPath(activeJavaInstance.folderName, next);
+      await onRefreshBootstrap();
+      setJavaFeedback({
+        ok: true,
+        text: next
+          ? `Java manual guardado en instances/${activeJavaInstance.folderName}/instance.json.`
+          : `Selección automática restaurada para ${activeJavaInstance.name}.`,
+      });
+    } catch (err) {
+      setJavaFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setSavingJava(false);
+    }
+  };
 
   const handleCheckUpdates = async () => {
     setCheckingUpdate(true);
@@ -444,7 +522,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="space-y-2.5 text-xs">
               <div className="grid grid-cols-2 gap-2.5">
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-300">RAM predeterminada (MB)</span>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] text-slate-300">RAM predeterminada (MB)</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfigDraft((p) => ({ ...p, ramMb: recommendedRamMb }))
+                      }
+                      className="cursor-pointer text-[10px] font-medium text-violet-300 underline decoration-violet-400/40 hover:text-violet-200"
+                    >
+                      Usar {Math.round(recommendedRamMb / 1024)} GB
+                    </button>
+                  </div>
                   <input
                     type="number"
                     min={512}
@@ -693,6 +782,184 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   ? "MC Verificado"
                   : "Selector 3 modos activo"}
               </p>
+            </div>
+          </div>
+
+          {/* Gestión de Java por instancia + Descarga Adoptium Temurin */}
+          <div className="mt-1 space-y-3 rounded-2xl border border-white/10 bg-black/25 p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-white">Gestión de Java por instancia</h3>
+                <p className="text-[11px] text-slate-400">
+                  Elige manualmente qué instalación usar en <code>instance.json</code> o descarga Adoptium Temurin (SHA-256 verificado) en una carpeta propia del launcher.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[8, 17, 21, 25].map((maj) => {
+                  const installed = bootstrap.detectedJavas.some((j) => j.majorVersion === maj);
+                  const isBusy = javaDownloadingMajor === maj;
+                  return (
+                    <button
+                      key={maj}
+                      type="button"
+                      disabled={installed || !onDownloadJava || javaDownloadingMajor !== null}
+                      onClick={() => onDownloadJava && void onDownloadJava(maj)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-semibold transition ${
+                        installed
+                          ? "cursor-default border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
+                          : "cursor-pointer border-amber-400/40 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25 disabled:opacity-50"
+                      }`}
+                    >
+                      {isBusy ? (
+                        <RefreshCw className="h-3 w-3 animate-spin" />
+                      ) : installed ? (
+                        <CheckCircle2 className="h-3 w-3" />
+                      ) : (
+                        <Download className="h-3 w-3" />
+                      )}
+                      {installed ? `Java ${maj} ✓` : `Descargar Java ${maj}`}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {javaDownloadingMajor !== null && javaDownloadProgress && (
+              <div className="space-y-1 rounded-xl border border-sky-400/30 bg-sky-500/10 p-2.5">
+                <div className="flex items-center justify-between text-[11px] text-sky-100">
+                  <span>{javaDownloadProgress.message}</span>
+                  <span className="font-mono">{Math.round(javaDownloadProgress.percent)}%</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-sky-400 to-violet-500 transition-all"
+                    style={{ width: `${Math.max(3, Math.min(100, javaDownloadProgress.percent))}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {javaDownloadError && (
+              <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-2 text-[11px] text-rose-100">
+                {javaDownloadError}
+              </div>
+            )}
+
+            {activeJavaInstance ? (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <label className="space-y-1">
+                  <span className="text-[11px] text-slate-300">
+                    Instancia (requiere <strong>Java {reqMajor}</strong>)
+                  </span>
+                  <select
+                    value={activeJavaInstance.folderName}
+                    onChange={(e) => {
+                      setJavaInstanceFolder(e.target.value);
+                      setJavaFeedback(null);
+                    }}
+                    className="w-full cursor-pointer rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                  >
+                    {bootstrap.instances.map((inst) => (
+                      <option key={inst.folderName} value={inst.folderName} className="bg-[#0b0d1d]">
+                        {inst.name} ({inst.mcVersion} · Java {inst.requiredJavaMajor})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-[11px] text-slate-300">Runtime Java para esta instancia</span>
+                  <select
+                    disabled={savingJava}
+                    value={activeJavaInstance.javaPath ?? ""}
+                    onChange={(e) => void handleSaveInstanceJava(e.target.value)}
+                    className="w-full cursor-pointer rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none disabled:opacity-60"
+                  >
+                    <option value="" className="bg-[#0b0d1d]">
+                      Automático (recomendado: Java {reqMajor})
+                    </option>
+                    {bootstrap.detectedJavas.map((rt) => (
+                      <option key={rt.consolePath} value={rt.consolePath} className="bg-[#0b0d1d]">
+                        Java {rt.majorVersion} · {rt.vendor} {rt.versionString} ({rt.arch} · {formatJavaSourceLabel(rt.source)})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400">
+                No hay instancias en el sandbox todavía.
+              </p>
+            )}
+
+            {activeJavaInstance && !reqMajorSatisfied && !activeJavaInstance.javaPath && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-100">
+                <span>
+                  No se detectó Java compatible para <strong>{activeJavaInstance.name}</strong> (requiere Java {reqMajor}).
+                </span>
+                {onDownloadJava && [8, 17, 21, 25].includes(reqMajor) && (
+                  <button
+                    type="button"
+                    disabled={javaDownloadingMajor !== null}
+                    onClick={() => void onDownloadJava(reqMajor)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-amber-500 px-3 py-1 font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+                  >
+                    <Download className="h-3 w-3" />
+                    Descargar Java {reqMajor}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {javaFeedback && (
+              <div
+                className={`rounded-xl border px-3 py-2 text-[11px] ${
+                  javaFeedback.ok
+                    ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-100"
+                    : "border-rose-400/35 bg-rose-500/15 text-rose-100"
+                }`}
+              >
+                {javaFeedback.text}
+              </div>
+            )}
+
+            <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Instalaciones detectadas ({bootstrap.detectedJavas.length})
+              </div>
+              {bootstrap.detectedJavas.length === 0 ? (
+                <p className="text-[11px] text-slate-400">Ningún Java detectado.</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
+                  {bootstrap.detectedJavas.map((rt) => (
+                    <div
+                      key={rt.consolePath}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-[11px]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-white">
+                          Java {rt.majorVersion}{" "}
+                          <span className="font-normal text-slate-300">
+                            · {rt.vendor} ({rt.versionString})
+                          </span>
+                        </div>
+                        <div className="truncate font-mono text-[10px] text-slate-400" title={rt.consolePath}>
+                          {rt.consolePath}
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+                          rt.source === "managed-adoptium"
+                            ? "bg-violet-500/25 text-violet-200"
+                            : "bg-white/10 text-slate-300"
+                        }`}
+                      >
+                        {formatJavaSourceLabel(rt.source)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </section>

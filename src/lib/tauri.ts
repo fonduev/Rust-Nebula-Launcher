@@ -448,6 +448,8 @@ export interface SandboxInstance {
   isSupportedPhase1: boolean;
   playtimeMinutes: number;
   bannerWallpaper: string;
+  javaPath?: string | null;
+  requiredJavaMajor: number;
 }
 
 export interface LocalVersionSummary {
@@ -494,6 +496,15 @@ export interface JavaCompatibilityReport {
   message: string;
 }
 
+export interface JavaDownloadProgressEvent {
+  majorVersion: number;
+  stage: string;
+  message: string;
+  bytesDownloaded: number;
+  totalBytes: number;
+  percent: number;
+}
+
 export interface AppBootstrap {
   appVersion: string;
   buildMode: "development" | "release" | string;
@@ -506,6 +517,8 @@ export interface AppBootstrap {
   instances: SandboxInstance[];
   localVersions: LocalVersionSummary[];
   detectedJavas: JavaRuntime[];
+  systemRamTotalMb: number;
+  recommendedRamMb: number;
   accounts: AccountsSnapshot;
   config: LauncherConfig;
   electronMigration: ElectronMigrationStatus;
@@ -630,6 +643,8 @@ const FALLBACK_BOOTSTRAP: AppBootstrap = {
   instances: [],
   localVersions: [],
   detectedJavas: [],
+  systemRamTotalMb: 0,
+  recommendedRamMb: 4096,
   accounts: {
     activeAccountId: null,
     offlineUnlocked: true,
@@ -1074,4 +1089,25 @@ export async function listenGameCrash(
 ): Promise<UnlistenFn> {
   if (!isTauriRuntime()) return () => {};
   return listen<CrashReport>("game-crash-detected", (ev) => handler(ev.payload));
+}
+
+export async function setInstanceJavaPath(
+  instanceFolder: string,
+  javaPath: string | null
+): Promise<SandboxInstance> {
+  return invoke<SandboxInstance>("set_instance_java_path_cmd", {
+    instanceFolder,
+    javaPath,
+  });
+}
+
+export async function downloadAdoptiumJava(majorVersion: number): Promise<JavaRuntime> {
+  return invoke<JavaRuntime>("download_adoptium_java_cmd", { majorVersion });
+}
+
+export async function listenJavaDownloadProgress(
+  handler: (payload: JavaDownloadProgressEvent) => void
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<JavaDownloadProgressEvent>("java-download-progress", (ev) => handler(ev.payload));
 }

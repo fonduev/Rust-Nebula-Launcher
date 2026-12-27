@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   checkForUpdates,
   consumePendingAutoLaunch,
+  downloadAdoptiumJava,
   getAppBootstrap,
   launchGame,
   loadLocalSkin,
@@ -10,6 +11,7 @@ import {
   listenGameCrash,
   listenGameLog,
   listenGameState,
+  listenJavaDownloadProgress,
   listenLaunchProgress,
   stopGame,
   type AppBootstrap,
@@ -17,6 +19,7 @@ import {
   type CrashReport,
   type GameLogEvent,
   type GameStateEvent,
+  type JavaDownloadProgressEvent,
   type LaunchProgressEvent,
   type SandboxInstance,
   type UpdateCheckResult,
@@ -49,6 +52,8 @@ const INITIAL_BOOTSTRAP: AppBootstrap = {
   instances: [],
   localVersions: [],
   detectedJavas: [],
+  systemRamTotalMb: 0,
+  recommendedRamMb: 4096,
   accounts: {
     activeAccountId: null,
     offlineUnlocked: true,
@@ -117,14 +122,19 @@ export function App() {
   const [activeNebulaOverride, setActiveNebulaOverride] = useState<AppBootstrap["accounts"]["accounts"][number] | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [javaDownloadProgress, setJavaDownloadProgress] = useState<JavaDownloadProgressEvent | null>(null);
+  const [javaDownloadingMajor, setJavaDownloadingMajor] = useState<number | null>(null);
+  const [javaDownloadError, setJavaDownloadError] = useState<string | null>(null);
   const pendingAutoLaunchRef = useRef<string | null>(null);
+  const ramInitializedRef = useRef<boolean>(false);
 
   const refreshBootstrap = useCallback(async () => {
     try {
       const data = await getAppBootstrap();
       setBootstrap(data);
-      if (data.config?.ramMb) {
-        setRamMb((prev) => (prev === 4096 ? data.config.ramMb : prev));
+      if (!ramInitializedRef.current) {
+        ramInitializedRef.current = true;
+        setRamMb(data.recommendedRamMb || data.config?.ramMb || 4096);
       }
       if (data.instances.length > 0) {
         setSelectedInstanceFolder((prev) => prev ?? data.instances[0].folderName);
@@ -224,6 +234,13 @@ export function App() {
         setCrashReport(payload);
         setConsoleOpen(true);
       });
+      const u7 = await listenJavaDownloadProgress((payload) => {
+        if (disposed) return;
+        setJavaDownloadProgress(payload);
+        if (payload.stage === "done") {
+          setJavaDownloadingMajor(null);
+        }
+      });
 
       if (disposed) {
         u1();
@@ -232,8 +249,9 @@ export function App() {
         u4();
         u5();
         u6();
+        u7();
       } else {
-        unlisteners.push(u1, u2, u3, u4, u5, u6);
+        unlisteners.push(u1, u2, u3, u4, u5, u6, u7);
       }
     };
 
@@ -267,6 +285,31 @@ export function App() {
 
   const activeNebulaAccount =
     accountGateMode === "nebula" ? activeNebulaOverride ?? savedNebulaAccount : null;
+
+  const handleDownloadJava = useCallback(
+    async (majorVersion: number) => {
+      setJavaDownloadError(null);
+      setJavaDownloadingMajor(majorVersion);
+      setJavaDownloadProgress({
+        majorVersion,
+        stage: "metadata",
+        message: `Preparando descarga de Adoptium Temurin ${majorVersion}...`,
+        bytesDownloaded: 0,
+        totalBytes: 0,
+        percent: 2,
+      });
+      try {
+        await downloadAdoptiumJava(majorVersion);
+        await refreshBootstrap();
+        setLaunchError(null);
+      } catch (err) {
+        setJavaDownloadError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setJavaDownloadingMajor(null);
+      }
+    },
+    [refreshBootstrap]
+  );
 
   const canLaunchNow = true;
 
@@ -480,6 +523,10 @@ export function App() {
           progress={progress}
           launchError={launchError}
           isStopping={isStopping}
+          onDownloadJava={handleDownloadJava}
+          javaDownloadingMajor={javaDownloadingMajor}
+          javaDownloadProgress={javaDownloadProgress}
+          javaDownloadError={javaDownloadError}
         />
       ) : activeTab === "instances" ? (
         <InstancesView
@@ -591,6 +638,11 @@ export function App() {
             setUpdateInfo(res);
             setUpdateDismissed(false);
           }}
+          selectedInstanceFolder={selectedInstanceFolder}
+          onDownloadJava={handleDownloadJava}
+          javaDownloadingMajor={javaDownloadingMajor}
+          javaDownloadProgress={javaDownloadProgress}
+          javaDownloadError={javaDownloadError}
         />
       )}
 

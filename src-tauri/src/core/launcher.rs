@@ -2,7 +2,7 @@ use crate::core::auth::{resolve_microsoft_launch_session, MICROSOFT_CLIENT_ID};
 use crate::core::crash_analyzer::analyze_crash_in_instance;
 use crate::core::discord_rpc::DiscordRpcManager;
 use crate::core::downloader::prepare_version_files;
-use crate::core::java::{check_java_compatibility, detect_installed_javas};
+use crate::core::java::{check_java_compatibility, detect_installed_javas_with_data_dir};
 use crate::core::loaders::ensure_loader_profile_json;
 use crate::core::manifest::{expand_argument_values, substitute_vars, validate_version_id};
 use crate::core::migration::load_launcher_config;
@@ -527,6 +527,7 @@ pub async fn launch_game_flow(
         .custom_java_path
         .as_deref()
         .filter(|s| !s.trim().is_empty())
+        .or_else(|| target.java_path.as_deref().filter(|s| !s.trim().is_empty()))
         .or_else(|| {
             if launcher_cfg.java_path.trim().is_empty() {
                 None
@@ -534,6 +535,26 @@ pub async fn launch_game_flow(
                 Some(launcher_cfg.java_path.as_str())
             }
         });
+
+    let java_source_label = if req
+        .custom_java_path
+        .as_deref()
+        .map(|s| !s.trim().is_empty())
+        .unwrap_or(false)
+    {
+        "override"
+    } else if target
+        .java_path
+        .as_deref()
+        .map(|s| !s.trim().is_empty())
+        .unwrap_or(false)
+    {
+        "instance.json"
+    } else if !launcher_cfg.java_path.trim().is_empty() {
+        "config.json"
+    } else {
+        "auto"
+    };
 
     let java_console_path = if let Some(custom) = custom_java {
         let p = PathBuf::from(custom.trim());
@@ -564,7 +585,8 @@ pub async fn launch_game_flow(
     } else {
         let detected = tokio::task::spawn_blocking({
             let sandbox = mc_dir.clone();
-            move || detect_installed_javas(Some(&sandbox))
+            let d_dir = data_dir.clone();
+            move || detect_installed_javas_with_data_dir(Some(&sandbox), Some(&d_dir))
         })
         .await
         .map_err(|e| format!("Error escaneando Java: {e}"))?;
@@ -650,10 +672,12 @@ pub async fn launch_game_flow(
         &effective_version_id,
         "system",
         format!(
-            "Lanzando {} (perfil {}, Java {}, RAM {} MB, jugador {} [{}])",
+            "Lanzando {} (perfil {}, Java {} [{}]: {}, RAM {} MB, jugador {} [{}])",
             target.mc_version,
             effective_version_id,
             required_java,
+            java_source_label,
+            java_console_path,
             req.ram_mb,
             auth_params.username,
             auth_params.user_type

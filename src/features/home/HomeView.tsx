@@ -3,9 +3,11 @@ import {
   ArrowUpRight,
   Camera,
   Clock,
+  Download,
   Globe,
   LayoutGrid,
   Play,
+  RefreshCw,
   SlidersHorizontal,
   Square,
   Terminal,
@@ -15,6 +17,8 @@ import type { InstanceModalTab } from "../instances/WorldsOptionsModal";
 import type {
   AppBootstrap,
   GameStateEvent,
+  JavaDownloadProgressEvent,
+  JavaRuntime,
   LaunchProgressEvent,
   SandboxInstance,
   StoredAccountMeta,
@@ -44,6 +48,18 @@ interface HomeViewProps {
   progress: LaunchProgressEvent | null;
   launchError: string | null;
   isStopping: boolean;
+  onDownloadJava?: (majorVersion: number) => Promise<void>;
+  javaDownloadingMajor?: number | null;
+  javaDownloadProgress?: JavaDownloadProgressEvent | null;
+  javaDownloadError?: string | null;
+}
+
+function isJavaCompatibleForMajor(requiredMajor: number, javas: JavaRuntime[]): boolean {
+  if (javas.some((j) => j.majorVersion === requiredMajor)) return true;
+  if (requiredMajor >= 17 && requiredMajor <= 21) {
+    return javas.some((j) => j.majorVersion >= requiredMajor && j.majorVersion <= 21);
+  }
+  return false;
 }
 
 function formatPlaytime(minutes: number): string {
@@ -88,6 +104,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   progress,
   launchError,
   isStopping,
+  onDownloadJava,
+  javaDownloadingMajor = null,
+  javaDownloadProgress = null,
+  javaDownloadError = null,
 }) => {
   const [pose, setPose] = useState<SkinPose>("idle");
 
@@ -97,6 +117,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const isRunning = gameState?.status === "running";
   const isPreparing = gameState?.status === "preparing";
+
+  const recommendedRamMb = bootstrap.recommendedRamMb || 4096;
+  const ramOptions = useMemo(() => {
+    const set = new Set<number>([2048, 3072, 4096, 5120, 6144, 7168, 8192, 10240, 12288]);
+    if (recommendedRamMb > 0) set.add(recommendedRamMb);
+    if (ramMb > 0) set.add(ramMb);
+    return Array.from(set).sort((a, b) => a - b);
+  }, [recommendedRamMb, ramMb]);
+
+  const activeRequiredJava = activeInstance?.requiredJavaMajor ?? 21;
+  const hasManualJava = Boolean(activeInstance?.javaPath && activeInstance.javaPath.trim().length > 0);
+  const missingRequiredJava =
+    Boolean(activeInstance) &&
+    !hasManualJava &&
+    !isJavaCompatibleForMajor(activeRequiredJava, bootstrap.detectedJavas);
+  const canDownloadMissingJava = [8, 17, 21, 25].includes(activeRequiredJava);
 
   const vanillaVersions = useMemo(() => {
     const local = bootstrap.localVersions.filter((v) => v.isVanilla).map((v) => v.id);
@@ -203,16 +239,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
               value={ramMb}
               disabled={isPreparing || isRunning}
               onChange={(e) => onChangeRamMb(Number(e.target.value))}
-              title="Memoria máxima JVM (-Xmx)"
+              title={`Memoria máxima JVM (-Xmx). Recomendado según tu sistema (${Math.round(bootstrap.systemRamTotalMb / 1024) || "?"} GB): ${Math.round(recommendedRamMb / 1024)} GB`}
               className={`cursor-pointer rounded-xl border border-white/10 bg-black/40 px-3 py-1.5 text-xs font-medium text-slate-100 focus:border-violet-400 focus:outline-none disabled:opacity-60 ${
                 activeMicrosoftAccount || activeNebulaAccount ? "w-full" : ""
               }`}
             >
-              <option value={2048} className="bg-[#0b0d1d]">2 GB RAM</option>
-              <option value={3072} className="bg-[#0b0d1d]">3 GB RAM</option>
-              <option value={4096} className="bg-[#0b0d1d]">4 GB RAM</option>
-              <option value={6144} className="bg-[#0b0d1d]">6 GB RAM</option>
-              <option value={8192} className="bg-[#0b0d1d]">8 GB RAM</option>
+              {ramOptions.map((mb) => {
+                const gbLabel = Number.isInteger(mb / 1024) ? `${mb / 1024}` : (mb / 1024).toFixed(1);
+                const isRec = mb === recommendedRamMb;
+                return (
+                  <option key={mb} value={mb} className="bg-[#0b0d1d]">
+                    {gbLabel} GB RAM{isRec ? " (Recomendado)" : ""}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -264,6 +304,46 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <SlidersHorizontal className="h-4 w-4" />
             </button>
           </div>
+
+          {missingRequiredJava && onDownloadJava && canDownloadMissingJava && (
+            <div className="galaxy-glass-strong max-w-md space-y-2 rounded-xl border border-amber-400/40 bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-100">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Esta instancia requiere <strong>Java {activeRequiredJava}</strong> y no hay uno compatible instalado.
+                </span>
+                <button
+                  type="button"
+                  disabled={javaDownloadingMajor !== null}
+                  onClick={() => void onDownloadJava(activeRequiredJava)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-slate-950 transition hover:bg-amber-400 disabled:opacity-60"
+                >
+                  {javaDownloadingMajor === activeRequiredJava ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" />
+                  )}
+                  Descargar Java {activeRequiredJava}
+                </button>
+              </div>
+              {javaDownloadingMajor === activeRequiredJava && javaDownloadProgress && (
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[10px] text-amber-200/90">
+                    <span className="truncate">{javaDownloadProgress.message}</span>
+                    <span className="shrink-0 font-mono">{Math.round(javaDownloadProgress.percent)}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-amber-400 transition-all"
+                      style={{ width: `${Math.max(3, Math.min(100, javaDownloadProgress.percent))}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              {javaDownloadError && (
+                <div className="text-[11px] text-rose-200">{javaDownloadError}</div>
+              )}
+            </div>
+          )}
 
           {launchError && (
             <div className="galaxy-glass-strong max-w-md rounded-xl border border-rose-400/40 bg-rose-950/40 px-3.5 py-2 text-xs text-rose-100">

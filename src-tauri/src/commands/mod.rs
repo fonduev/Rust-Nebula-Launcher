@@ -8,7 +8,8 @@ use crate::core::cleaner::{
 use crate::core::curseforge::{get_default_curseforge_status, CurseForgeProxyStatus};
 use crate::core::discord_rpc::{DiscordRpcManager, DiscordRpcStatus};
 use crate::core::java::{
-    check_java_compatibility, detect_installed_javas, JavaCompatibilityReport, JavaRuntime,
+    check_java_compatibility, detect_installed_javas_with_data_dir,
+    download_and_install_adoptium_java, JavaCompatibilityReport, JavaRuntime,
 };
 use crate::core::launcher::{
     launch_game_flow, stop_running_game, LaunchGameRequest, LaunchStartedResponse, LauncherState,
@@ -87,18 +88,47 @@ pub async fn fetch_vanilla_versions(force_refresh: bool) -> Result<VersionManife
 #[tauri::command]
 pub async fn detect_javas() -> Result<Vec<JavaRuntime>, String> {
     let mc_dir = resolve_sandbox_mc_dir();
-    tokio::task::spawn_blocking(move || detect_installed_javas(Some(&mc_dir)))
-        .await
-        .map_err(|e| format!("Error escaneando Java: {e}"))
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    tokio::task::spawn_blocking(move || {
+        detect_installed_javas_with_data_dir(Some(&mc_dir), Some(&data_dir))
+    })
+    .await
+    .map_err(|e| format!("Error escaneando Java: {e}"))
 }
 
 #[tauri::command]
 pub async fn check_version_java(required_major: u32) -> Result<JavaCompatibilityReport, String> {
     let mc_dir = resolve_sandbox_mc_dir();
-    let runtimes = tokio::task::spawn_blocking(move || detect_installed_javas(Some(&mc_dir)))
-        .await
-        .map_err(|e| format!("Error escaneando Java: {e}"))?;
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    let runtimes = tokio::task::spawn_blocking(move || {
+        detect_installed_javas_with_data_dir(Some(&mc_dir), Some(&data_dir))
+    })
+    .await
+    .map_err(|e| format!("Error escaneando Java: {e}"))?;
     Ok(check_java_compatibility(required_major, &runtimes))
+}
+
+#[tauri::command]
+pub async fn set_instance_java_path_cmd(
+    instance_folder: String,
+    java_path: Option<String>,
+) -> Result<SandboxInstance, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    tokio::task::spawn_blocking(move || {
+        core::set_instance_java_path(&mc_dir, &instance_folder, java_path.as_deref())
+    })
+    .await
+    .map_err(|e| format!("Error guardando Java de la instancia: {e}"))?
+}
+
+#[tauri::command]
+pub async fn download_adoptium_java_cmd(
+    app: AppHandle,
+    major_version: u32,
+) -> Result<JavaRuntime, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    download_and_install_adoptium_java(Some(&app), &data_dir, major_version).await
 }
 
 #[tauri::command]

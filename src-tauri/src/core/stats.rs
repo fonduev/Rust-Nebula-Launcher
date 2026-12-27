@@ -231,6 +231,23 @@ fn read_windows_gpus() -> Vec<GpuInfo> {
     Vec::new()
 }
 
+pub fn read_total_ram_mb() -> u64 {
+    let mut sys = System::new();
+    sys.refresh_memory();
+    sys.total_memory() / (1024 * 1024)
+}
+
+/// Calcula la RAM recomendada para Minecraft (~30% de la RAM total del sistema,
+/// redondeado a múltiplos de 1024 MB, acotado entre 2 GB [2048 MB] y 12 GB [12288 MB]).
+pub fn compute_recommended_ram_mb(total_ram_mb: u64) -> u32 {
+    if total_ram_mb == 0 {
+        return 4096;
+    }
+    let target = (total_ram_mb as f64) * 0.30;
+    let rounded_gb = ((target / 1024.0).round() as u32).clamp(2, 12);
+    rounded_gb * 1024
+}
+
 pub fn read_system_hardware() -> SystemHardwareInfo {
     let mut sys = System::new();
     sys.refresh_cpu_all();
@@ -570,6 +587,21 @@ mod tests {
         assert_eq!(loaded.extra.get("customFlag"), Some(&Value::Bool(true)));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn computes_recommended_ram_within_bounds() {
+        assert_eq!(compute_recommended_ram_mb(0), 4096);
+        assert_eq!(compute_recommended_ram_mb(2048), 2048); // min 2 GB
+        assert_eq!(compute_recommended_ram_mb(4096), 2048); // 30% = 1.2 GB -> min 2 GB
+        assert_eq!(compute_recommended_ram_mb(8192), 2048); // 30% = 2.4 GB -> 2 GB
+        assert_eq!(compute_recommended_ram_mb(12288), 4096); // 30% = 3.6 GB -> 4 GB
+        assert_eq!(compute_recommended_ram_mb(16384), 5120); // 30% = 4.8 GB -> 5 GB
+        assert_eq!(compute_recommended_ram_mb(24576), 7168); // 30% = 7.2 GB -> 7 GB
+        assert_eq!(compute_recommended_ram_mb(32768), 10240); // 30% = 9.6 GB -> 10 GB
+        assert_eq!(compute_recommended_ram_mb(49152), 12288); // 30% = 14.4 GB -> max 12 GB
+        assert_eq!(compute_recommended_ram_mb(65536), 12288); // max 12 GB
+        assert_eq!(compute_recommended_ram_mb(131072), 12288); // max 12 GB
     }
 
     #[test]

@@ -28,13 +28,17 @@ pub mod zip_extract;
 
 use crate::core::auth::{build_accounts_snapshot, AccountsSnapshot};
 use crate::core::discord_rpc::DiscordRpcStatus;
-use crate::core::java::{detect_installed_javas, JavaRuntime};
+use crate::core::java::{
+    detect_installed_javas_with_data_dir, infer_required_java_major, JavaRuntime,
+};
 use crate::core::manifest::{scan_local_versions, validate_version_id, LocalVersionSummary};
 use crate::core::migration::{
     inspect_electron_migration, load_launcher_config, ElectronMigrationStatus, LauncherConfig,
 };
+use crate::core::stats::{compute_recommended_ram_mb, read_total_ram_mb};
 use crate::core::vault::{has_verified_minecraft_account, load_accounts_store};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -59,6 +63,9 @@ pub struct SandboxInstance {
     pub is_supported_phase1: bool,
     pub playtime_minutes: u64,
     pub banner_wallpaper: String,
+    #[serde(default)]
+    pub java_path: Option<String>,
+    pub required_java_major: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -75,6 +82,8 @@ pub struct AppBootstrap {
     pub instances: Vec<SandboxInstance>,
     pub local_versions: Vec<LocalVersionSummary>,
     pub detected_javas: Vec<JavaRuntime>,
+    pub system_ram_total_mb: u64,
+    pub recommended_ram_mb: u32,
     pub accounts: AccountsSnapshot,
     pub config: LauncherConfig,
     pub electron_migration: ElectronMigrationStatus,
@@ -89,6 +98,7 @@ pub struct InstanceLaunchTarget {
     pub mc_version: String,
     pub loader: String,
     pub loader_version: Option<String>,
+    pub java_path: Option<String>,
 }
 
 pub fn is_offline_allowed(has_verified_minecraft_ownership: bool) -> bool {
@@ -124,9 +134,13 @@ struct RawInstanceJson {
     loader_version: Option<String>,
     total_playtime_minutes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    java_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     source: Option<String>,
+    #[serde(flatten)]
+    extra: BTreeMap<String, serde_json::Value>,
 }
 
 fn pick_galaxy_wallpaper(index: usize) -> String {
@@ -153,7 +167,7 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             .ok()
             .and_then(|raw| serde_json::from_str::<RawInstanceJson>(&raw).ok());
 
-        let (name, mc_version, loader, loader_version, playtime_minutes) = match parsed {
+        let (name, mc_version, loader, loader_version, playtime_minutes, java_path) = match parsed {
             Some(meta) => (
                 meta.name
                     .filter(|s| !s.trim().is_empty() && s.trim() != "—")
@@ -166,6 +180,9 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
                     .unwrap_or_else(|| "vanilla".to_string()),
                 meta.loader_version.unwrap_or_default(),
                 meta.total_playtime_minutes.unwrap_or(0),
+                meta.java_path
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty()),
             ),
             None => (
                 folder.clone(),
@@ -173,6 +190,7 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
                 "vanilla".to_string(),
                 String::new(),
                 0,
+                None,
             ),
         };
 
@@ -182,6 +200,7 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             loader_low.as_str(),
             "vanilla" | "fabric" | "quilt" | "forge" | "neoforge" | "optifine"
         );
+        let required_java_major = infer_required_java_major(Some(mc_dir), &mc_version);
 
         out.push(SandboxInstance {
             folder_name: folder,
@@ -193,6 +212,8 @@ pub fn scan_sandbox_instances(mc_dir: &Path) -> Vec<SandboxInstance> {
             is_supported_phase1,
             playtime_minutes,
             banner_wallpaper: pick_galaxy_wallpaper(idx),
+            java_path,
+            required_java_major,
         });
     }
 
@@ -254,6 +275,11 @@ pub fn resolve_instance_launch_target(
                     .filter(|s| !s.trim().is_empty())
                     .unwrap_or_else(|| folder.clone());
 
+                let java_path = meta
+                    .java_path
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty());
+
                 return Ok(InstanceLaunchTarget {
                     instance_folder: folder,
                     instance_display_name: display,
@@ -261,6 +287,7 @@ pub fn resolve_instance_launch_target(
                     mc_version,
                     loader,
                     loader_version,
+                    java_path,
                 });
             }
         }
@@ -274,8 +301,10 @@ pub fn resolve_instance_launch_target(
         loader: Some("vanilla".to_string()),
         loader_version: Some(String::new()),
         total_playtime_minutes: Some(0),
+        java_path: None,
         description: Some(format!("Instancia Vanilla {version_id} en sandbox")),
         source: Some("mojang".to_string()),
+        extra: BTreeMap::new(),
     };
     let payload = serde_json::to_string_pretty(&new_meta)
         .map_err(|e| format!("Error serializando instance.json: {e}"))?;
@@ -289,7 +318,57 @@ pub fn resolve_instance_launch_target(
         mc_version: version_id.to_string(),
         loader: "vanilla".to_string(),
         loader_version: None,
+        java_path: None,
     })
+}
+
+/// Guarda (o limpia con `None`/vacío) el binario Java manual de una instancia en su `instance.json`,
+/// preservando el resto de claves existentes.
+pub fn set_instance_java_path(
+    mc_dir: &Path,
+    instance_folder: &str,
+    java_path: Option<&str>,
+) -> Result<SandboxInstance, String> {
+    let folder = validate_instance_folder(instance_folder)?;
+    let inst_json_path = mc_dir.join("instances").join(&folder).join("instance.json");
+    if !inst_json_path.is_file() {
+        return Err(format!(
+            "No existe instance.json para la instancia '{folder}'."
+        ));
+    }
+
+    let cleaned = java_path
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.replace('\\', "/"));
+
+    if let Some(ref p) = cleaned {
+        if !Path::new(p).is_file() {
+            return Err(format!("El binario Java seleccionado no existe: '{p}'"));
+        }
+    }
+
+    let raw = fs::read_to_string(&inst_json_path)
+        .map_err(|e| format!("Error leyendo {}: {e}", inst_json_path.display()))?;
+    let mut meta: RawInstanceJson = serde_json::from_str(&raw)
+        .map_err(|e| format!("instance.json inválido en '{folder}': {e}"))?;
+    meta.java_path = cleaned;
+
+    let payload = serde_json::to_string_pretty(&meta)
+        .map_err(|e| format!("Error serializando instance.json: {e}"))?;
+    let tmp = inst_json_path.with_extension("json.tmp");
+    fs::write(&tmp, payload)
+        .map_err(|e| format!("Error escribiendo {}: {e}", tmp.display()))?;
+    if inst_json_path.exists() {
+        let _ = fs::remove_file(&inst_json_path);
+    }
+    fs::rename(&tmp, &inst_json_path)
+        .map_err(|e| format!("Error actualizando {}: {e}", inst_json_path.display()))?;
+
+    let list = scan_sandbox_instances(mc_dir);
+    list.into_iter()
+        .find(|i| i.folder_name == folder)
+        .ok_or_else(|| format!("Instancia '{folder}' no encontrada tras guardar javaPath."))
 }
 
 pub fn create_vanilla_instance_in_sandbox(
@@ -316,7 +395,9 @@ pub fn build_bootstrap(discord_rpc: DiscordRpcStatus) -> AppBootstrap {
     let data_dir = resolve_launcher_data_dir(&sandbox_dir);
     let instances = scan_sandbox_instances(&sandbox_dir);
     let local_versions = scan_local_versions(&sandbox_dir);
-    let detected_javas = detect_installed_javas(Some(&sandbox_dir));
+    let detected_javas = detect_installed_javas_with_data_dir(Some(&sandbox_dir), Some(&data_dir));
+    let system_ram_total_mb = read_total_ram_mb();
+    let recommended_ram_mb = compute_recommended_ram_mb(system_ram_total_mb);
     let accounts_store = load_accounts_store(&data_dir);
     let verified_ownership = has_verified_minecraft_account(&accounts_store);
     let accounts = build_accounts_snapshot(&data_dir);
@@ -339,6 +420,8 @@ pub fn build_bootstrap(discord_rpc: DiscordRpcStatus) -> AppBootstrap {
         instances,
         local_versions,
         detected_javas,
+        system_ram_total_mb,
+        recommended_ram_mb,
         accounts,
         config,
         electron_migration,
@@ -434,6 +517,38 @@ mod tests {
         let target = resolve_instance_launch_target(&tmp, "1.21.1", Some("FabricPack")).unwrap();
         assert_eq!(target.loader, "fabric");
         assert_eq!(target.loader_version.as_deref(), Some("0.16.5"));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn set_instance_java_path_preserves_unknown_keys_and_validates_binary() {
+        let tmp = unique_temp_dir("java_path");
+        let inst_dir = tmp.join("instances").join("CustomJava");
+        fs::create_dir_all(&inst_dir).unwrap();
+        let fake_java = tmp.join("java.exe");
+        fs::write(&fake_java, b"stub").unwrap();
+        fs::write(
+            inst_dir.join("instance.json"),
+            r#"{"name":"CustomJava","mcVersion":"1.21.1","loader":"vanilla","customKey":"keep-me"}"#,
+        )
+        .unwrap();
+
+        let missing = tmp.join("missing_java.exe");
+        assert!(set_instance_java_path(&tmp, "CustomJava", Some(&missing.to_string_lossy())).is_err());
+
+        let updated =
+            set_instance_java_path(&tmp, "CustomJava", Some(&fake_java.to_string_lossy())).unwrap();
+        assert_eq!(
+            updated.java_path.as_deref(),
+            Some(fake_java.to_string_lossy().replace('\\', "/").as_str())
+        );
+
+        let raw: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(inst_dir.join("instance.json")).unwrap()).unwrap();
+        assert_eq!(raw["customKey"], "keep-me");
+
+        let cleared = set_instance_java_path(&tmp, "CustomJava", None).unwrap();
+        assert!(cleared.java_path.is_none());
         let _ = fs::remove_dir_all(&tmp);
     }
 }
