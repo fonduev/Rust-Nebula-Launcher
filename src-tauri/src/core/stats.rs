@@ -423,7 +423,7 @@ pub fn compute_stats_dashboard(
     });
     top_versions.truncate(8);
 
-    let recent_sessions = stats.history.iter().take(12).cloned().collect();
+    let recent_sessions = stats.history.iter().take(50).cloned().collect();
 
     StatsDashboard {
         first_launch_date: stats.first_launch_date.clone(),
@@ -441,6 +441,75 @@ pub fn compute_stats_dashboard(
 pub fn load_stats_dashboard(data_dir: &Path, tz_offset_minutes: i32) -> StatsDashboard {
     let stats = load_stats_file(data_dir);
     compute_stats_dashboard(&stats, now_epoch_ms(), tz_offset_minutes)
+}
+
+pub fn reset_stats_file(data_dir: &Path) -> Result<(), String> {
+    let current = load_stats_file(data_dir);
+    let clean = StatsFile {
+        first_launch_date: None,
+        last_played_date: None,
+        total_play_time_minutes: 0,
+        total_sessions: 0,
+        history: Vec::new(),
+        versions: BTreeMap::new(),
+        extra: current.extra,
+    };
+    save_stats_file(data_dir, &clean)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstanceDiskUsage {
+    pub folder_name: String,
+    pub name: String,
+    pub total_bytes: u64,
+    pub saves_bytes: u64,
+    pub mods_bytes: u64,
+    pub other_bytes: u64,
+}
+
+fn dir_size_no_symlinks(dir: &Path) -> u64 {
+    let mut total = 0u64;
+    let Ok(rd) = fs::read_dir(dir) else {
+        return 0;
+    };
+    for entry in rd.flatten() {
+        let p = entry.path();
+        let Ok(meta) = fs::symlink_metadata(&p) else {
+            continue;
+        };
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        if meta.is_dir() {
+            total = total.saturating_add(dir_size_no_symlinks(&p));
+        } else if meta.is_file() {
+            total = total.saturating_add(meta.len());
+        }
+    }
+    total
+}
+
+pub fn compute_instances_disk_usage(mc_dir: &Path) -> Vec<InstanceDiskUsage> {
+    let instances = crate::core::scan_sandbox_instances(mc_dir);
+    let mut out = Vec::new();
+    for inst in instances {
+        let inst_dir = mc_dir.join("instances").join(&inst.folder_name);
+        let saves_bytes = dir_size_no_symlinks(&inst_dir.join("saves"));
+        let mods_bytes = dir_size_no_symlinks(&inst_dir.join("mods"));
+        let total_bytes = dir_size_no_symlinks(&inst_dir);
+        let other_bytes = total_bytes.saturating_sub(saves_bytes.saturating_add(mods_bytes));
+        out.push(InstanceDiskUsage {
+            folder_name: inst.folder_name,
+            name: inst.name,
+            total_bytes,
+            saves_bytes,
+            mods_bytes,
+            other_bytes,
+        });
+    }
+    out.sort_by(|a, b| b.total_bytes.cmp(&a.total_bytes));
+    out
 }
 
 #[cfg(test)]
@@ -586,7 +655,33 @@ mod tests {
         assert_eq!(loaded.versions["Vanilla 1.21.1"].sessions, 1);
         assert_eq!(loaded.extra.get("customFlag"), Some(&Value::Bool(true)));
 
+        reset_stats_file(&dir).unwrap();
+        let wiped = load_stats_file(&dir);
+        assert_eq!(wiped.total_play_time_minutes, 0);
+        assert_eq!(wiped.total_sessions, 0);
+        assert!(wiped.history.is_empty());
+        assert!(wiped.versions.is_empty());
+        assert_eq!(wiped.extra.get("customFlag"), Some(&Value::Bool(true)));
+
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn computes_instance_disk_usage_breakdown() {
+        let mc = unique_tmp("disk");
+        let a = mc.join("instances/PackA");
+        fs::create_dir_all(a.join("saves/W1")).unwrap();
+        fs::create_dir_all(a.join("mods")).unwrap();
+        fs::write(a.join("saves/W1/r.mca"), vec![0u8; 1000]).unwrap();
+        fs::write(a.join("mods/a.jar"), vec![0u8; 500]).unwrap();
+        fs::write(a.join("options.txt"), vec![0u8; 200]).unwrap();
+        let usage = compute_instances_disk_usage(&mc);
+        assert_eq!(usage.len(), 1);
+        assert_eq!(usage[0].saves_bytes, 1000);
+        assert_eq!(usage[0].mods_bytes, 500);
+        assert_eq!(usage[0].other_bytes, 200);
+        assert_eq!(usage[0].total_bytes, 1700);
+        let _ = fs::remove_dir_all(&mc);
     }
 
     #[test]

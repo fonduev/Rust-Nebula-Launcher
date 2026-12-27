@@ -578,30 +578,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 />
               </label>
 
-              <button
-                type="button"
-                role="switch"
-                aria-checked={configDraft.closeToTray}
-                onClick={() =>
-                  setConfigDraft((p) => ({ ...p, closeToTray: !p.closeToTray }))
-                }
-                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-left text-xs text-slate-200 transition hover:border-white/20"
-              >
-                <span>Minimizar a la bandeja del sistema al cerrar la ventana</span>
-                <span
-                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all ${
-                    configDraft.closeToTray
-                      ? "border-violet-300/50 bg-gradient-to-r from-violet-600 to-indigo-500 shadow-[0_0_12px_rgba(139,92,246,0.45)]"
-                      : "border-white/15 bg-white/10"
-                  }`}
-                >
-                  <span
-                    className={`h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
-                      configDraft.closeToTray ? "translate-x-4" : "translate-x-0.5"
-                    }`}
-                  />
-                </span>
-              </button>
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-xs text-slate-200">
+                <div className="font-medium text-slate-100">Acción al cerrar la ventana</div>
+                <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                  {(
+                    [
+                      { id: "ask", label: "Preguntar siempre" },
+                      { id: "tray", label: "Minimizar a bandeja" },
+                      { id: "exit", label: "Salir" },
+                    ] as const
+                  ).map((opt) => {
+                    const current =
+                      configDraft.closeAction === "tray" || configDraft.closeAction === "exit"
+                        ? configDraft.closeAction
+                        : configDraft.closeToTray
+                          ? "tray"
+                          : "ask";
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setConfigDraft((p) => ({
+                            ...p,
+                            closeAction: opt.id,
+                            closeToTray: opt.id === "tray",
+                          }))
+                        }
+                        className={`cursor-pointer rounded-lg border px-2 py-1.5 font-medium transition ${
+                          current === opt.id
+                            ? "border-violet-400/60 bg-gradient-to-r from-violet-600/80 to-indigo-500/80 text-white"
+                            : "border-white/10 bg-black/30 text-slate-300 hover:border-white/25"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               <button
                 type="button"

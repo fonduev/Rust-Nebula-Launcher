@@ -10,11 +10,13 @@ import {
   loadLocalSkin,
   listenAuthProgress,
   listenAutoLaunchInstance,
+  listenCloseRequestedAsk,
   listenGameCrash,
   listenGameLog,
   listenGameState,
   listenJavaDownloadProgress,
   listenLaunchProgress,
+  performCloseAction,
   stopGame,
   type AppBootstrap,
   type AuthProgressEvent,
@@ -125,6 +127,8 @@ export function App() {
   const [activeNebulaOverride, setActiveNebulaOverride] = useState<AppBootstrap["accounts"]["accounts"][number] | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [closePromptOpen, setClosePromptOpen] = useState(false);
+  const [closePromptRemember, setClosePromptRemember] = useState(false);
   const [javaDownloadProgress, setJavaDownloadProgress] = useState<JavaDownloadProgressEvent | null>(null);
   const [javaDownloadingMajor, setJavaDownloadingMajor] = useState<number | null>(null);
   const [javaDownloadError, setJavaDownloadError] = useState<string | null>(null);
@@ -266,6 +270,11 @@ export function App() {
           setJavaDownloadingMajor(null);
         }
       });
+      const u8 = await listenCloseRequestedAsk(() => {
+        if (disposed) return;
+        setClosePromptRemember(false);
+        setClosePromptOpen(true);
+      });
 
       if (disposed) {
         u1();
@@ -275,8 +284,9 @@ export function App() {
         u5();
         u6();
         u7();
+        u8();
       } else {
-        unlisteners.push(u1, u2, u3, u4, u5, u6, u7);
+        unlisteners.push(u1, u2, u3, u4, u5, u6, u7, u8);
       }
     };
 
@@ -473,8 +483,66 @@ export function App() {
     setAccountGateMode("gate");
   }, []);
 
+  const closePromptModal = closePromptOpen ? (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+      <div className="galaxy-glass-strong w-full max-w-md space-y-4 rounded-3xl border border-violet-400/35 p-5 shadow-2xl">
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-white">¿Minimizar a la bandeja o salir?</h2>
+          <p className="text-xs leading-relaxed text-slate-300">
+            Puedes dejar Nebula Launcher en la bandeja del sistema para relanzar rápido o cerrarlo por completo.
+          </p>
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs text-slate-200">
+          <input
+            type="checkbox"
+            checked={closePromptRemember}
+            onChange={(e) => setClosePromptRemember(e.target.checked)}
+            className="h-3.5 w-3.5 accent-violet-500"
+          />
+          <span>No volver a preguntar (puedes cambiarlo luego en Ajustes)</span>
+        </label>
+
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setClosePromptOpen(false)}
+            className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-xs text-slate-200 hover:bg-white/15"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const rem = closePromptRemember;
+              setClosePromptOpen(false);
+              void performCloseAction("tray", rem).then(() => {
+                if (rem) void refreshBootstrap();
+              });
+            }}
+            className="cursor-pointer rounded-xl border border-violet-400/40 bg-violet-600/85 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+          >
+            Minimizar a la bandeja
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const rem = closePromptRemember;
+              setClosePromptOpen(false);
+              void performCloseAction("exit", rem);
+            }}
+            className="cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+          >
+            Salir
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (accountGateMode === "gate") {
     return (
+      <>
       <AccountGateView
         offlineUsername={offlineUsername}
         onChangeOfflineUsername={setOfflineUsername}
@@ -492,6 +560,8 @@ export function App() {
           void refreshBootstrap();
         }}
       />
+      {closePromptModal}
+      </>
     );
   }
 
@@ -741,6 +811,7 @@ export function App() {
           }}
         />
       )}
+      {closePromptModal}
     </div>
   );
 }

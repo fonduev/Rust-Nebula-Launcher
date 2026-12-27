@@ -14,11 +14,14 @@ import {
 } from "lucide-react";
 import {
   executeCleanup,
+  getInstancesDiskUsage,
   getStatsDashboard,
   getSystemHardware,
   previewCleanup,
+  resetStats,
   type CleanerPreview,
   type CleanerResult,
+  type InstanceDiskUsage,
   type StatsDashboard,
   type SystemHardwareInfo,
 } from "../../lib/tauri";
@@ -60,8 +63,11 @@ function formatIsoShort(iso?: string | null): string {
 export const StatsView: React.FC = () => {
   const [hardware, setHardware] = useState<SystemHardwareInfo | null>(null);
   const [stats, setStats] = useState<StatsDashboard | null>(null);
+  const [diskUsage, setDiskUsage] = useState<InstanceDiskUsage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
 
   const [cleanerOpen, setCleanerOpen] = useState(false);
   const [cleanerBusy, setCleanerBusy] = useState(false);
@@ -73,18 +79,34 @@ export const StatsView: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [hw, dash] = await Promise.all([
+      const [hw, dash, disk] = await Promise.all([
         getSystemHardware(),
         getStatsDashboard(new Date().getTimezoneOffset()),
+        getInstancesDiskUsage(),
       ]);
       setHardware(hw);
       setStats(dash);
+      setDiskUsage(disk);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const handleConfirmResetStats = async () => {
+    setResetBusy(true);
+    setError(null);
+    try {
+      await resetStats();
+      setConfirmResetOpen(false);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setResetBusy(false);
+    }
+  };
 
   useEffect(() => {
     void loadAll();
@@ -145,7 +167,7 @@ export const StatsView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={loading}
@@ -154,6 +176,14 @@ export const StatsView: React.FC = () => {
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Actualizar
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmResetOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/25"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Reiniciar estadísticas
           </button>
           <button
             type="button"
@@ -386,6 +416,125 @@ export const StatsView: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Historial de sesiones (stats.history) + Analizador de espacio en disco */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="galaxy-glass flex flex-col rounded-3xl p-5 lg:col-span-6">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-white">Historial de sesiones</h2>
+              <p className="text-[11px] text-slate-400">
+                Últimas {stats?.recentSessions.length ?? 0} partidas guardadas en <code>stats.history</code>
+              </p>
+            </div>
+          </div>
+
+          <div className="galaxy-scrollbar max-h-60 flex-1 space-y-1.5 overflow-y-auto pr-1 text-xs">
+            {stats && stats.recentSessions.length > 0 ? (
+              stats.recentSessions.map((ses, idx) => {
+                const durText =
+                  ses.durationSeconds != null && ses.durationSeconds < 60
+                    ? `${ses.durationSeconds} s`
+                    : formatMinutes(ses.durationMinutes);
+                return (
+                  <div
+                    key={`${ses.startTime}-${ses.version}-${idx}`}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/25 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-white">{ses.version || "Vanilla"}</div>
+                      <div className="text-[10px] text-slate-400">{ses.date}</div>
+                    </div>
+                    <span className="shrink-0 rounded-md bg-violet-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-violet-200">
+                      {durText}
+                    </span>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="rounded-xl border border-white/10 bg-black/20 p-4 text-center text-slate-400">
+                No hay sesiones en el historial.
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="galaxy-glass flex flex-col rounded-3xl p-5 lg:col-span-6">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-white">Espacio en disco por instancia</h2>
+              <p className="text-[11px] text-slate-400">
+                Total: {formatBytes(diskUsage.reduce((acc, i) => acc + i.totalBytes, 0))} · Mundos / Mods / Otros
+              </p>
+            </div>
+          </div>
+
+          <div className="galaxy-scrollbar max-h-60 flex-1 space-y-2 overflow-y-auto pr-1 text-xs">
+            {diskUsage.length > 0 ? (
+              (() => {
+                const maxDisk = Math.max(1, diskUsage[0].totalBytes);
+                return diskUsage.map((item) => {
+                  const pct = Math.max(2, (item.totalBytes / maxDisk) * 100);
+                  return (
+                    <div key={item.folderName} className="rounded-xl border border-white/8 bg-black/25 px-3 py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-semibold text-white">{item.name}</span>
+                        <span className="shrink-0 font-mono text-[11px] text-sky-200">
+                          {formatBytes(item.totalBytes)}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-sky-400 via-violet-500 to-fuchsia-500"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-3 text-[10px] text-slate-400">
+                        <span>Mundos: {formatBytes(item.savesBytes)}</span>
+                        <span>Mods: {formatBytes(item.modsBytes)}</span>
+                        <span>Otros: {formatBytes(item.otherBytes)}</span>
+                      </div>
+                    </div>
+                  );
+                });
+              })()
+            ) : (
+              <div className="rounded-xl border border-white/10 bg-black/20 p-4 text-center text-slate-400">
+                No se encontraron instancias para analizar.
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Modal de confirmación Reiniciar estadísticas */}
+      {confirmResetOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div className="galaxy-glass-strong w-full max-w-md space-y-4 rounded-3xl border border-rose-400/35 p-5 shadow-2xl">
+            <h2 className="text-base font-bold text-white">¿Reiniciar todas las estadísticas?</h2>
+            <p className="text-xs leading-relaxed text-slate-300">
+              Se pondrán en cero el tiempo total jugado, las sesiones, el historial y los datos por instancia en <code>stats.json</code>. Esta acción no se puede deshacer.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(false)}
+                className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs text-slate-200 hover:bg-white/15"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={resetBusy}
+                onClick={() => void handleConfirmResetStats()}
+                className="cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+              >
+                {resetBusy ? "Reiniciando..." : "Sí, reiniciar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal del Limpiador */}
       {cleanerOpen && (

@@ -59,9 +59,24 @@ pub fn run() {
                 if !exit_flag.0.load(Ordering::SeqCst) {
                     let mc_dir = resolve_sandbox_mc_dir();
                     let data_dir = resolve_launcher_data_dir(&mc_dir);
-                    if load_launcher_config(&data_dir).close_to_tray {
-                        api.prevent_close();
-                        let _ = window.hide();
+                    let cfg = load_launcher_config(&data_dir);
+                    match cfg.close_action.trim().to_lowercase().as_str() {
+                        "tray" => {
+                            api.prevent_close();
+                            let _ = window.hide();
+                        }
+                        "exit" => {
+                            // Permitir cierre normal del proceso.
+                        }
+                        _ => {
+                            if cfg.close_to_tray {
+                                api.prevent_close();
+                                let _ = window.hide();
+                            } else {
+                                api.prevent_close();
+                                let _ = window.app_handle().emit("close-requested-ask", ());
+                            }
+                        }
                     }
                 }
             }
@@ -196,6 +211,9 @@ pub fn run() {
             commands::upload_skin_to_mojang_cmd,
             commands::get_system_hardware_cmd,
             commands::get_stats_dashboard_cmd,
+            commands::reset_stats_cmd,
+            commands::get_instances_disk_usage_cmd,
+            commands::perform_close_action_cmd,
             commands::preview_cleanup_cmd,
             commands::execute_cleanup_cmd,
             commands::get_social_snapshot_cmd,

@@ -51,7 +51,8 @@ use crate::core::skins::{
 };
 use crate::core::social::{build_mock_social_snapshot, SocialSnapshot};
 use crate::core::stats::{
-    load_stats_dashboard, read_system_hardware, StatsDashboard, SystemHardwareInfo,
+    compute_instances_disk_usage, load_stats_dashboard, read_system_hardware, reset_stats_file,
+    InstanceDiskUsage, StatsDashboard, SystemHardwareInfo,
 };
 use crate::core::supabase::{
     login_nebula_account, request_nebula_password_reset, resend_nebula_verification,
@@ -752,6 +753,55 @@ pub async fn get_stats_dashboard_cmd(
     tokio::task::spawn_blocking(move || load_stats_dashboard(&data_dir, offset))
         .await
         .map_err(|e| format!("Error cargando estadísticas: {e}"))
+}
+
+#[tauri::command]
+pub async fn reset_stats_cmd() -> Result<(), String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    tokio::task::spawn_blocking(move || reset_stats_file(&data_dir))
+        .await
+        .map_err(|e| format!("Error reiniciando estadísticas: {e}"))?
+}
+
+#[tauri::command]
+pub async fn get_instances_disk_usage_cmd() -> Result<Vec<InstanceDiskUsage>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    tokio::task::spawn_blocking(move || compute_instances_disk_usage(&mc_dir))
+        .await
+        .map_err(|e| format!("Error analizando espacio en disco: {e}"))
+}
+
+#[tauri::command]
+pub fn perform_close_action_cmd(
+    app: AppHandle,
+    action: String,
+    remember: bool,
+) -> Result<(), String> {
+    use tauri::Manager;
+    let clean = action.trim().to_lowercase();
+    if clean != "tray" && clean != "exit" {
+        return Err(format!("Acción de cierre no válida: '{action}'"));
+    }
+    if remember {
+        let mc_dir = resolve_sandbox_mc_dir();
+        let data_dir = resolve_launcher_data_dir(&mc_dir);
+        let mut cfg = crate::core::migration::load_launcher_config(&data_dir);
+        cfg.close_action = clean.clone();
+        cfg.close_to_tray = clean == "tray";
+        save_launcher_config(&data_dir, &cfg)?;
+    }
+    if clean == "tray" {
+        if let Some(win) = app.get_webview_window("main") {
+            let _ = win.hide();
+        }
+    } else {
+        app.state::<crate::AppExitFlag>()
+            .0
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        app.exit(0);
+    }
+    Ok(())
 }
 
 #[tauri::command]

@@ -1007,10 +1007,39 @@ export async function getSystemHardware(): Promise<SystemHardwareInfo> {
   return invoke<SystemHardwareInfo>("get_system_hardware_cmd");
 }
 
+export interface InstanceDiskUsage {
+  folderName: string;
+  name: string;
+  totalBytes: number;
+  savesBytes: number;
+  modsBytes: number;
+  otherBytes: number;
+}
+
 export async function getStatsDashboard(tzOffsetMinutes?: number): Promise<StatsDashboard> {
   return invoke<StatsDashboard>("get_stats_dashboard_cmd", {
     tzOffsetMinutes: tzOffsetMinutes ?? new Date().getTimezoneOffset(),
   });
+}
+
+export async function resetStats(): Promise<void> {
+  return invoke<void>("reset_stats_cmd");
+}
+
+export async function getInstancesDiskUsage(): Promise<InstanceDiskUsage[]> {
+  return invoke<InstanceDiskUsage[]>("get_instances_disk_usage_cmd");
+}
+
+export async function performCloseAction(
+  action: "tray" | "exit",
+  remember: boolean
+): Promise<void> {
+  return invoke<void>("perform_close_action_cmd", { action, remember });
+}
+
+export async function listenCloseRequestedAsk(handler: () => void): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen("close-requested-ask", () => handler());
 }
 
 export async function previewCleanup(): Promise<CleanerPreview> {
