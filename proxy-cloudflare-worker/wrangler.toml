@@ -1,0 +1,7 @@
+name = "nebula-curseforge-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# NUNCA escribas CURSEFORGE_API_KEY aquí.
+# Configúrala como secret cifrado del Worker con:
+#   npx wrangler secret put CURSEFORGE_API_KEY
