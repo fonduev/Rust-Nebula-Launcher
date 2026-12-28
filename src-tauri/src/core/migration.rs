@@ -22,7 +22,7 @@ pub struct LauncherConfig {
     pub gpu_compat_mode: bool,
     #[serde(default = "default_mesa_driver")]
     pub mesa_driver: String,
-    #[serde(default)]
+    #[serde(default = "default_gpu_high_perf")]
     pub gpu_high_perf: bool,
     #[serde(default)]
     pub high_process_priority: bool,
@@ -41,6 +41,10 @@ fn default_mesa_driver() -> String {
     "d3d12".to_string()
 }
 
+fn default_gpu_high_perf() -> bool {
+    true
+}
+
 impl Default for LauncherConfig {
     fn default() -> Self {
         Self {
@@ -54,7 +58,7 @@ impl Default for LauncherConfig {
             multi_instance: true,
             gpu_compat_mode: false,
             mesa_driver: default_mesa_driver(),
-            gpu_high_perf: false,
+            gpu_high_perf: default_gpu_high_perf(),
             high_process_priority: false,
             discord_rpc: true,
             close_action: "ask".to_string(),
@@ -470,5 +474,36 @@ mod tests {
 
         let _ = fs::remove_dir_all(&electron_dir);
         let _ = fs::remove_dir_all(&rust_dir);
+    }
+
+    #[test]
+    fn gpu_high_perf_defaults_to_true_and_respects_explicit_false() {
+        assert!(LauncherConfig::default().gpu_high_perf);
+
+        let missing_key = r#"{
+            "ramMb": 4096,
+            "ramMinMb": 512,
+            "javaPath": "",
+            "jvmFlags": [],
+            "jvmArgsRaw": "",
+            "language": "es",
+            "multiInstance": true,
+            "gpuCompatMode": false,
+            "discordRpc": true,
+            "closeAction": "ask",
+            "closeToTray": false,
+            "autoCloseLauncher": false,
+            "autoUpdate": true,
+            "omittedPlaintextSecretsCount": 0
+        }"#;
+        let parsed_default: LauncherConfig = serde_json::from_str(missing_key).unwrap();
+        assert!(parsed_default.gpu_high_perf);
+
+        let explicit_false = missing_key.replace(
+            r#""gpuCompatMode": false,"#,
+            r#""gpuCompatMode": false, "gpuHighPerf": false,"#,
+        );
+        let parsed_false: LauncherConfig = serde_json::from_str(&explicit_false).unwrap();
+        assert!(!parsed_false.gpu_high_perf);
     }
 }

@@ -649,6 +649,8 @@ const DEFAULT_CONFIG: LauncherConfig = {
   language: "es",
   multiInstance: true,
   gpuCompatMode: false,
+  mesaDriver: "d3d12",
+  gpuHighPerf: true,
   discordRpc: true,
   closeAction: "ask",
   closeToTray: false,
@@ -1326,6 +1328,10 @@ export async function detectRenderModConflicts(
 
 export async function downloadMesa3dCompat(driver?: "d3d12" | "llvmpipe"): Promise<Mesa3dStatus> {
   return invoke<Mesa3dStatus>("download_mesa3d_compat_cmd", { driver: driver ?? null });
+}
+
+export async function disableMesa3dCompat(uninstall: boolean): Promise<Mesa3dStatus> {
+  return invoke<Mesa3dStatus>("disable_mesa3d_compat_cmd", { uninstall });
 }
 
 export async function cancelDownload(): Promise<void> {

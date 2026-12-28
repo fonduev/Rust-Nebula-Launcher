@@ -31,6 +31,7 @@ import {
 import {
   cancelMicrosoftLogin,
   checkForUpdates,
+  disableMesa3dCompat,
   downloadMesa3dCompat,
   getGpuDiagnostics,
   openExternalUrl,
@@ -178,6 +179,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setGpuMsg({
         ok: true,
         text: `Mesa3D instalado (${status.opengl32Path ?? status.installDir}) y modo compatibilidad activado (${driver}).`,
+      });
+    } catch (err) {
+      setGpuMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setGpuBusy(false);
+    }
+  };
+
+  const handleDisableMesa3d = async (uninstall: boolean) => {
+    setGpuBusy(true);
+    setGpuMsg(null);
+    try {
+      await disableMesa3dCompat(uninstall);
+      setConfigDraft((p) => ({ ...p, gpuCompatMode: false }));
+      setGpuDiag(await getGpuDiagnostics());
+      await onRefreshBootstrap();
+      setGpuMsg({
+        ok: true,
+        text: uninstall
+          ? "Mesa3D desinstalado y modo compatibilidad desactivado. El juego usará tu GPU real."
+          : "Modo compatibilidad Mesa3D desactivado. El juego volverá a usar tu GPU real (los archivos siguen en disco).",
       });
     } catch (err) {
       setGpuMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -1087,8 +1109,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-white">Compatibilidad Mesa3D</span>
-                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">
-                    {gpuDiag?.mesa3d.installed ? "Instalado" : "No descargado"}
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                      configDraft.gpuCompatMode
+                        ? "border border-amber-400/35 bg-amber-500/20 text-amber-200"
+                        : "bg-white/10 text-slate-300"
+                    }`}
+                  >
+                    {configDraft.gpuCompatMode
+                      ? `Activo · ${gpuDiag?.mesa3d.installed ? "Instalado" : "Sin DLL"}`
+                      : gpuDiag?.mesa3d.installed
+                        ? "Desactivado · Instalado"
+                        : "No descargado"}
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-slate-400">
@@ -1119,6 +1151,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <Download className="h-3.5 w-3.5" />
                   {gpuDiag?.mesa3d.installed ? "Actualizar Mesa3D" : "Descargar Mesa3D"}
                 </button>
+                {configDraft.gpuCompatMode && (
+                  <button
+                    type="button"
+                    disabled={gpuBusy}
+                    onClick={() => void handleDisableMesa3d(false)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-slate-100 hover:bg-white/15 disabled:opacity-50"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Desactivar
+                  </button>
+                )}
+                {gpuDiag?.mesa3d.installed && (
+                  <button
+                    type="button"
+                    disabled={gpuBusy}
+                    onClick={() => void handleDisableMesa3d(true)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/30 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Desinstalar
+                  </button>
+                )}
               </div>
             </div>
           </div>

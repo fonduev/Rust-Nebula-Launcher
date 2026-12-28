@@ -350,6 +350,18 @@ pub fn get_mesa3d_status(data_dir: &Path) -> Mesa3dStatus {
     }
 }
 
+pub fn remove_mesa3d_compat(data_dir: &Path) -> Result<Mesa3dStatus, String> {
+    let dir = mesa3d_dir(data_dir);
+    if dir.file_name().and_then(|n| n.to_str()) != Some("mesa3d") {
+        return Err("Ruta Mesa3D inválida; se canceló la eliminación por seguridad.".to_string());
+    }
+    if dir.exists() {
+        fs::remove_dir_all(&dir)
+            .map_err(|e| format!("No se pudo eliminar la carpeta mesa3d/: {e}"))?;
+    }
+    Ok(get_mesa3d_status(data_dir))
+}
+
 pub fn select_mesa3d_asset_url(release_json: &str) -> Result<(String, String, u64), String> {
     let rel: GitHubRelease = serde_json::from_str(release_json)
         .map_err(|e| format!("JSON inválido de Mesa3D releases/latest: {e}"))?;
@@ -529,5 +541,27 @@ mod tests {
         let cleared = set_windows_gpu_preference(dummy, false).unwrap();
         assert!(cleared.is_none());
         assert!(read_windows_gpu_preference(dummy).is_none());
+    }
+
+    #[test]
+    fn remove_mesa3d_compat_clears_mesa3d_dir() {
+        let base = std::env::temp_dir().join(format!(
+            "nebula_mesa_rm_{}",
+            uuid::Uuid::new_v4().as_simple()
+        ));
+        let dir = mesa3d_dir(&base);
+        fs::create_dir_all(&dir).unwrap();
+        let dummy_dll = dir.join("opengl32.dll");
+        fs::write(&dummy_dll, vec![0u8; 150_000]).unwrap();
+        assert!(get_mesa3d_status(&base).installed);
+
+        let after = remove_mesa3d_compat(&base).unwrap();
+        assert!(!after.installed);
+        assert!(!dir.exists());
+
+        // Idempotente si ya no existe
+        let second = remove_mesa3d_compat(&base).unwrap();
+        assert!(!second.installed);
+        let _ = fs::remove_dir_all(&base);
     }
 }

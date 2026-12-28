@@ -235,6 +235,7 @@ pub fn run() {
             commands::set_launcher_high_perf_gpu_cmd,
             commands::detect_render_mod_conflicts_cmd,
             commands::download_mesa3d_compat_cmd,
+            commands::disable_mesa3d_compat_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nebula Launcher");

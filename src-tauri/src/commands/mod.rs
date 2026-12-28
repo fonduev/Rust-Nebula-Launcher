@@ -1083,6 +1083,22 @@ pub async fn download_mesa3d_compat_cmd(
     Ok(status)
 }
 
+#[tauri::command]
+pub fn disable_mesa3d_compat_cmd(
+    uninstall: bool,
+) -> Result<crate::core::gpu_perf::Mesa3dStatus, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    let mut cfg = crate::core::migration::load_launcher_config(&data_dir);
+    cfg.gpu_compat_mode = false;
+    save_launcher_config(&data_dir, &cfg)?;
+    if uninstall {
+        crate::core::gpu_perf::remove_mesa3d_compat(&data_dir)
+    } else {
+        Ok(crate::core::gpu_perf::get_mesa3d_status(&data_dir))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
