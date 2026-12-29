@@ -2,20 +2,21 @@
 <html lang="es" data-title-key="title.index" data-desc-key="desc.index">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Nebula Launcher — Launcher de Minecraft nativo en Rust y Tauri</title>
-  <meta name="description" content="Launcher independiente de Minecraft construido en Rust y Tauri 2: arranque instantáneo, menor consumo de RAM, instancias aisladas, OAuth 2.0 + PKCE con DPAPI y código abierto.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nebula Launcher — Launcher de Minecraft nativo en Rust</title>
+  <meta name="description" content="Launcher independiente de Minecraft construido en Rust y Tauri 2: arranque rápido, menor uso de RAM, instancias aisladas y autenticación Microsoft OAuth 2.0 + PKCE con DPAPI.">
+  <meta name="theme-color" content="#090a0f">
   <link rel="canonical" href="https://nebuladevstudios.com/">
-  <meta property="og:title" content="Nebula Launcher — Native Rust &amp; Tauri Minecraft Launcher">
-  <meta property="og:description" content="Fast, isolated, open-source Minecraft launcher with browser-based Microsoft OAuth 2.0 + PKCE and Windows DPAPI encryption.">
+  <meta property="og:title" content="Nebula Launcher">
+  <meta property="og:description" content="Launcher independiente de Minecraft construido en Rust y Tauri 2. Sin anuncios, sin telemetría y con código abierto.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://nebuladevstudios.com/">
   <meta property="og:image" content="https://nebuladevstudios.com/assets/img/home-hero.webp">
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css?v=2">
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skip">Saltar al contenido</a>
@@ -24,9 +25,11 @@
     <div class="container header-inner">
       <a class="brand" href="index.html">
         <span class="brand-mark" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+          </svg>
         </span>
-        <span class="brand-name">Nebula Launcher</span>
+        <span>Nebula Launcher</span>
       </a>
 
       <nav class="nav-desktop" aria-label="Navegación principal">
@@ -38,165 +41,138 @@
 
       <div class="header-actions">
         <div class="lang-switch header-desktop-only" role="group" data-i18n-aria="nav.lang_label" aria-label="Idioma">
-          <button class="lang-btn" type="button" data-set-lang="es" aria-pressed="true">ES</button>
-          <button class="lang-btn" type="button" data-set-lang="en" aria-pressed="false">EN</button>
+          <button type="button" class="lang-btn" data-set-lang="es" aria-pressed="true">ES</button>
+          <button type="button" class="lang-btn" data-set-lang="en" aria-pressed="false">EN</button>
         </div>
-        <a class="btn btn-secondary btn-sm header-desktop-only" href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
+        <a class="btn btn-ghost btn-sm header-desktop-only" href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
         <a class="btn btn-primary btn-sm header-desktop-only" href="download.html" data-i18n="nav.download">Descargar</a>
-        <button class="menu-toggle" id="menu-toggle" type="button" data-i18n-aria="nav.menu_aria" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-nav">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="mobile-nav" data-i18n-aria="nav.menu_aria" aria-label="Abrir menú">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
         </button>
       </div>
     </div>
-    <nav class="nav-mobile" id="mobile-nav" aria-label="Navegación móvil">
-      <div class="nav-mobile-links">
+
+    <div class="nav-mobile" id="mobile-nav">
+      <nav class="nav-mobile-links" aria-label="Navegación móvil">
         <a href="index.html" aria-current="page" data-i18n="nav.home">Inicio</a>
         <a href="features.html" data-i18n="nav.features">Funciones</a>
         <a href="download.html" data-i18n="nav.download">Descargar</a>
         <a href="faq.html" data-i18n="nav.faq">FAQ</a>
-        <a href="terms.html" data-i18n="nav.terms">Términos y EULA</a>
-        <a href="privacy.html" data-i18n="nav.privacy">Privacidad</a>
-      </div>
+      </nav>
       <div class="nav-mobile-extra">
         <div class="lang-switch" role="group" data-i18n-aria="nav.lang_label" aria-label="Idioma">
-          <button class="lang-btn" type="button" data-set-lang="es" aria-pressed="true">ES</button>
-          <button class="lang-btn" type="button" data-set-lang="en" aria-pressed="false">EN</button>
+          <button type="button" class="lang-btn" data-set-lang="es" aria-pressed="true">ES</button>
+          <button type="button" class="lang-btn" data-set-lang="en" aria-pressed="false">EN</button>
         </div>
-        <a class="btn btn-secondary btn-sm" href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
+        <a class="btn btn-ghost btn-sm" href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
       </div>
-    </nav>
+    </div>
   </header>
 
   <main id="main">
-    <!-- Hero -->
     <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <span class="eyebrow" data-i18n="idx.hero.eyebrow">Rust · Tauri 2 · Windows 10/11</span>
-          <h1 data-i18n="idx.hero.h1">Un launcher de Minecraft nativo, rápido y transparente.</h1>
-          <p class="hero-lead" data-i18n="idx.hero.lead">Nebula Launcher sustituye Electron por un núcleo nativo en Rust y Tauri 2: arranque ágil, menor uso de RAM en reposo e instancias 100% aisladas que nunca tocan tu carpeta .minecraft original.</p>
-          <div class="hero-ctas">
-            <a class="btn btn-primary btn-lg" href="download.html" data-i18n="idx.hero.cta_dl">Descargar para Windows</a>
-            <a class="btn btn-secondary btn-lg" href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="idx.hero.cta_gh">Ver código en GitHub</a>
-          </div>
-          <div class="hero-note" data-i18n-html="idx.hero.note"><strong>Autenticación oficial Microsoft:</strong> requiere una cuenta Microsoft con Minecraft adquirido. El flujo OAuth 2.0 + PKCE está implementado y en espera de aprobación por parte de Mojang.</div>
+      <div class="container hero-inner">
+        <span class="pill pill-accent hero-pill" data-i18n="idx.hero.pill">Microsoft OAuth en revisión de Mojang</span>
+        <h1 data-i18n="idx.hero.h1">El launcher de Minecraft escrito en Rust.</h1>
+        <p class="hero-lead" data-i18n="idx.hero.lead">Arranque rápido, menor consumo de memoria y cada instancia aislada fuera de tu carpeta .minecraft. Sin anuncios, sin telemetría y con código abierto.</p>
+
+        <div class="hero-ctas">
+          <a class="btn btn-primary btn-lg" href="download.html" data-i18n="idx.hero.cta_dl">Descargar para Windows</a>
+          <a class="btn btn-secondary btn-lg" href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="idx.hero.cta_gh">Ver en GitHub</a>
         </div>
 
-        <div class="hero-media">
-          <figure class="shot-frame" style="margin:0;">
-            <img src="assets/img/home-hero.webp" width="1400" height="875" data-i18n-alt="idx.hero.img_alt" alt="Vista principal de Nebula Launcher con panorama de Minecraft 1.21.1, visor de skin 3D y accesos rápidos.">
-          </figure>
-          <div class="shot-caption">
-            <span data-i18n="idx.hero.cap_l">Captura real en Windows (Rust + Tauri 2)</span>
-            <span data-i18n="idx.hero.cap_r">Panorama de la versión activa</span>
+        <p class="hero-meta" data-i18n="idx.hero.meta">v0.1.1 · Windows 10/11 x64 · Open Source · SHA-256</p>
+
+        <div class="hero-stage">
+          <div class="hero-frame">
+            <img src="assets/img/home-hero.webp" width="1400" height="875" data-i18n-alt="idx.hero.img_alt" alt="Vista principal de Nebula Launcher con panorama de la instancia activa, visor 3D y accesos rápidos." fetchpriority="high">
           </div>
         </div>
+
+        <p class="hero-note" data-i18n-html="idx.hero.note"><strong>Nota de licencia:</strong> para jugar Minecraft se requiere una cuenta oficial de Microsoft con licencia adquirida. El login OAuth 2.0 + PKCE ya está implementado y espera la aprobación de Mojang.</p>
       </div>
     </section>
 
-    <!-- Pillars strip -->
-    <section class="metrics-strip">
-      <div class="container metrics-grid">
-        <div class="metric-card">
-          <div class="metric-value" data-i18n="idx.m1.v">Rust + Tauri 2</div>
-          <div class="metric-label" data-i18n="idx.m1.l">Backend nativo sin Chromium ni Node empaquetado.</div>
-        </div>
-        <div class="metric-card">
-          <div class="metric-value is-cyan" data-i18n="idx.m2.v">6 loaders</div>
-          <div class="metric-label" data-i18n="idx.m2.l">Vanilla, Fabric, Quilt, Forge, NeoForge y OptiFine.</div>
-        </div>
-        <div class="metric-card">
-          <div class="metric-value is-emerald" data-i18n="idx.m3.v">SHA-256</div>
-          <div class="metric-label" data-i18n="idx.m3.l">Descargas de Java y binarios verificadas por hash.</div>
-        </div>
-        <div class="metric-card">
-          <div class="metric-value" data-i18n="idx.m4.v">Adoptium</div>
-          <div class="metric-label" data-i18n="idx.m4.l">Detección y descarga automática de Temurin 8/17/21/25.</div>
-        </div>
-        <div class="metric-card">
-          <div class="metric-value is-cyan" data-i18n="idx.m5.v">Código abierto</div>
-          <div class="metric-label" data-i18n="idx.m5.l">Auditable y distribuido directo desde GitHub.</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Interactive Showcase -->
     <section class="section" id="showcase">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow is-cyan" data-i18n="idx.sc.eyebrow">Interfaz real</span>
-          <h2 data-i18n="idx.sc.h2">Conoce cada vista del launcher</h2>
-          <p data-i18n="idx.sc.p">Capturas obtenidas directamente de la compilación de escritorio actual en Windows.</p>
+        <div class="section-head" data-reveal>
+          <span class="section-label" data-i18n="idx.sc.label">Interfaz real</span>
+          <h2 data-i18n="idx.sc.h2">Diseñado para quitar fricción antes de jugar.</h2>
+          <p data-i18n="idx.sc.p">Capturas reales del binario compilado para Windows, sin maquetas.</p>
         </div>
 
-        <div class="showcase" data-tabs>
-          <div class="tab-list" role="tablist">
-            <button class="tab-btn" type="button" role="tab" id="tab-home" aria-selected="true" aria-controls="panel-home" data-i18n="idx.sc.t1">Inicio y panoramas</button>
-            <button class="tab-btn" type="button" role="tab" id="tab-instances" aria-selected="false" aria-controls="panel-instances" tabindex="-1" data-i18n="idx.sc.t2">Instancias y Modrinth</button>
-            <button class="tab-btn" type="button" role="tab" id="tab-wardrobe" aria-selected="false" aria-controls="panel-wardrobe" tabindex="-1" data-i18n="idx.sc.t3">Armario 3D + Editor 2D</button>
-            <button class="tab-btn" type="button" role="tab" id="tab-stats" aria-selected="false" aria-controls="panel-stats" tabindex="-1" data-i18n="idx.sc.t4">Estadísticas y diagnóstico</button>
+        <div class="showcase" data-tabs data-reveal>
+          <div class="tab-list" role="tablist" aria-label="Vistas del launcher">
+            <button type="button" class="tab-btn" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="true" tabindex="0" data-i18n="idx.sc.t1">Inicio</button>
+            <button type="button" class="tab-btn" role="tab" id="tab-instances" aria-controls="panel-instances" aria-selected="false" tabindex="-1" data-i18n="idx.sc.t2">Instancias</button>
+            <button type="button" class="tab-btn" role="tab" id="tab-wardrobe" aria-controls="panel-wardrobe" aria-selected="false" tabindex="-1" data-i18n="idx.sc.t3">Armario 3D</button>
+            <button type="button" class="tab-btn" role="tab" id="tab-stats" aria-controls="panel-stats" aria-selected="false" tabindex="-1" data-i18n="idx.sc.t4">Diagnóstico</button>
           </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-home" aria-labelledby="tab-home">
             <div class="tab-panel-shot">
-              <img src="assets/img/home-hero.webp" width="1400" height="875" alt="Nebula Launcher Home">
+              <img src="assets/img/home-hero.webp" width="1400" height="875" loading="lazy" alt="Vista Inicio de Nebula Launcher">
             </div>
             <div class="tab-panel-copy">
               <span class="pill" data-i18n="idx.sc.p1.tag">Inicio</span>
-              <h3 data-i18n="idx.sc.p1.h3">Panoramas reales por versión y acceso directo</h3>
-              <p data-i18n="idx.sc.p1.p">El fondo se adapta al panorama extraído de la versión seleccionada o al banner personalizado del modpack.</p>
-              <ul class="check-list">
-                <li data-i18n="idx.sc.p1.li1">Recomendador automático de RAM según la memoria del equipo.</li>
-                <li data-i18n-html="idx.sc.p1.li2">Accesos rápidos a Mundos, Capturas y <code>options.txt</code>.</li>
-                <li data-i18n="idx.sc.p1.li3">Visor 3D de skin en vivo con controles de animación.</li>
+              <h3 data-i18n="idx.sc.p1.h3">Panoramas reales por versión y lanzamiento limpio.</h3>
+              <p data-i18n="idx.sc.p1.p">El fondo refleja automáticamente el panorama de la versión seleccionada o el banner de tu modpack.</p>
+              <ul class="clean-list">
+                <li data-i18n="idx.sc.p1.li1">RAM recomendada según la memoria física del equipo.</li>
+                <li data-i18n="idx.sc.p1.li2">Accesos directos a Mundos, Capturas y options.txt.</li>
+                <li data-i18n="idx.sc.p1.li3">Visor de skin 3D en vivo con animaciones.</li>
               </ul>
             </div>
           </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-instances" aria-labelledby="tab-instances" hidden>
             <div class="tab-panel-shot">
-              <img src="assets/img/instances.webp" width="1400" height="875" loading="lazy" alt="Nebula Launcher Instances">
+              <img src="assets/img/instances.webp" width="1400" height="875" loading="lazy" alt="Vista Instancias de Nebula Launcher">
             </div>
             <div class="tab-panel-copy">
-              <span class="pill pill-cyan" data-i18n="idx.sc.p2.tag">Instancias</span>
-              <h3 data-i18n="idx.sc.p2.h3">Entornos 100% aislados sin tocar .minecraft</h3>
-              <p data-i18n="idx.sc.p2.p">Organiza Vanilla, Fabric, Quilt, Forge, NeoForge y OptiFine en carpetas separadas con sus propios mods y mundos.</p>
-              <ul class="check-list">
-                <li data-i18n="idx.sc.p2.li1">Explorador integrado de Modrinth con selector de versiones.</li>
-                <li data-i18n="idx.sc.p2.li2">Cuarentena de mods y exportación ZIP validada contra rutas inseguras.</li>
-                <li data-i18n="idx.sc.p2.li3">Runtime de Java configurable de forma independiente por instancia.</li>
+              <span class="pill" data-i18n="idx.sc.p2.tag">Instancias</span>
+              <h3 data-i18n="idx.sc.p2.h3">Seis loaders separados de tu .minecraft.</h3>
+              <p data-i18n="idx.sc.p2.p">Vanilla, Fabric, Quilt, Forge, NeoForge y OptiFine en carpetas independientes con mods, mundos y Java propios.</p>
+              <ul class="clean-list">
+                <li data-i18n="idx.sc.p2.li1">Búsqueda e instalación directa desde Modrinth.</li>
+                <li data-i18n="idx.sc.p2.li2">Cuarentena de mods y exportación ZIP segura.</li>
+                <li data-i18n="idx.sc.p2.li3">Selector de versión antes de instalar cada modpack.</li>
               </ul>
             </div>
           </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-wardrobe" aria-labelledby="tab-wardrobe" hidden>
             <div class="tab-panel-shot">
-              <img src="assets/img/wardrobe.webp" width="1400" height="875" loading="lazy" alt="Nebula Launcher 3D Wardrobe">
+              <img src="assets/img/wardrobe.webp" width="1400" height="875" loading="lazy" alt="Vista Armario 3D de Nebula Launcher">
             </div>
             <div class="tab-panel-copy">
-              <span class="pill pill-pink" data-i18n="idx.sc.p3.tag">Armario 3D</span>
-              <h3 data-i18n="idx.sc.p3.h3">Personalización visual y editor píxel a píxel</h3>
-              <p data-i18n="idx.sc.p3.p">Carga skins 64×64 o 64×32, combina capas de ropa en Canvas 2D y edita cada zona del cuerpo con vista previa 3D.</p>
-              <ul class="check-list">
-                <li data-i18n="idx.sc.p3.li1">Pincel, borrador, bote de relleno por zona, cuentagotas y zoom.</li>
-                <li data-i18n="idx.sc.p3.li2">Historial deshacer/rehacer y visibilidad por capa corporal.</li>
-                <li data-i18n="idx.sc.p3.li3">Subida directa al perfil oficial de Mojang con cuenta Microsoft verificada.</li>
+              <span class="pill" data-i18n="idx.sc.p3.tag">Armario 3D</span>
+              <h3 data-i18n="idx.sc.p3.h3">Compositor de capas y editor píxel a píxel.</h3>
+              <p data-i18n="idx.sc.p3.p">Carga skins 64×64 o 64×32, pinta por zona con zoom y previsualiza los cambios al instante en 3D.</p>
+              <ul class="clean-list">
+                <li data-i18n="idx.sc.p3.li1">Pincel, borrador, relleno delimitado y cuentagotas.</li>
+                <li data-i18n="idx.sc.p3.li2">Deshacer/rehacer y visibilidad por capa corporal.</li>
+                <li data-i18n="idx.sc.p3.li3">Subida al perfil de Mojang con cuenta Microsoft verificada.</li>
               </ul>
             </div>
           </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-stats" aria-labelledby="tab-stats" hidden>
             <div class="tab-panel-shot">
-              <img src="assets/img/stats.webp" width="1400" height="875" loading="lazy" alt="Nebula Launcher Stats & Diagnostics">
+              <img src="assets/img/stats.webp" width="1400" height="875" loading="lazy" alt="Vista Diagnóstico y Estadísticas de Nebula Launcher">
             </div>
             <div class="tab-panel-copy">
-              <span class="pill pill-emerald" data-i18n="idx.sc.p4.tag">Diagnóstico</span>
-              <h3 data-i18n="idx.sc.p4.h3">Métricas locales y analizador de crashes</h3>
-              <p data-i18n="idx.sc.p4.p">Revisa CPU, GPU, RAM y actividad de 7 días sin enviar telemetría ni estadísticas fuera de tu equipo.</p>
-              <ul class="check-list">
-                <li data-i18n="idx.sc.p4.li1">Clasificación de crashes (OpenGL/GPU, RAM o conflicto de mods).</li>
-                <li data-i18n-html="idx.sc.p4.li2">Limpiador con vista previa que nunca toca <code>saves/</code>, <code>mods/</code> ni <code>config/</code>.</li>
-                <li data-i18n-html="idx.sc.p4.li3">Lectura nativa de hardware en tiempo real mediante <code>sysinfo</code>.</li>
+              <span class="pill" data-i18n="idx.sc.p4.tag">Diagnóstico</span>
+              <h3 data-i18n="idx.sc.p4.h3">Hardware en vivo y limpieza segura.</h3>
+              <p data-i18n="idx.sc.p4.p">Consulta CPU, GPU, RAM e historial de 7 días sin enviar datos fuera de tu equipo.</p>
+              <ul class="clean-list">
+                <li data-i18n="idx.sc.p4.li1">Lectura nativa mediante sysinfo.</li>
+                <li data-i18n="idx.sc.p4.li2">Vista previa exacta antes de borrar temporales.</li>
+                <li data-i18n="idx.sc.p4.li3">Nunca toca saves/, mods/ ni config/.</li>
               </ul>
             </div>
           </div>
@@ -204,102 +180,184 @@
       </div>
     </section>
 
-    <!-- Microsoft OAuth Security Section -->
-    <section class="section" id="seguridad">
+    <section class="section" id="architecture">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow is-emerald" data-i18n="idx.sec.eyebrow">Seguridad y Autenticación Microsoft</span>
-          <h2 data-i18n="idx.sec.h2">OAuth 2.0 + PKCE en tu navegador y cifrado local DPAPI</h2>
-          <p data-i18n="idx.sec.p">Nebula Launcher nunca solicita ni almacena tu contraseña de Microsoft, y jamás envía tokens de Microsoft a servidores de terceros.</p>
+        <div class="section-head" data-reveal>
+          <span class="section-label" data-i18n="idx.b.label">Ingeniería</span>
+          <h2 data-i18n="idx.b.h2">Pensado como software de escritorio serio.</h2>
+          <p data-i18n="idx.b.p">Un núcleo nativo en Rust + Tauri 2 para velocidad, aislamiento y verificación real en cada paso.</p>
         </div>
 
-        <div class="oauth-flow">
-          <div class="flow-step">
-            <span class="flow-num">1</span>
-            <h3 data-i18n="idx.sec.s1.h3">Navegador del sistema</h3>
-            <p data-i18n-html="idx.sec.s1.p">Se abre la página oficial de Microsoft (<code>login.microsoftonline.com/consumers/oauth2/v2.0</code>) con reto criptográfico PKCE S256.</p>
-          </div>
-          <div class="flow-step">
-            <span class="flow-num">2</span>
-            <h3 data-i18n="idx.sec.s2.h3">Callback en loopback local</h3>
-            <p data-i18n-html="idx.sec.s2.p">Un servidor HTTP temporal en <code>localhost</code> (dual-stack IPv4/IPv6) captura el código de autorización con validación de <code>state</code>.</p>
-          </div>
-          <div class="flow-step">
-            <span class="flow-num">3</span>
-            <h3 data-i18n="idx.sec.s3.h3">Cifrado Windows DPAPI</h3>
-            <p data-i18n-html="idx.sec.s3.p">Los tokens se cifran localmente con <code>CryptProtectData</code> en <code>vault/*.dpapi</code>, vinculados únicamente a tu usuario de Windows.</p>
-          </div>
-          <div class="flow-step">
-            <span class="flow-num">4</span>
-            <h3 data-i18n="idx.sec.s4.h3">Verificación de licencia</h3>
-            <p data-i18n="idx.sec.s4.p">El juego solo se habilita en compilaciones oficiales tras verificar que la cuenta Microsoft posee Minecraft Java Edition.</p>
-          </div>
-        </div>
+        <div class="bento-grid">
+          <article class="bento-card bento-7" data-reveal>
+            <div>
+              <h3 data-i18n="idx.b1.h3">Motor nativo Rust + Tauri 2</h3>
+              <p data-i18n="idx.b1.p">Sin Chromium ni Node.js empaquetado. Usa el WebView2 de Windows para reducir peso y consumo en reposo.</p>
+            </div>
+            <div class="mini-bars" aria-label="Comparativa de tamaño del instalador">
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span data-i18n="idx.b1.lbl1">Launcher Electron típico</span>
+                  <span class="mono" data-i18n="idx.b1.val1">~95–140 MiB</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width: 100%;"></div>
+                </div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span data-i18n="idx.b1.lbl2">Nebula Launcher v0.1.1 (NSIS)</span>
+                  <span class="mono" data-i18n="idx.b1.val2">5.57 MiB</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill is-nebula" style="width: 6%;"></div>
+                </div>
+              </div>
+            </div>
+          </article>
 
-        <div class="grid-3">
-          <article class="card">
-            <div class="card-icon is-emerald">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <article class="bento-card bento-5" data-reveal>
+            <div>
+              <h3 data-i18n="idx.b2.h3">Aislamiento total de .minecraft</h3>
+              <p data-i18n="idx.b2.p">Seis loaders coexistiendo sin sobrescribir configuraciones ni mezclar librerías.</p>
             </div>
-            <h3 data-i18n="idx.sec.c1.h3">Cero contraseñas dentro del launcher</h3>
-            <p data-i18n="idx.sec.c1.p">No existen WebViews embebidas ni formularios propios para Microsoft. Toda la autenticación ocurre directamente en tu navegador habitual.</p>
+            <div class="mini-tree">
+              <div class="tree-row is-safe">
+                <span>%APPDATA%/.minecraft/</span>
+                <span class="tree-tag" data-i18n="idx.b2.t1">intacta</span>
+              </div>
+              <div class="tree-row is-inst">
+                <span>instances/fabric-1.21.1/</span>
+                <span class="tree-tag" data-i18n="idx.b2.t2">aislada</span>
+              </div>
+              <div class="tree-row is-inst">
+                <span>instances/neoforge-1.21.1/</span>
+                <span class="tree-tag" data-i18n="idx.b2.t3">aislada</span>
+              </div>
+              <div class="tree-row is-inst">
+                <span>instances/optifine-1.20.4/</span>
+                <span class="tree-tag" data-i18n="idx.b2.t4">aislada</span>
+              </div>
+            </div>
           </article>
-          <article class="card">
-            <div class="card-icon is-cyan">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+
+          <article class="bento-card bento-5" data-reveal>
+            <div>
+              <h3 data-i18n="idx.b3.h3">Java Adoptium Temurin automático</h3>
+              <p data-i18n="idx.b3.p">Detecta tus instalaciones y descarga Temurin oficial validado por SHA-256 solo cuando falta una versión.</p>
             </div>
-            <h3 data-i18n="idx.sec.c2.h3">Cero envío de tokens a terceros</h3>
-            <p data-i18n="idx.sec.c2.p">El intercambio OAuth, Xbox Live, XSTS y Minecraft Services se realiza directo desde tu PC contra los endpoints oficiales de Microsoft y Mojang.</p>
+            <div class="mini-runtimes">
+              <div class="rt-row">
+                <span class="rt-name">Temurin 8</span>
+                <span class="rt-mc">1.8 – 1.16.5</span>
+                <span class="rt-hash" data-i18n="idx.b3.ok">SHA-256 OK</span>
+              </div>
+              <div class="rt-row">
+                <span class="rt-name">Temurin 17</span>
+                <span class="rt-mc">1.17 – 1.20.4</span>
+                <span class="rt-hash" data-i18n="idx.b3.ok">SHA-256 OK</span>
+              </div>
+              <div class="rt-row">
+                <span class="rt-name">Temurin 21</span>
+                <span class="rt-mc">1.20.5 – 1.21.x</span>
+                <span class="rt-hash" data-i18n="idx.b3.ok">SHA-256 OK</span>
+              </div>
+              <div class="rt-row">
+                <span class="rt-name">Temurin 25</span>
+                <span class="rt-mc">latest</span>
+                <span class="rt-hash" data-i18n="idx.b3.ok">SHA-256 OK</span>
+              </div>
+            </div>
           </article>
-          <article class="card">
-            <div class="card-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+
+          <article class="bento-card bento-7" data-reveal>
+            <div>
+              <h3 data-i18n="idx.b4.h3">Analizador de crashes integrado</h3>
+              <p data-i18n="idx.b4.p">Inspecciona el log, hs_err_pid* y mods duplicados al cerrarse con error, sin alterar archivos por su cuenta.</p>
             </div>
-            <h3 data-i18n="idx.sec.c3.h3">Nebula Account es solo opcional</h3>
-            <p data-i18n="idx.sec.c3.p">Ofrece únicamente funciones complementarias de perfil, amigos y chat. No sustituye tu cuenta de Microsoft ni se comparte ningún token de Microsoft con Supabase.</p>
+            <div class="mini-crash">
+              <div class="crash-head">
+                <span data-i18n="idx.b4.head_l">Crash report scanner</span>
+                <span class="pill" data-i18n="idx.b4.head_r">solo diagnóstico</span>
+              </div>
+              <div class="crash-items">
+                <div class="crash-chip">
+                  <strong data-i18n="idx.b4.c1_t">OpenGL / GPU</strong>
+                  <span data-i18n="idx.b4.c1_d">Detecta fallos de driver o acceso nativo gráfico.</span>
+                </div>
+                <div class="crash-chip">
+                  <strong data-i18n="idx.b4.c2_t">Memoria RAM</strong>
+                  <span data-i18n="idx.b4.c2_d">Identifica OutOfMemoryError y heap insuficiente.</span>
+                </div>
+                <div class="crash-chip">
+                  <strong data-i18n="idx.b4.c3_t">Mods</strong>
+                  <span data-i18n="idx.b4.c3_d">Localiza mixins en conflicto o JARs duplicados.</span>
+                </div>
+              </div>
+            </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Architecture -->
-    <section class="section" id="arquitectura">
+    <section class="section" id="security">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow" data-i18n="idx.arch.eyebrow">Arquitectura</span>
-          <h2 data-i18n="idx.arch.h2">Por qué Rust + Tauri 2 en lugar de Electron</h2>
-          <p data-i18n="idx.arch.p">La versión anterior usaba Electron. Reescribir el núcleo en Rust redujo peso, consumo en reposo y mejoró el manejo seguro de archivos y credenciales.</p>
+        <div class="section-head" data-reveal>
+          <span class="section-label" data-i18n="idx.oa.label">Autenticación Microsoft</span>
+          <h2 data-i18n="idx.oa.h2">OAuth 2.0 + PKCE en tu navegador. Tokens cifrados en local.</h2>
+          <p data-i18n="idx.oa.p">Nebula Launcher nunca ve tu contraseña de Microsoft ni envía tokens de sesión a servidores propios o de terceros.</p>
         </div>
 
-        <div class="compare-grid">
-          <div class="compare-card">
-            <h3 data-i18n="idx.arch.old.h3">Anterior (Electron)</h3>
-            <ul class="compare-list">
-              <li data-i18n="idx.arch.old.li1">Empaquetaba Chromium completo y Node.js en el instalador.</li>
-              <li data-i18n="idx.arch.old.li2">Mayor uso de RAM mientras Minecraft estaba en ejecución.</li>
-              <li data-i18n="idx.arch.old.li3">Credenciales guardadas históricamente en JSON plano.</li>
-              <li data-i18n="idx.arch.old.li4">Descargas y descompresión en el proceso principal de JS.</li>
-            </ul>
-          </div>
-          <div class="compare-card is-new">
-            <h3 data-i18n="idx.arch.new.h3">Actual (Rust + Tauri 2)</h3>
-            <ul class="compare-list">
-              <li data-i18n="idx.arch.new.li1">Instalador NSIS ligero (~5–6 MiB) sobre WebView2 del sistema.</li>
-              <li data-i18n="idx.arch.new.li2">Cifrado obligatorio con Windows DPAPI y omisión de secretos planos.</li>
-              <li data-i18n="idx.arch.new.li3">Descargas concurrentes verificadas por SHA-1 / SHA-256.</li>
-              <li data-i18n-html="idx.arch.new.li4">Descompresión protegida contra <em>zip-slip</em> y rutas absolutas.</li>
-            </ul>
-          </div>
+        <div class="oauth-grid" data-reveal>
+          <article class="oauth-step">
+            <span class="oauth-num">01</span>
+            <h3 data-i18n="idx.oa.s1.h3">Iniciar sesión</h3>
+            <p data-i18n-html="idx.oa.s1.p">El usuario inicia el flujo oficial desde el launcher con reto PKCE S256 y parámetro <code>state</code>.</p>
+          </article>
+          <article class="oauth-step">
+            <span class="oauth-num">02</span>
+            <h3 data-i18n="idx.oa.s2.h3">Navegador del sistema</h3>
+            <p data-i18n-html="idx.oa.s2.p">Se abre <code>login.microsoftonline.com</code> en tu navegador habitual; nunca en una WebView embebida.</p>
+          </article>
+          <article class="oauth-step">
+            <span class="oauth-num">03</span>
+            <h3 data-i18n="idx.oa.s3.h3">Callback en localhost</h3>
+            <p data-i18n-html="idx.oa.s3.p">Un servidor loopback temporal (IPv4/IPv6) recibe el código y valida <code>state</code> antes de cerrarse.</p>
+          </article>
+          <article class="oauth-step">
+            <span class="oauth-num">04</span>
+            <h3 data-i18n="idx.oa.s4.h3">Windows DPAPI local</h3>
+            <p data-i18n-html="idx.oa.s4.p">Los tokens se cifran con <code>CryptProtectData</code> en <code>vault/*.dpapi</code> dentro de tu equipo.</p>
+          </article>
         </div>
 
-        <div class="cta-band" style="margin-top:44px;">
+        <div class="oauth-foot" data-reveal>
+          <div class="oauth-foot-item">
+            <strong data-i18n="idx.oa.f1.t">Cero contraseñas</strong>
+            <span data-i18n="idx.oa.f1.d">El launcher jamás solicita ni guarda tu contraseña de Microsoft.</span>
+          </div>
+          <div class="oauth-foot-item">
+            <strong data-i18n="idx.oa.f2.t">Cero terceros</strong>
+            <span data-i18n="idx.oa.f2.d">Los tokens solo viajan directo entre tu PC y Microsoft/Mojang.</span>
+          </div>
+          <div class="oauth-foot-item">
+            <strong data-i18n="idx.oa.f3.t">Nebula Account opcional</strong>
+            <span data-i18n="idx.oa.f3.d">Solo perfil, amigos y chat en la nube; no sustituye tu licencia.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="cta-band" data-reveal>
           <div>
-            <h2 data-i18n="idx.cta.h2">Descarga oficial y transparente</h2>
-            <p data-i18n="idx.cta.p">Instalador NSIS directo de GitHub Releases con suma SHA-256 verificable y desinstalador estándar de Windows.</p>
+            <h2 data-i18n="idx.cta.h2">Listo para probar v0.1.1 en Windows.</h2>
+            <p data-i18n="idx.cta.p">Descarga oficial desde GitHub Releases con suma SHA-256 y desinstalador estándar NSIS.</p>
           </div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;">
-            <a class="btn btn-primary btn-lg" href="download.html" data-i18n="idx.cta.btn1">Ir a descargas</a>
-            <a class="btn btn-secondary btn-lg" href="features.html" data-i18n="idx.cta.btn2">Explorar funciones</a>
+          <div class="dl-actions">
+            <a class="btn btn-primary btn-lg" href="download.html" data-i18n="idx.cta.btn1">Descargar para Windows</a>
+            <a class="btn btn-secondary btn-lg" href="features.html" data-i18n="idx.cta.btn2">Ver funciones</a>
           </div>
         </div>
       </div>
@@ -312,9 +370,11 @@
         <div>
           <a class="brand" href="index.html">
             <span class="brand-mark" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+              </svg>
             </span>
-            <span class="brand-name">Nebula Launcher</span>
+            <span>Nebula Launcher</span>
           </a>
           <p class="footer-disclaimer" data-i18n="footer.disclaimer">No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.</p>
         </div>
@@ -322,7 +382,6 @@
         <div class="footer-col">
           <h3 data-i18n="footer.col_product">Producto</h3>
           <ul class="footer-links">
-            <li><a href="index.html" data-i18n="nav.home">Inicio</a></li>
             <li><a href="features.html" data-i18n="nav.features">Funciones</a></li>
             <li><a href="download.html" data-i18n="nav.download">Descargar</a></li>
             <li><a href="faq.html" data-i18n="nav.faq">FAQ</a></li>
@@ -335,19 +394,19 @@
           <ul class="footer-links">
             <li><a href="terms.html" data-i18n="nav.terms">Términos y EULA</a></li>
             <li><a href="privacy.html" data-i18n="nav.privacy">Privacidad</a></li>
-            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener" data-i18n="footer.issues">GitHub Issues</a></li>
             <li><a href="https://www.minecraft.net/" target="_blank" rel="noopener">minecraft.net</a></li>
+            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener" data-i18n="footer.issues">GitHub Issues</a></li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom">
         <span data-i18n="footer.bottom_left">© 2026 Nebula Launcher · nebuladevstudios.com</span>
-        <span data-i18n="footer.bottom_right">Distribución directa desde GitHub Releases · Sin telemetría ni anuncios</span>
+        <span data-i18n="footer.bottom_right">GitHub Releases · Sin telemetría ni anuncios</span>
       </div>
     </div>
   </footer>
 
-  <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/main.js?v=2" defer></script>
 </body>
 </html>
