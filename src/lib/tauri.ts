@@ -650,7 +650,7 @@ const DEFAULT_CONFIG: LauncherConfig = {
   multiInstance: true,
   gpuCompatMode: false,
   mesaDriver: "d3d12",
-  gpuHighPerf: true,
+  gpuHighPerf: false,
   discordRpc: true,
   closeAction: "ask",
   closeToTray: false,

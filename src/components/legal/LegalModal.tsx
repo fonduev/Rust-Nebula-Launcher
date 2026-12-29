@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { ExternalLink, FileText, ShieldCheck, X } from "lucide-react";
-import { GITHUB_ISSUES_URL, MINECRAFT_OFFICIAL_URL } from "../../data/changelog";
+import { GITHUB_ISSUES_URL, MINECRAFT_EULA_URL, MINECRAFT_OFFICIAL_URL } from "../../data/changelog";
 import { openExternalUrl } from "../../lib/tauri";
 
 export type LegalTab = "terms" | "privacy";
@@ -108,13 +108,22 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               </p>
 
               <div className="space-y-2">
-                <h3 className="text-sm font-bold text-white">1. Uso del lanzador y tipos de cuenta</h3>
+                <h3 className="text-sm font-bold text-white">1. Licencia oficial de Minecraft, EULA y tipos de cuenta</h3>
                 <ul className="list-disc space-y-1 pl-5 text-slate-300">
                   <li>
-                    En compilaciones <strong>release</strong>, el modo offline queda bloqueado hasta verificar una cuenta Microsoft que posea Minecraft.
+                    Jugar a Minecraft requiere una <strong>licencia oficial de Minecraft</strong> vinculada a una cuenta Microsoft y cumplir el{" "}
+                    <button
+                      type="button"
+                      onClick={() => void openExternalUrl(MINECRAFT_EULA_URL)}
+                      className="inline-flex cursor-pointer items-center gap-0.5 font-medium text-violet-300 underline hover:text-violet-200"
+                    >
+                      Acuerdo de Licencia de Usuario Final (EULA)
+                      <ExternalLink className="h-3 w-3" />
+                    </button>{" "}
+                    de Mojang Studios. En compilaciones <strong>release</strong>, el modo offline queda bloqueado hasta verificar esa licencia.
                   </li>
                   <li>
-                    <strong>Nebula Account</strong> (opcional) ofrece identidad y almacenamiento de skins propias mediante Supabase; no sustituye una licencia oficial de Minecraft ni da acceso a servidores premium.
+                    <strong>Nebula Account</strong> es un perfil complementario opcional en la nube para cosméticos, sincronización de perfil, skins y funciones sociales mediante Supabase. No sustituye una licencia oficial de Minecraft ni otorga acceso a servidores oficiales o premium por sí sola.
                   </li>
                 </ul>
               </div>
@@ -156,7 +165,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               <div className="space-y-2">
                 <h3 className="text-sm font-bold text-white">1. Cuentas Nebula (Supabase)</h3>
                 <p className="text-slate-300">
-                  Solo si te registras o inicias sesión en una <strong>Nebula Account</strong>, se guardan en Supabase (proyecto configurado con únicamente la <em>publishable key</em>): tu correo electrónico, tu nombre de usuario en el juego, un UUID offline determinista y, si decides subir una skin, el archivo PNG en el bucket público <code>nebula-skins</code> junto con su modelo (<code>classic</code>/<code>slim</code>).
+                  Solo si creas o usas una <strong>Nebula Account</strong> opcional (perfil complementario en la nube para cosméticos, sincronización de perfil y funciones sociales), se guardan en Supabase (configurado únicamente con la <em>publishable key</em>): tu correo electrónico, tu nombre de usuario en el juego, un UUID determinista y, si decides subir una skin, el archivo PNG en el bucket público <code>nebula-skins</code> junto con su modelo (<code>classic</code>/<code>slim</code>).
                 </p>
               </div>
 

@@ -131,7 +131,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [javaFeedback, setJavaFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const nebulaAccount =
-    bootstrap.accounts.accounts.find((a) => a.accountType === "nebula") ?? null;
+    bootstrap.accounts.accounts.find(
+      (a) => a.id === bootstrap.accounts.activeAccountId && a.accountType === "nebula"
+    ) ?? null;
   const [nebulaUsernameDraft, setNebulaUsernameDraft] = useState(nebulaAccount?.username ?? "");
   const [savingNebulaProfile, setSavingNebulaProfile] = useState(false);
   const [nebulaProfileMsg, setNebulaProfileMsg] = useState<{ ok: boolean; text: string } | null>(
@@ -209,8 +211,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   useEffect(() => {
-    if (nebulaAccount?.username) setNebulaUsernameDraft(nebulaAccount.username);
-  }, [nebulaAccount?.username]);
+    setNebulaUsernameDraft(nebulaAccount?.username ?? "");
+    setNebulaProfileMsg(null);
+  }, [nebulaAccount?.id, nebulaAccount?.username]);
 
   const handleSaveNebulaUsername = async () => {
     if (!nebulaAccount) return;
@@ -420,7 +423,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="font-semibold">
                 {bootstrap.accounts.hasVerifiedMicrosoftOwnership
                   ? "3 modos disponibles · cuenta Microsoft con licencia Minecraft verificada"
-                  : "Selector de 3 modos activo: Premium (Microsoft), Nebula Account y Sin Premium"}
+                  : "Premium (Microsoft) requerido para jugar · Nebula Account opcional · Modo local solo pruebas"}
               </div>
               <p className="text-[11px] opacity-85">
                 Los tokens de Microsoft (<code className="font-mono">refresh_token</code>) y de Nebula Account (<code className="font-mono">access_token</code>/<code className="font-mono">refresh_token</code>) se cifran exclusivamente con Windows DPAPI (<code className="font-mono">CryptProtectData</code>) en{" "}
@@ -585,7 +588,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             ) : (
               <p className="text-[11px] text-slate-400">
-                Inicia sesión con una Nebula Account desde el selector de cuentas para editar tu username y sincronizar tu skin.
+                Selecciona o inicia sesión con una Nebula Account activa para editar su username y sincronizar su skin.
               </p>
             )}
           </div>
@@ -1034,7 +1037,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div>
                 <div className="font-semibold text-white">GPU de alto rendimiento</div>
                 <p className="mt-0.5 text-[11px] text-slate-400">
-                  Escribe <code>GpuPreference=2;</code> en <code>HKCU\Software\Microsoft\DirectX\UserGpuPreferences</code> para el launcher y Java.
+                  Desactivada por defecto: solo si activas este ajuste, escribe <code>GpuPreference=2;</code> en <code>HKCU\Software\Microsoft\DirectX\UserGpuPreferences</code> para el launcher y Java. Al apagarlo, se elimina la preferencia del launcher del Registro.
                 </p>
                 <div className="mt-1.5 font-mono text-[10px] text-sky-200">
                   Estado actual: {gpuDiag?.launcherGpuPref ?? "Por defecto de Windows"}

@@ -1,6 +1,7 @@
 import rawChangelog from "../../CHANGELOG.md?raw";
 
 export const MINECRAFT_OFFICIAL_URL = "https://www.minecraft.net/";
+export const MINECRAFT_EULA_URL = "https://www.minecraft.net/es-es/eula";
 export const GITHUB_REPO_URL = "https://github.com/fonduev/Rust-Nebula-Launcher";
 export const GITHUB_ISSUES_URL = "https://github.com/fonduev/Rust-Nebula-Launcher/issues";
 // Aún no hay invitación de servidor de Discord configurada.

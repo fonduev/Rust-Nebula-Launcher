@@ -208,7 +208,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
               <div>
                 <h2 className="font-display text-lg font-bold text-white">Premium (Microsoft)</h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                  Cuenta oficial con verificación de licencia para entrar a servidores premium.
+                  Cuenta oficial con verificación de licencia de Minecraft (sujeta al EULA de Mojang) para jugar y entrar a servidores premium.
                 </p>
               </div>
               <ul className="space-y-1.5 border-t border-white/10 pt-3 text-[11px] text-slate-400">
@@ -246,7 +246,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
 
             <h2 className="text-lg font-bold text-white">Nebula Account</h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-300/90">
-              Identidad persistente en la nube con sincronización de skins y sesión protegida por DPAPI.
+              Perfil complementario opcional en la nube para cosméticos, sincronización de perfil, skins y funciones sociales (no sustituye una licencia oficial de Minecraft).
             </p>
 
             {savedNebulaAccount && (
@@ -358,7 +358,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                       }}
                       className="cursor-pointer font-semibold text-violet-300 underline hover:text-violet-200"
                     >
-                      Términos de Servicio
+                      Términos de Servicio y EULA
                     </button>{" "}
                     y la{" "}
                     <button
@@ -459,7 +459,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
             </form>
           </section>
 
-          {/* 3. Sin Premium (Offline) */}
+          {/* 3. Modo local (solo pruebas / offline bloqueado en release sin licencia) */}
           <section className="galaxy-glass flex flex-col justify-between rounded-3xl border-sky-400/20 p-6">
             <div className="space-y-4">
               <div className="flex items-start justify-between gap-2">
@@ -467,13 +467,13 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                   <User className="h-6 w-6 text-sky-300" />
                 </div>
                 <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-2.5 py-1 text-[10px] font-semibold text-sky-200">
-                  Local · Offline
+                  Local · Pruebas
                 </span>
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">Sin Premium</h2>
+                <h2 className="text-lg font-bold text-white">Modo local</h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                  Acceso rápido con un nombre local, sin registro ni conexión externa.
+                  Perfil local solo para pruebas y desarrollo; en builds oficiales se requiere una licencia oficial de Minecraft (cuenta Microsoft).
                 </p>
               </div>
               <ul className="space-y-1.5 border-t border-white/10 pt-3 text-[11px] text-slate-400">
@@ -483,7 +483,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                 </li>
                 <li className="flex items-center gap-2">
                   <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-300/80" />
-                  <span>Ideal para mundos locales y pruebas</span>
+                  <span>Bloqueado en release sin licencia verificada</span>
                 </li>
               </ul>
             </div>
@@ -509,7 +509,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                 type="submit"
                 className="w-full cursor-pointer rounded-xl border border-sky-400/35 bg-sky-500/20 py-2.5 text-xs font-semibold text-sky-100 transition hover:bg-sky-500/30"
               >
-                Entrar sin cuenta
+                Entrar en modo local
               </button>
             </form>
           </section>

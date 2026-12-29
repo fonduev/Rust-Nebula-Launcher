@@ -157,12 +157,12 @@ export const TopNav: React.FC<TopNavProps> = ({
           title: `Nebula Account: ${activeNebulaAccount.username} · clic para cambiar cuenta`,
         }
       : {
-          label: "Sin Premium",
+          label: "Modo local",
           name: offlineUsername || "NebulaPlayer",
           dot: "bg-cyan-400",
           pill: "border-cyan-400/35 text-cyan-100 hover:border-cyan-300/65",
           tag: "text-cyan-300",
-          title: `Sin Premium (offline): ${offlineUsername || "NebulaPlayer"} · clic para cambiar cuenta`,
+          title: `Modo local (offline): ${offlineUsername || "NebulaPlayer"} · clic para cambiar cuenta`,
         };
 
   return (
