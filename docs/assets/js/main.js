@@ -231,7 +231,7 @@
       "dl.c1.li4": "Cuenta oficial de Microsoft con Minecraft adquirido.",
       "dl.c2.h3": "Verificar integridad (SHA-256)",
       "dl.c2.p": "Descarga <code>SHA256SUMS.txt</code> junto con el instalador y ejecuta en PowerShell:",
-      "dl.note": "<strong>Windows SmartScreen:</strong> al ser un proyecto independiente en fase inicial, el instalador aún no tiene firma comercial EV. Puedes auditar el código fuente y la compilación de GitHub Actions antes de ejecutarlo.",
+      "dl.note": "<strong>Windows SmartScreen y firma de código:</strong> al ser un proyecto independiente en fase inicial, el instalador puede mostrar un aviso mientras completamos la firma gratuita proporcionada por <a href=\"https://signpath.io/\" target=\"_blank\" rel=\"noopener\">SignPath.io</a> con certificado de <a href=\"https://signpath.org/\" target=\"_blank\" rel=\"noopener\">SignPath Foundation</a> (<em>&ldquo;Free code signing provided by SignPath.io, certificate by SignPath Foundation — application in progress&rdquo;</em>). Consulta nuestra <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher#code-signing-policy\" target=\"_blank\" rel=\"noopener\">Code Signing Policy</a> o audita el código y la compilación de GitHub Actions antes de ejecutarlo.",
 
       /* faq.html */
       "faq.hero.label": "Soporte",
@@ -529,7 +529,7 @@
       "dl.c1.li4": "Official Microsoft account owning Minecraft.",
       "dl.c2.h3": "Verify integrity (SHA-256)",
       "dl.c2.p": "Download <code>SHA256SUMS.txt</code> alongside the installer and run in PowerShell:",
-      "dl.note": "<strong>Windows SmartScreen:</strong> as an early independent project, the installer does not yet carry a commercial EV signing certificate. You can audit the source code and GitHub Actions build before running it.",
+      "dl.note": "<strong>Windows SmartScreen &amp; code signing:</strong> as an early independent project, the installer may show a SmartScreen warning until signing is active. Free code signing provided by <a href=\"https://signpath.io/\" target=\"_blank\" rel=\"noopener\">SignPath.io</a>, certificate by <a href=\"https://signpath.org/\" target=\"_blank\" rel=\"noopener\">SignPath Foundation</a> — application in progress. Read our <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher#code-signing-policy\" target=\"_blank\" rel=\"noopener\">Code Signing Policy</a> or audit the source code and GitHub Actions build before running it.",
 
       /* faq.html */
       "faq.hero.label": "Support",
