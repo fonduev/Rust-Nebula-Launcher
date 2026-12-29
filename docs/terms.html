@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-title-key="title.terms" data-desc-key="desc.terms">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Términos de Servicio y EULA — Nebula Launcher</title>
-  <meta name="description" content="Términos de Servicio de Nebula Launcher, referencia al Acuerdo de Licencia de Usuario Final (EULA) de Minecraft, reglas de uso de Nebula Account y aviso de no afiliación con Mojang y Microsoft.">
+  <meta name="description" content="Términos de Servicio de Nebula Launcher, referencia al EULA de Minecraft y aviso de marca de Mojang y Microsoft.">
   <link rel="canonical" href="https://nebuladevstudios.com/terms.html">
-  <meta property="og:title" content="Términos de Servicio y EULA — Nebula Launcher">
-  <meta property="og:description" content="Condiciones de uso del software Nebula Launcher y cumplimiento con el EULA de Minecraft.">
+  <meta property="og:title" content="Terms of Service &amp; EULA — Nebula Launcher">
+  <meta property="og:description" content="Terms of Service, Minecraft EULA compliance, and Mojang/Microsoft trademark notice.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://nebuladevstudios.com/terms.html">
   <meta property="og:image" content="https://nebuladevstudios.com/assets/img/home-hero.webp">
@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="assets/css/styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <a class="skip-link" href="#main" data-i18n="skip">Saltar al contenido</a>
 
   <header class="site-header">
     <div class="container header-inner">
@@ -29,26 +29,38 @@
         <span class="brand-name">Nebula Launcher</span>
       </a>
       <nav class="nav-desktop" aria-label="Navegación principal">
-        <a class="nav-link" href="index.html">Inicio</a>
-        <a class="nav-link" href="features.html">Funciones</a>
-        <a class="nav-link" href="download.html">Descargar</a>
-        <a class="nav-link" href="faq.html">FAQ</a>
+        <a class="nav-link" href="index.html" data-i18n="nav.home">Inicio</a>
+        <a class="nav-link" href="features.html" data-i18n="nav.features">Funciones</a>
+        <a class="nav-link" href="download.html" data-i18n="nav.download">Descargar</a>
+        <a class="nav-link" href="faq.html" data-i18n="nav.faq">FAQ</a>
       </nav>
       <div class="header-actions">
-        <a class="btn btn-primary btn-sm header-cta" href="download.html">Descargar</a>
-        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-nav">
+        <div class="lang-switch header-desktop-only" role="group" data-i18n-aria="nav.lang_label" aria-label="Idioma">
+          <button class="lang-btn" type="button" data-set-lang="es" aria-pressed="true">ES</button>
+          <button class="lang-btn" type="button" data-set-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <a class="btn btn-secondary btn-sm header-desktop-only" href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
+        <a class="btn btn-primary btn-sm header-desktop-only" href="download.html" data-i18n="nav.download">Descargar</a>
+        <button class="menu-toggle" id="menu-toggle" type="button" data-i18n-aria="nav.menu_aria" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-nav">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
         </button>
       </div>
     </div>
     <nav class="nav-mobile" id="mobile-nav" aria-label="Navegación móvil">
       <div class="nav-mobile-links">
-        <a href="index.html">Inicio</a>
-        <a href="features.html">Funciones</a>
-        <a href="download.html">Descargar</a>
-        <a href="faq.html">FAQ</a>
-        <a href="terms.html" aria-current="page">Términos y EULA</a>
-        <a href="privacy.html">Privacidad</a>
+        <a href="index.html" data-i18n="nav.home">Inicio</a>
+        <a href="features.html" data-i18n="nav.features">Funciones</a>
+        <a href="download.html" data-i18n="nav.download">Descargar</a>
+        <a href="faq.html" data-i18n="nav.faq">FAQ</a>
+        <a href="terms.html" aria-current="page" data-i18n="nav.terms">Términos y EULA</a>
+        <a href="privacy.html" data-i18n="nav.privacy">Privacidad</a>
+      </div>
+      <div class="nav-mobile-extra">
+        <div class="lang-switch" role="group" data-i18n-aria="nav.lang_label" aria-label="Idioma">
+          <button class="lang-btn" type="button" data-set-lang="es" aria-pressed="true">ES</button>
+          <button class="lang-btn" type="button" data-set-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="nav.github">GitHub</a>
       </div>
     </nav>
   </header>
@@ -56,68 +68,57 @@
   <main id="main">
     <section class="page-hero">
       <div class="container">
-        <span class="eyebrow is-amber">Documentación legal</span>
-        <h1>Términos de Servicio y EULA</h1>
-        <p>Última actualización: 29 de diciembre de 2026. Aplicable al software de escritorio Nebula Launcher y al sitio web nebuladevstudios.com.</p>
+        <span class="eyebrow is-amber" data-i18n="terms.hero.eyebrow">Documentación legal</span>
+        <h1 data-i18n="terms.hero.h1">Términos de Servicio y EULA</h1>
+        <p data-i18n="terms.hero.p">Última actualización: 29 de diciembre de 2026. Aplicable a Nebula Launcher y nebuladevstudios.com.</p>
       </div>
     </section>
 
     <section class="section" style="border-top:none;padding-top:44px;">
       <div class="container legal-layout">
-        <aside class="legal-toc" aria-label="Índice">
-          <h2>Contenido</h2>
+        <aside class="legal-toc">
+          <h2 data-i18n="terms.toc.title">Contenido</h2>
           <ul>
-            <li><a href="#no-afiliacion">No afiliación</a></li>
-            <li><a href="#eula">Licencia y EULA</a></li>
-            <li><a href="#cuentas">Tipos de cuenta</a></li>
-            <li><a href="#uso">Uso aceptable</a></li>
-            <li><a href="#garantias">Garantías y respaldos</a></li>
-            <li><a href="#cambios">Cambios y contacto</a></li>
+            <li><a href="#aviso" data-i18n="terms.toc.1">Aviso de marca</a></li>
+            <li><a href="#eula" data-i18n="terms.toc.2">Licencia y EULA</a></li>
+            <li><a href="#cuentas" data-i18n="terms.toc.3">Cuentas y acceso</a></li>
+            <li><a href="#uso" data-i18n="terms.toc.4">Uso aceptable</a></li>
+            <li><a href="#garantias" data-i18n="terms.toc.5">Garantías y soporte</a></li>
           </ul>
         </aside>
 
         <article class="legal-article">
-          <div class="callout" id="no-afiliacion">
-            Nebula Launcher es un proyecto independiente. <strong>No está afiliado, respaldado ni asociado con Mojang Studios ni Microsoft Corporation.</strong> Minecraft es una marca registrada de Mojang Studios. Para adquirir y jugar Minecraft de forma oficial visita <a href="https://www.minecraft.net/" target="_blank" rel="noopener">minecraft.net</a>.
-          </div>
+          <div class="callout" id="aviso" data-i18n-html="terms.callout"><strong>No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.</strong> Minecraft es una marca registrada de Mojang Studios. Para comprar el juego oficialmente visita <a href="https://www.minecraft.net/" target="_blank" rel="noopener">minecraft.net</a>.</div>
 
           <section id="eula">
-            <h2>1. Licencia oficial de Minecraft y EULA</h2>
-            <p>El uso de Nebula Launcher para ejecutar Minecraft está sujeto a que dispongas de una licencia oficial de Minecraft Java Edition y cumplas en todo momento el <a href="https://www.minecraft.net/es-es/eula" target="_blank" rel="noopener">Acuerdo de Licencia de Usuario Final (EULA)</a> de Mojang Studios y las directrices de uso comercial de Minecraft.</p>
-            <p>Nebula Launcher no distribuye archivos propietarios del juego: cuando cuentas con acceso autorizado, los descarga directamente desde los servidores oficiales de Mojang y Microsoft.</p>
+            <h2 data-i18n="terms.s1.h2">1. Licencia oficial de Minecraft y EULA</h2>
+            <p data-i18n-html="terms.s1.p1"></p>
+            <p data-i18n="terms.s1.p2"></p>
           </section>
 
           <section id="cuentas">
-            <h2>2. Cuentas Microsoft y Nebula Account</h2>
+            <h2 data-i18n="terms.s2.h2">2. Cuenta Microsoft y Nebula Account</h2>
             <ul>
-              <li><strong>Cuenta Microsoft (acceso oficial):</strong> se autentica mediante OAuth 2.0 + PKCE en el navegador del sistema y verifica la licencia de Minecraft Java Edition antes de permitir jugar en compilaciones de producción.</li>
-              <li><strong>Nebula Account (perfil complementario opcional):</strong> servicio opcional alojado en Supabase destinado a cosméticos, sincronización de perfil, skins y funciones sociales (amigos, presencia y chat). No sustituye una licencia oficial de Minecraft ni habilita acceso a servidores oficiales por sí sola.</li>
-              <li><strong>Cifrado local:</strong> los tokens de sesión se almacenan exclusivamente cifrados mediante Windows DPAPI (<code>vault/*.dpapi</code>) en tu equipo.</li>
+              <li data-i18n-html="terms.s2.li1"></li>
+              <li data-i18n-html="terms.s2.li2"></li>
             </ul>
           </section>
 
           <section id="uso">
-            <h2>3. Uso aceptable</h2>
-            <p>Al utilizar Nebula Launcher o una Nebula Account, te comprometes a no:</p>
+            <h2 data-i18n="terms.s3.h2">3. Uso aceptable</h2>
+            <p data-i18n="terms.s3.p"></p>
             <ul>
-              <li>Suplantar la identidad de otros jugadores o intentar eludir controles de licencia o autenticación.</li>
-              <li>Abusar de los servicios externos con los que interactúa el launcher (Supabase, Modrinth, GitHub, <code>bytebin.lucko.me</code> o <code>catbox.moe</code>).</li>
-              <li>Subir o distribuir malware, archivos ejecutables maliciosos, contenido ilegal o skins/mensajes ofensivos o que infrinjan derechos de terceros.</li>
-              <li>Realizar ingeniería inversa o ataques contra la infraestructura de terceros o la API de Nebula Account.</li>
+              <li data-i18n="terms.s3.li1"></li>
+              <li data-i18n-html="terms.s3.li2"></li>
+              <li data-i18n="terms.s3.li3"></li>
             </ul>
-            <p>Las cuentas Nebula que incumplan estas normas o hagan un uso abusivo del almacenamiento o chat podrán ser suspendidas o eliminadas.</p>
+            <p data-i18n="terms.s3.p2"></p>
           </section>
 
           <section id="garantias">
-            <h2>4. Garantías, modificaciones y copias de seguridad</h2>
-            <p>Nebula Launcher se proporciona &ldquo;tal cual&rdquo;, sin garantías explícitas ni implícitas de funcionamiento ininterrumpido o compatibilidad con todos los mods de terceros.</p>
-            <p>Los mods, shaders y paquetes de recursos de terceros tienen sus propias licencias y autores. Eres responsable de realizar copias de seguridad de tus mundos y configuraciones antes de instalar nuevos mods o cambiar de versión. El launcher nunca modifica preferencias del Registro de Windows sin tu activación explícita en Ajustes.</p>
-          </section>
-
-          <section id="cambios">
-            <h2>5. Actualizaciones de estos términos y contacto</h2>
-            <p>Estos términos pueden actualizarse cuando se incorporen nuevas funciones o finalicen revisiones externas (por ejemplo, la aprobación de Microsoft OAuth por parte de Mojang). La fecha de la última revisión aparece siempre en la cabecera de esta página.</p>
-            <p>Para reportar un problema legal, de seguridad o de uso indebido, abre un reporte en <a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener">GitHub Issues</a>.</p>
+            <h2 data-i18n="terms.s4.h2">4. Garantías, sistema y copias de seguridad</h2>
+            <p data-i18n-html="terms.s4.p1"></p>
+            <p data-i18n-html="terms.s4.p2"></p>
           </section>
         </article>
       </div>
@@ -134,82 +135,34 @@
             </span>
             <span class="brand-name">Nebula Launcher</span>
           </a>
-          <p class="footer-disclaimer">
-            Nebula Launcher es un proyecto independiente. No está afiliado, respaldado ni asociado con Mojang Studios ni Microsoft Corporation. Minecraft es una marca registrada de Mojang Studios.
-          </p>
+          <p class="footer-disclaimer" data-i18n="footer.disclaimer">No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.</p>
         </div>
         <div class="footer-col">
-          <h3>Producto</h3>
+          <h3 data-i18n="footer.col_product">Producto</h3>
           <ul class="footer-links">
-            <li><a href="index.html">Inicio</a></li>
-            <li><a href="features.html">Funciones</a></li>
-            <li><a href="download.html">Descargar</a></li>
-            <li><a href="faq.html">FAQ</a></li>
-            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener">Código fuente</a></li>
+            <li><a href="index.html" data-i18n="nav.home">Inicio</a></li>
+            <li><a href="features.html" data-i18n="nav.features">Funciones</a></li>
+            <li><a href="download.html" data-i18n="nav.download">Descargar</a></li>
+            <li><a href="faq.html" data-i18n="nav.faq">FAQ</a></li>
+            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="footer.source">Código fuente</a></li>
           </ul>
         </div>
         <div class="footer-col">
-          <h3>Legal y soporte</h3>
+          <h3 data-i18n="footer.col_legal">Legal y soporte</h3>
           <ul class="footer-links">
-            <li><a href="terms.html">Términos y EULA</a></li>
-            <li><a href="privacy.html">Privacidad</a></li>
-            <li><button class="footer-link-btn" type="button" data-open-cookie-prefs>Preferencias de cookies</button></li>
-            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener">GitHub Issues</a></li>
+            <li><a href="terms.html" data-i18n="nav.terms">Términos y EULA</a></li>
+            <li><a href="privacy.html" data-i18n="nav.privacy">Privacidad</a></li>
+            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener" data-i18n="footer.issues">GitHub Issues</a></li>
             <li><a href="https://www.minecraft.net/" target="_blank" rel="noopener">minecraft.net</a></li>
           </ul>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>© 2026 Nebula Launcher · nebuladevstudios.com</span>
-        <span>Distribución directa desde GitHub Releases · Sin telemetría de juego</span>
+        <span data-i18n="footer.bottom_left">© 2026 Nebula Launcher · nebuladevstudios.com</span>
+        <span data-i18n="footer.bottom_right">Distribución directa desde GitHub Releases · Sin telemetría ni anuncios</span>
       </div>
     </div>
   </footer>
-
-  <aside class="cookie-banner" id="cookie-banner" role="region" aria-label="Preferencias de cookies" hidden>
-    <div class="cookie-banner-copy">
-      <h2>Tu privacidad primero</h2>
-      <p>Este sitio solo utiliza almacenamiento local esencial para recordar tus preferencias. No cargamos cookies de analítica ni publicidad sin tu consentimiento explícito. <a href="privacy.html#cookies">Más información</a>.</p>
-    </div>
-    <div class="cookie-banner-actions">
-      <button class="btn btn-ghost btn-sm" type="button" data-cookie-action="prefs">Preferencias</button>
-      <button class="btn btn-secondary btn-sm" type="button" data-cookie-action="reject">Rechazar</button>
-      <button class="btn btn-primary btn-sm" type="button" data-cookie-action="accept">Aceptar</button>
-    </div>
-  </aside>
-
-  <div class="cookie-modal-backdrop" id="cookie-modal" role="dialog" aria-modal="true" aria-labelledby="cookie-modal-title" hidden>
-    <div class="cookie-modal">
-      <h2 id="cookie-modal-title">Preferencias de cookies</h2>
-      <p>Puedes elegir qué categorías autorizas. Actualmente el sitio no carga rastreadores ni anuncios; estas preferencias preparan el cumplimiento con Google Consent Mode v2.</p>
-      <div class="cookie-group">
-        <div>
-          <h3>Esenciales (siempre activas)</h3>
-          <p>Necesarias para guardar tu elección de privacidad en <code>localStorage</code> y recordar el estado de la interfaz.</p>
-        </div>
-        <input class="cookie-switch" type="checkbox" checked disabled aria-label="Cookies esenciales siempre activas">
-      </div>
-      <div class="cookie-group">
-        <div>
-          <h3>Analítica</h3>
-          <p>Medición agregada opcional para mejorar el rendimiento y la documentación del sitio (<code>analytics_storage</code>).</p>
-        </div>
-        <input class="cookie-switch" id="cookie-analytics" type="checkbox" aria-label="Permitir analítica">
-      </div>
-      <div class="cookie-group">
-        <div>
-          <h3>Publicidad</h3>
-          <p>Preferencias de anuncios opcionales en caso de habilitarse en el futuro (<code>ad_storage</code>, <code>ad_user_data</code>, <code>ad_personalization</code>).</p>
-        </div>
-        <input class="cookie-switch" id="cookie-ads" type="checkbox" aria-label="Permitir publicidad">
-      </div>
-      <div class="cookie-modal-actions">
-        <button class="btn btn-ghost btn-sm" type="button" data-cookie-action="close">Cancelar</button>
-        <button class="btn btn-secondary btn-sm" type="button" data-cookie-action="reject">Rechazar todo</button>
-        <button class="btn btn-primary btn-sm" type="button" data-cookie-action="save">Guardar preferencias</button>
-      </div>
-    </div>
-  </div>
 
   <script src="assets/js/main.js" defer></script>
 </body>
