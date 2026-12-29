@@ -1,13 +1,14 @@
 # Changelog — Nebula Launcher (Rust)
 
-## Sin publicar (próximo release)
+## v0.1.1 — 2026-12-29
 
-- Seguridad: restaurado el bloqueo del modo offline en compilaciones release sin cuenta Microsoft verificada (`launch_game_flow` + test de regresión).
-- Interfaz: pantalla de acceso (`AccountGateView`) ahora es standalone sin barra de navegación superior y con controles de ventana propios.
-- Interfaz: navegación reorganizada en clusters **Jugar** y **Comunidad** con **Ajustes** aislado, indicador único de cuenta en `TopNav`, diagnóstico del sistema movido a Ajustes y alcance explícito de **Servidores por instancia**.
-- Interfaz: corregido el badge `RUST · RELEASE` (`whitespace-nowrap`) y el campo `Flags JVM adicionales` ahora es multilínea sin recorte.
-- Cuentas Nebula: integración con Supabase Auth, `nebula_profiles` (clave `user_id`, UUID offline estable y soporte retrocompatible `skin_model`), subida de skin a Storage `nebula-skins` e inyección de `nebula-skin-agent.jar` únicamente para cuentas Nebula.
-- Confianza y legal: aviso de no afiliación con Mojang/Microsoft, modal de Términos de Servicio y Política de Privacidad, aceptación obligatoria en el registro de Nebula Account, enlace a Reportar un problema (GitHub Issues) y registro de cambios.
+- Cumplimiento Mojang: en compilaciones **release**, `launch_game_flow` ahora exige una cuenta Microsoft verificada con licencia de Minecraft tanto para modo local como para Nebula Account (con tests de regresión).
+- Cumplimiento y textos legales: aviso oficial de marca en `LegalModal`, `AccountGateView` y `SettingsView`, referencia explícita al EULA de Minecraft y aclaración de que Nebula Account es un perfil complementario opcional.
+- Ajustes y GPU: `gpu_high_perf` pasa a `false` por defecto (consentimiento explícito antes de escribir en `DirectX\UserGpuPreferences`), nota explicativa junto al toggle y controles **Desactivar / Desinstalar** para Mesa3D.
+- Corrección: el panel **Perfil de Nebula Account** ahora muestra y edita la cuenta Nebula activa según `activeAccountId`.
+- Auth Microsoft: corregidos los endpoints OAuth a `/consumers/oauth2/v2.0/*` y servidor loopback dual-stack (`127.0.0.1` + `::1`) resistente a conexiones vacías o rutas no-OAuth.
+- Interfaz y Social: rediseño cálido redondeado (`Space Grotesk`, grano sutil, constelaciones), pantalla de acceso standalone, Social conectado a Supabase Realtime con RLS y enlaces externos verificados con `tauri-plugin-opener`.
+- Web pública: sitio multipágina bilingüe ES/EN en `docs/` (`nebuladevstudios.com`) sin anuncios, sin analítica y sin cookies de rastreo.
 
 ## v0.1.0 — 2026-12-26
 

@@ -93,9 +93,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           {tab === "terms" ? (
             <>
               <p className="rounded-xl border border-amber-400/25 bg-amber-500/10 p-3 text-amber-100">
-                Nebula Launcher es un proyecto independiente y{" "}
-                <strong>no está afiliado, respaldado ni asociado con Mojang Studios ni Microsoft Corporation</strong>.
-                Minecraft es marca registrada de Mojang Studios. Para jugar de forma oficial, compra el juego en{" "}
+                <strong>No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.</strong>{" "}
+                Para jugar de forma oficial, adquiere el juego en{" "}
                 <button
                   type="button"
                   onClick={() => void openExternalUrl(MINECRAFT_OFFICIAL_URL)}

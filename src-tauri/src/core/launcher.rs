@@ -161,17 +161,30 @@ pub fn ensure_offline_account_allowed_with_ownership(
     validate_offline_username(username)
 }
 
+pub fn ensure_nebula_launch_allowed_with_ownership(
+    account_id: &str,
+    has_verified_minecraft_ownership: bool,
+) -> Result<String, String> {
+    let is_release_build = !cfg!(debug_assertions);
+    if !has_verified_minecraft_ownership && is_release_build {
+        return Err(
+            "Para lanzar Minecraft en compilaciones release necesitas una cuenta Microsoft verificada con licencia de Minecraft. Nebula Account es un perfil complementario opcional."
+                .to_string(),
+        );
+    }
+    if account_id.trim().is_empty() {
+        return Err("Falta account_id de Nebula Account.".to_string());
+    }
+    Ok(account_id.to_string())
+}
+
 pub fn ensure_launch_account_allowed(account: &LaunchAccount) -> Result<String, String> {
     match account {
         LaunchAccount::Offline { username } => {
             ensure_offline_account_allowed_with_ownership(username, false)
         }
         LaunchAccount::Nebula { account_id } => {
-            if account_id.trim().is_empty() {
-                Err("Falta account_id de Nebula Account.".to_string())
-            } else {
-                Ok(account_id.clone())
-            }
+            ensure_nebula_launch_allowed_with_ownership(account_id, false)
         }
         LaunchAccount::Microsoft { account_id } => Ok(account_id.clone()),
     }
@@ -511,7 +524,9 @@ pub async fn launch_game_flow(
             }
         }
         LaunchAccount::Nebula { account_id } => {
-            let profile = resolve_nebula_launch_profile(&data_dir, account_id).await?;
+            let valid_account_id =
+                ensure_nebula_launch_allowed_with_ownership(account_id, has_verified_mc)?;
+            let profile = resolve_nebula_launch_profile(&data_dir, &valid_account_id).await?;
             let uuid_hex: String = profile
                 .offline_uuid
                 .chars()
@@ -1233,11 +1248,20 @@ mod tests {
         let nebula = LaunchAccount::Nebula {
             account_id: "nebula-123".to_string(),
         };
-        assert!(ensure_launch_account_allowed(&nebula).is_ok());
+        let nebula_res = ensure_launch_account_allowed(&nebula);
+        if cfg!(debug_assertions) {
+            assert!(nebula_res.is_ok(), "nebula-only launch may be allowed in debug builds");
+        } else {
+            assert!(
+                nebula_res.is_err(),
+                "nebula-only launch MUST be blocked in release builds without verified Microsoft ownership"
+            );
+        }
         assert!(ensure_launch_account_allowed(&LaunchAccount::Nebula {
             account_id: "".to_string()
         })
         .is_err());
+        assert!(ensure_nebula_launch_allowed_with_ownership("nebula-123", true).is_ok());
     }
 
     #[test]
@@ -1253,8 +1277,13 @@ mod tests {
         let nebula_start = flow_src[offline_start..]
             .find("LaunchAccount::Nebula")
             .expect("LaunchAccount::Nebula arm must follow Offline arm");
+        let ms_start = flow_src[offline_start + nebula_start..]
+            .find("LaunchAccount::Microsoft")
+            .expect("LaunchAccount::Microsoft arm must follow Nebula arm");
         let header_slice = &flow_src[..offline_start];
         let offline_arm = &flow_src[offline_start..offline_start + nebula_start];
+        let nebula_arm =
+            &flow_src[offline_start + nebula_start..offline_start + nebula_start + ms_start];
 
         assert!(
             header_slice.contains("has_verified_minecraft_account(&accounts_store)"),
@@ -1268,14 +1297,22 @@ mod tests {
             !offline_arm.contains("validate_offline_username("),
             "launch_game_flow Offline arm must not bypass release gate with bare validate_offline_username"
         );
+        assert!(
+            nebula_arm.contains("ensure_nebula_launch_allowed_with_ownership(account_id, has_verified_mc)"),
+            "launch_game_flow Nebula arm must enforce verified Microsoft license in release"
+        );
 
         let blocked = ensure_offline_account_allowed_with_ownership("NebulaTester", false);
+        let nebula_blocked = ensure_nebula_launch_allowed_with_ownership("nebula-123", false);
         if cfg!(debug_assertions) {
             assert!(blocked.is_ok());
+            assert!(nebula_blocked.is_ok());
         } else {
             assert!(blocked.is_err(), "unverified offline must fail in release");
+            assert!(nebula_blocked.is_err(), "nebula-only without Microsoft must fail in release");
         }
         assert!(ensure_offline_account_allowed_with_ownership("NebulaTester", true).is_ok());
+        assert!(ensure_nebula_launch_allowed_with_ownership("nebula-123", true).is_ok());
     }
 
     #[test]

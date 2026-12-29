@@ -1537,7 +1537,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-medium text-slate-300">Nebula Launcher v{bootstrap.appVersion}</span>
             <span className="text-slate-600">·</span>
-            <span>No afiliado con Mojang ni Microsoft.</span>
+            <span>No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.</span>
             <button
               type="button"
               onClick={() => void openExternalUrl(MINECRAFT_OFFICIAL_URL)}

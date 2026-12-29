@@ -1,7 +1,7 @@
 {
   "name": "nebula-launcher-rust",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Nebula Launcher (Rust + Tauri 2 + React + Tailwind + skinview3d)",
   "type": "module",
   "scripts": {

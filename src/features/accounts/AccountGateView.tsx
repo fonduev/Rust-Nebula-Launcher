@@ -517,7 +517,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
 
         {/* Aviso legal al pie */}
         <footer className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[11px] text-slate-400/85">
-          <span>No afiliado con Mojang Studios ni Microsoft Corporation.</span>
+          <span>No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.</span>
           <span className="text-slate-600">·</span>
           <button
             type="button"
