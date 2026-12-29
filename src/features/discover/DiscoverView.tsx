@@ -300,7 +300,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
           <div>
             <h1 className="font-display text-lg font-bold text-white">
-              Explorar Modrinth, CurseForge (Contrato Proxy) y Share Codes
+              Explorar Modrinth, CurseForge y Share Codes
             </h1>
             <p className="text-[11px] text-slate-400">
               Instancia destino:{" "}

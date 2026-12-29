@@ -49,7 +49,7 @@
 
       /* index.html */
       "idx.hero.pill": "Microsoft OAuth en revisión de Mojang",
-      "idx.hero.h1": "El launcher de Minecraft escrito en Rust.",
+      "idx.hero.h1": "Un launcher independiente para Minecraft, escrito en Rust.",
       "idx.hero.lead": "Arranque rápido, menor consumo de memoria y cada instancia aislada fuera de tu carpeta .minecraft. Sin anuncios, sin telemetría y con código abierto.",
       "idx.hero.cta_dl": "Descargar para Windows",
       "idx.hero.cta_gh": "Ver en GitHub",
@@ -347,7 +347,7 @@
 
       /* index.html */
       "idx.hero.pill": "Microsoft OAuth pending Mojang review",
-      "idx.hero.h1": "The Minecraft launcher written in Rust.",
+      "idx.hero.h1": "An independent Minecraft launcher, written in Rust.",
       "idx.hero.lead": "Fast startup, lower memory usage, and every instance isolated outside your .minecraft folder. No ads, no telemetry, and open source.",
       "idx.hero.cta_dl": "Download for Windows",
       "idx.hero.cta_gh": "View on GitHub",

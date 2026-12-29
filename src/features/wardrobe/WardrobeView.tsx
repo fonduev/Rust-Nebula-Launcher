@@ -386,7 +386,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
         />
       </section>
 
-      {/* Derecha: Editor, Ladrón de skins, Compositor de ropa y Subida */}
+      {/* Derecha: Editor, Búsqueda de skins, Compositor de ropa y Subida */}
       <section className="galaxy-glass hud-edge-pink galaxy-scrollbar flex flex-col gap-4 overflow-y-auto rounded-2xl p-5 lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2.5">
@@ -396,7 +396,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
             <div>
               <h1 className="font-display text-lg font-bold text-white">Armario 3D y Compositor de Skins</h1>
               <p className="text-[11px] text-slate-400">
-                Editor PNG (64×64 / 64×32), Ladrón Mojang y prendas desde <code>clothing/catalog.json</code>
+                Editor PNG (64×64 / 64×32), búsqueda de skins y prendas desde <code>clothing/catalog.json</code>
               </p>
             </div>
           </div>
@@ -439,7 +439,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
           </div>
         )}
 
-        {/* 1. Carga local + 2. Ladrón de skins */}
+        {/* 1. Carga local + 2. Buscar skin por usuario */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs">
             <div className="font-display text-sm font-semibold text-white">1. Cargar skin PNG local</div>
@@ -462,7 +462,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
           </div>
 
           <div className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs">
-            <div className="font-display text-sm font-semibold text-white">2. Ladrón de skins (Mojang)</div>
+            <div className="font-display text-sm font-semibold text-white">2. Buscar skin por usuario</div>
             <p className="text-[11px] text-slate-400">
               Username o UUID. Vacío usa ejemplo offline/dev (<code>{EXAMPLE_UUID.slice(0, 8)}…</code>).
             </p>
