@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Funciones — Nebula Launcher</title>
+  <meta name="description" content="Descubre todas las funciones de Nebula Launcher: gestor de instancias para 6 loaders, explorador de Modrinth, armario 3D, editor de skins 2D, servidores con ping SLP, diagnóstico de crashes y estadísticas.">
+  <link rel="canonical" href="https://nebuladevstudios.com/features.html">
+  <meta property="og:title" content="Funciones — Nebula Launcher">
+  <meta property="og:description" content="Desglose técnico y visual de cada módulo integrado en Nebula Launcher (Rust + Tauri 2).">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nebuladevstudios.com/features.html">
+  <meta property="og:image" content="https://nebuladevstudios.com/assets/img/instances.webp">
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+        </span>
+        <span class="brand-name">Nebula Launcher</span>
+      </a>
+      <nav class="nav-desktop" aria-label="Navegación principal">
+        <a class="nav-link" href="index.html">Inicio</a>
+        <a class="nav-link" href="features.html" aria-current="page">Funciones</a>
+        <a class="nav-link" href="download.html">Descargar</a>
+        <a class="nav-link" href="faq.html">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <a class="btn btn-primary btn-sm header-cta" href="download.html">Descargar</a>
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-nav">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="nav-mobile" id="mobile-nav" aria-label="Navegación móvil">
+      <div class="nav-mobile-links">
+        <a href="index.html">Inicio</a>
+        <a href="features.html" aria-current="page">Funciones</a>
+        <a href="download.html">Descargar</a>
+        <a href="faq.html">FAQ</a>
+        <a href="terms.html">Términos y EULA</a>
+        <a href="privacy.html">Privacidad</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow is-cyan">Módulos integrados</span>
+        <h1>Todo lo que necesitas para gestionar Minecraft con orden.</h1>
+        <p>Cada herramienta corre de forma aislada sobre tus instancias locales, escrita en Rust para ofrecer respuestas rápidas y validación estricta de archivos y rutas.</p>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:20px;border-top:none;">
+      <div class="container">
+        <article class="feature-row">
+          <div class="feature-row-copy">
+            <span class="pill">Instancias y Loaders</span>
+            <h2 style="margin-top:12px;">6 loaders soportados con aislamiento total</h2>
+            <p>Crea perfiles independientes para <strong>Vanilla, Fabric, Quilt, Forge, NeoForge y OptiFine</strong>. Ninguna instancia sobrescribe tu carpeta <code>.minecraft</code> original ni mezcla mods de versiones distintas.</p>
+            <ul class="check-list">
+              <li>Personalización de icono, banner y descripción por instancia.</li>
+              <li>Cuarentena de mods (<code>mods/.quarantine/</code>) para probar cambios sin borrar nada.</li>
+              <li>Pack de rendimiento opcional (Sodium, Lithium, FerriteCore y EntityCulling) en instancias Fabric.</li>
+              <li>Exportación ZIP segura y validación contra rutas maliciosas (<em>zip-slip</em>).</li>
+            </ul>
+          </div>
+          <div class="feature-row-media shot-frame">
+            <img src="assets/img/instances.webp" width="1400" height="875" loading="lazy" alt="Grilla de instancias y loaders en Nebula Launcher.">
+          </div>
+        </article>
+
+        <article class="feature-row is-reversed">
+          <div class="feature-row-copy">
+            <span class="pill pill-cyan">Explorar</span>
+            <h2 style="margin-top:12px;">Buscador directo de Modrinth con selector de versiones</h2>
+            <p>Explora modpacks, mods, paquetes de recursos y shaders filtrando por versión de Minecraft y loader, eligiendo exactamente qué release instalar antes de descargar.</p>
+            <ul class="check-list">
+              <li>Control de cancelación para abortar descargas en progreso.</li>
+              <li>Verificación de hashes de integridad y rutas seguras en archivos <code>.mrpack</code>.</li>
+              <li>Importación de paquetes locales <code>.mrpack</code> y <code>.zip</code> con validación estricta.</li>
+              <li>Arquitectura preparada para proxy propio de CurseForge sin exponer claves API en el cliente.</li>
+            </ul>
+          </div>
+          <div class="feature-row-media shot-frame">
+            <img src="assets/img/discover.webp" width="1400" height="875" loading="lazy" alt="Buscador de modpacks y mods en Modrinth dentro de Nebula Launcher.">
+          </div>
+        </article>
+
+        <article class="feature-row">
+          <div class="feature-row-copy">
+            <span class="pill pill-pink">Armario 3D</span>
+            <h2 style="margin-top:12px;">Visor 3D, compositor de ropa y taller píxel a píxel</h2>
+            <p>Trabaja sobre skins modernas 64×64 o clásicas 64×32 con vista 3D interactiva al instante. Arrastra un archivo PNG, consulta una skin pública de Mojang o edita píxel a píxel sin salir del launcher.</p>
+            <ul class="check-list">
+              <li>Pincel (1 px / 2 px), borrador, bote de relleno limitado por zona, cuentagotas y selector de color.</li>
+              <li>Zoom multi-nivel y toggle de visibilidad para cabeza, torso, brazos, piernas y overlay.</li>
+              <li>Historial de deshacer/rehacer (<code>Ctrl+Z</code> / <code>Ctrl+Y</code>) de al menos 20 pasos.</li>
+              <li>Integración opcional con Nebula Account (nube) y endpoint oficial de Mojang para cuentas Microsoft verificadas.</li>
+            </ul>
+          </div>
+          <div class="feature-row-media shot-frame">
+            <img src="assets/img/wardrobe.webp" width="1400" height="875" loading="lazy" alt="Armario 3D y compositor de prendas de Nebula Launcher.">
+          </div>
+        </article>
+
+        <article class="feature-row is-reversed">
+          <div class="feature-row-copy">
+            <span class="pill pill-emerald">Mundos, Capturas y Servidores</span>
+            <h2 style="margin-top:12px;">Gestión NBT de <code>servers.dat</code> y conexión directa</h2>
+            <p>Administra mundos, backups ZIP, opciones de rendimiento en <code>options.txt</code>, galería de capturas y la lista de servidores de cada instancia desde un solo lugar.</p>
+            <ul class="check-list">
+              <li>Lectura y escritura atómica NBT de <code>servers.dat</code> preservando icono, <code>hidden</code> y <code>acceptTextures</code>.</li>
+              <li>Ping SLP sobre TCP para consultar estado, jugadores y versión real del servidor.</li>
+              <li>Galería con búsqueda multi-instancia, lightbox con zoom/pan/rotación y copia al portapapeles.</li>
+              <li>Lectura segura de <code>level.dat</code> con copias de seguridad completas de mundos.</li>
+            </ul>
+          </div>
+          <div class="feature-row-media shot-frame">
+            <img src="assets/img/servers.webp" width="1400" height="875" loading="lazy" alt="Gestor de servidores por instancia con ping SLP en Nebula Launcher.">
+          </div>
+        </article>
+
+        <article class="feature-row">
+          <div class="feature-row-copy">
+            <span class="pill pill-cyan">Estadísticas y Limpiador</span>
+            <h2 style="margin-top:12px;">Hardware en vivo, historial de 7 días y limpieza protegida</h2>
+            <p>Visualiza el rendimiento de tu equipo y el tiempo dedicado a cada instancia sin enviar métricas ni telemetría a servidores externos.</p>
+            <ul class="check-list">
+              <li>Lectura nativa de CPU, GPU, memoria RAM y uptime con <code>sysinfo</code>.</li>
+              <li>Analizador de espacio en disco por instancia y registro local en <code>stats.json</code>.</li>
+              <li>Limpiador con vista previa exacta antes de borrar temporales o cachés.</li>
+              <li>Bloqueo por código que impide tocar <code>saves/</code>, <code>mods/</code> o <code>config/</code>.</li>
+            </ul>
+          </div>
+          <div class="feature-row-media shot-frame">
+            <img src="assets/img/stats.webp" width="1400" height="875" loading="lazy" alt="Panel de estadísticas y diagnóstico de hardware en Nebula Launcher.">
+          </div>
+        </article>
+
+        <article class="feature-row is-reversed">
+          <div class="feature-row-copy">
+            <span class="pill pill-amber">Transparencia y Control</span>
+            <h2 style="margin-top:12px;">Ajustes explícitos de GPU, Java y privacidad</h2>
+            <p>Ninguna preferencia avanzada del sistema se altera sin tu consentimiento. Puedes elegir qué Java usar por instancia, activar o desactivar ajustes de GPU y desinstalar cualquier componente opcional.</p>
+            <ul class="check-list">
+              <li>Preferencia GPU de alto rendimiento en Registro desactivada por defecto (opt-in explícito).</li>
+              <li>Compatibilidad Mesa3D opcional con botones para desactivar o desinstalar por completo.</li>
+              <li>Presets JVM de un clic (Aikar's Flags, ZGC, Reset) y comando wrapper opcional.</li>
+              <li>Modo rendimiento para desactivar el fondo animado de Canvas en equipos modestos.</li>
+            </ul>
+          </div>
+          <div class="feature-row-media shot-frame">
+            <img src="assets/img/settings.webp" width="1400" height="875" loading="lazy" alt="Vista de Ajustes con controles explícitos de GPU, Java y soporte en Nebula Launcher.">
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Más utilidades incluidas</span>
+          <h2>Detalles pensados para el día a día</h2>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <h3>Analizador de crashes</h3>
+            <p>Detecta automáticamente errores de OpenGL/GPU, falta de RAM (<code>OutOfMemoryError</code>) y conflictos o duplicados entre mods, mostrando el fragmento exacto del log.</p>
+          </article>
+          <article class="card">
+            <h3>Social en tiempo real</h3>
+            <p>Con una Nebula Account opcional puedes añadir amigos por nombre de usuario, ver presencia en línea y chatear en vivo sobre Supabase Realtime con políticas RLS.</p>
+          </article>
+          <article class="card">
+            <h3>Bandeja e instancia única</h3>
+            <p>Evita abrir ventanas duplicadas enfocando la existente, soporta <code>--launch-instance</code> y pregunta si prefieres minimizar a la bandeja o cerrar por completo.</p>
+          </article>
+        </div>
+
+        <div class="cta-band" style="margin-top:44px;">
+          <div>
+            <h2>Pruébalo tú mismo en Windows</h2>
+            <p>Instalador ligero de ~5.8 MiB compilado directamente desde el repositorio público.</p>
+          </div>
+          <a class="btn btn-primary btn-lg" href="download.html">Ir a descargas</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+            </span>
+            <span class="brand-name">Nebula Launcher</span>
+          </a>
+          <p class="footer-disclaimer">
+            Nebula Launcher es un proyecto independiente. No está afiliado, respaldado ni asociado con Mojang Studios ni Microsoft Corporation. Minecraft es una marca registrada de Mojang Studios.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h3>Producto</h3>
+          <ul class="footer-links">
+            <li><a href="index.html">Inicio</a></li>
+            <li><a href="features.html">Funciones</a></li>
+            <li><a href="download.html">Descargar</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener">Código fuente</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>Legal y soporte</h3>
+          <ul class="footer-links">
+            <li><a href="terms.html">Términos y EULA</a></li>
+            <li><a href="privacy.html">Privacidad</a></li>
+            <li><button class="footer-link-btn" type="button" data-open-cookie-prefs>Preferencias de cookies</button></li>
+            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener">GitHub Issues</a></li>
+            <li><a href="https://www.minecraft.net/" target="_blank" rel="noopener">minecraft.net</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Nebula Launcher · nebuladevstudios.com</span>
+        <span>Distribución directa desde GitHub Releases · Sin telemetría de juego</span>
+      </div>
+    </div>
+  </footer>
+
+  <aside class="cookie-banner" id="cookie-banner" role="region" aria-label="Preferencias de cookies" hidden>
+    <div class="cookie-banner-copy">
+      <h2>Tu privacidad primero</h2>
+      <p>Este sitio solo utiliza almacenamiento local esencial para recordar tus preferencias. No cargamos cookies de analítica ni publicidad sin tu consentimiento explícito. <a href="privacy.html#cookies">Más información</a>.</p>
+    </div>
+    <div class="cookie-banner-actions">
+      <button class="btn btn-ghost btn-sm" type="button" data-cookie-action="prefs">Preferencias</button>
+      <button class="btn btn-secondary btn-sm" type="button" data-cookie-action="reject">Rechazar</button>
+      <button class="btn btn-primary btn-sm" type="button" data-cookie-action="accept">Aceptar</button>
+    </div>
+  </aside>
+
+  <div class="cookie-modal-backdrop" id="cookie-modal" role="dialog" aria-modal="true" aria-labelledby="cookie-modal-title" hidden>
+    <div class="cookie-modal">
+      <h2 id="cookie-modal-title">Preferencias de cookies</h2>
+      <p>Puedes elegir qué categorías autorizas. Actualmente el sitio no carga rastreadores ni anuncios; estas preferencias preparan el cumplimiento con Google Consent Mode v2.</p>
+      <div class="cookie-group">
+        <div>
+          <h3>Esenciales (siempre activas)</h3>
+          <p>Necesarias para guardar tu elección de privacidad en <code>localStorage</code> y recordar el estado de la interfaz.</p>
+        </div>
+        <input class="cookie-switch" type="checkbox" checked disabled aria-label="Cookies esenciales siempre activas">
+      </div>
+      <div class="cookie-group">
+        <div>
+          <h3>Analítica</h3>
+          <p>Medición agregada opcional para mejorar el rendimiento y la documentación del sitio (<code>analytics_storage</code>).</p>
+        </div>
+        <input class="cookie-switch" id="cookie-analytics" type="checkbox" aria-label="Permitir analítica">
+      </div>
+      <div class="cookie-group">
+        <div>
+          <h3>Publicidad</h3>
+          <p>Preferencias de anuncios opcionales en caso de habilitarse en el futuro (<code>ad_storage</code>, <code>ad_user_data</code>, <code>ad_personalization</code>).</p>
+        </div>
+        <input class="cookie-switch" id="cookie-ads" type="checkbox" aria-label="Permitir publicidad">
+      </div>
+      <div class="cookie-modal-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-cookie-action="close">Cancelar</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-cookie-action="reject">Rechazar todo</button>
+        <button class="btn btn-primary btn-sm" type="button" data-cookie-action="save">Guardar preferencias</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/main.js" defer></script>
+</body>
+</html>

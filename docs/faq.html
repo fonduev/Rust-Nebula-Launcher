@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Preguntas frecuentes (FAQ) — Nebula Launcher</title>
+  <meta name="description" content="Respuestas sobre requisitos de licencia oficial de Minecraft, estado del login Microsoft OAuth, Nebula Account, privacidad DPAPI, Java, GPU, solución de problemas y desinstalación.">
+  <link rel="canonical" href="https://nebuladevstudios.com/faq.html">
+  <meta property="og:title" content="FAQ — Nebula Launcher">
+  <meta property="og:description" content="Preguntas frecuentes, solución de problemas y soporte de Nebula Launcher.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nebuladevstudios.com/faq.html">
+  <meta property="og:image" content="https://nebuladevstudios.com/assets/img/home-hero.webp">
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+        </span>
+        <span class="brand-name">Nebula Launcher</span>
+      </a>
+      <nav class="nav-desktop" aria-label="Navegación principal">
+        <a class="nav-link" href="index.html">Inicio</a>
+        <a class="nav-link" href="features.html">Funciones</a>
+        <a class="nav-link" href="download.html">Descargar</a>
+        <a class="nav-link" href="faq.html" aria-current="page">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <a class="btn btn-primary btn-sm header-cta" href="download.html">Descargar</a>
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-nav">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="nav-mobile" id="mobile-nav" aria-label="Navegación móvil">
+      <div class="nav-mobile-links">
+        <a href="index.html">Inicio</a>
+        <a href="features.html">Funciones</a>
+        <a href="download.html">Descargar</a>
+        <a href="faq.html" aria-current="page">FAQ</a>
+        <a href="terms.html">Términos y EULA</a>
+        <a href="privacy.html">Privacidad</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow is-cyan">Ayuda y soporte</span>
+        <h1>Preguntas frecuentes</h1>
+        <p>Todo sobre licencias oficiales, autenticación Microsoft OAuth, privacidad local, solución de problemas y cómo contactar con soporte.</p>
+      </div>
+    </section>
+
+    <section class="section" style="border-top:none;padding-top:44px;">
+      <div class="container">
+        <div class="faq-list">
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="true" aria-controls="faq-1">
+              <span>¿Necesito comprar Minecraft para usar Nebula Launcher?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="faq-panel" id="faq-1">
+              <p>Sí. Para jugar a Minecraft se requiere una licencia oficial vinculada a una cuenta Microsoft y respetar el <a href="https://www.minecraft.net/es-es/eula" target="_blank" rel="noopener">Acuerdo de Licencia de Usuario Final (EULA)</a> de Mojang Studios. Puedes adquirir el juego en <a href="https://www.minecraft.net/" target="_blank" rel="noopener">minecraft.net</a>.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-2">
+              <span>¿Por qué el login de Microsoft aparece pendiente de aprobación?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="faq-panel" id="faq-2" hidden>
+              <p>El flujo oficial OAuth 2.0 + PKCE en el navegador del sistema ya está implementado y probado hasta la obtención del token XSTS de Xbox Live. El último paso (<code>api.minecraftservices.com/authentication/login_with_xbox</code>) devuelve HTTP 403 hasta que Mojang aprueba el <em>client ID</em> de la aplicación. En cuanto quede aprobado, el acceso oficial quedará habilitado sin cambiar la arquitectura.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-3">
+              <span>¿Qué es una Nebula Account y para qué sirve?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="faq-panel" id="faq-3" hidden>
+              <p>Es un perfil complementario opcional en la nube (alojado en Supabase) que ofrece cosméticos, sincronización de perfil/skins y funciones sociales en tiempo real (amigos, presencia y chat). No sustituye una licencia oficial de Minecraft ni da acceso a servidores premium por sí sola.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-4">
+              <span>¿Cómo protege Nebula Launcher mis credenciales y tokens?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="faq-panel" id="faq-4" hidden>
+              <p>Nunca se guardan tokens de sesión en JSON plano. Tanto Microsoft como Nebula Account almacenan sus tokens cifrados mediante Windows DPAPI (<code>CryptProtectData</code>) dentro de archivos locales <code>vault/*.dpapi</code>. Además, el launcher nunca pide tu contraseña de Microsoft dentro de una ventana embebida: siempre abre tu navegador predeterminado.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-5">
+              <span>¿Nebula Launcher modifica el Registro de Windows o mi .minecraft?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="faq-panel" id="faq-5" hidden>
+              <p>No por defecto. La preferencia de GPU de alto rendimiento (<code>DirectX\UserGpuPreferences</code>) viene <strong>desactivada</strong> y solo se escribe si activas el interruptor explícitamente en Ajustes (y se elimina al apagarlo). Todas las instancias corren aisladas fuera de tu carpeta <code>%APPDATA%/.minecraft</code> original.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-6">
+              <span>¿Qué hago si un modpack se cierra o da error de OpenGL/RAM?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="faq-panel" id="faq-6" hidden>
+              <p>Al cerrarse el juego con error, el analizador integrado revisa el log y te indica si el problema se debe a memoria RAM insuficiente, driver OpenGL/GPU o conflicto/duplicado de mods. También puedes usar la cuarentena de mods para apartar un mod sospechoso sin eliminarlo, o activar/desinstalar el modo opcional de compatibilidad Mesa3D en Ajustes solo si tu GPU lo necesita.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-7">
+              <span>¿Cómo desinstalo Nebula Launcher por completo?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="faq-panel" id="faq-7" hidden>
+              <p>Abre <strong>Configuración de Windows → Aplicaciones → Aplicaciones instaladas</strong>, busca <strong>Nebula Launcher</strong> y selecciona <strong>Desinstalar</strong>. Se ejecuta el desinstalador estándar NSIS. Si deseas eliminar también tus preferencias y mundos guardados de la carpeta de datos local, puedes borrarla manualmente tras respaldar tus partidas.</p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false" aria-controls="faq-8">
+              <span>¿Dónde puedo reportar un error o pedir soporte?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="faq-panel" id="faq-8" hidden>
+              <p>El canal oficial de soporte técnico, bugs y sugerencias está en <a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener">GitHub Issues</a>. Describe tu versión de Windows, versión de Minecraft/loader y el fragmento relevante del log (sin pegar tokens ni correos personales).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+            </span>
+            <span class="brand-name">Nebula Launcher</span>
+          </a>
+          <p class="footer-disclaimer">
+            Nebula Launcher es un proyecto independiente. No está afiliado, respaldado ni asociado con Mojang Studios ni Microsoft Corporation. Minecraft es una marca registrada de Mojang Studios.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h3>Producto</h3>
+          <ul class="footer-links">
+            <li><a href="index.html">Inicio</a></li>
+            <li><a href="features.html">Funciones</a></li>
+            <li><a href="download.html">Descargar</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener">Código fuente</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>Legal y soporte</h3>
+          <ul class="footer-links">
+            <li><a href="terms.html">Términos y EULA</a></li>
+            <li><a href="privacy.html">Privacidad</a></li>
+            <li><button class="footer-link-btn" type="button" data-open-cookie-prefs>Preferencias de cookies</button></li>
+            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener">GitHub Issues</a></li>
+            <li><a href="https://www.minecraft.net/" target="_blank" rel="noopener">minecraft.net</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Nebula Launcher · nebuladevstudios.com</span>
+        <span>Distribución directa desde GitHub Releases · Sin telemetría de juego</span>
+      </div>
+    </div>
+  </footer>
+
+  <aside class="cookie-banner" id="cookie-banner" role="region" aria-label="Preferencias de cookies" hidden>
+    <div class="cookie-banner-copy">
+      <h2>Tu privacidad primero</h2>
+      <p>Este sitio solo utiliza almacenamiento local esencial para recordar tus preferencias. No cargamos cookies de analítica ni publicidad sin tu consentimiento explícito. <a href="privacy.html#cookies">Más información</a>.</p>
+    </div>
+    <div class="cookie-banner-actions">
+      <button class="btn btn-ghost btn-sm" type="button" data-cookie-action="prefs">Preferencias</button>
+      <button class="btn btn-secondary btn-sm" type="button" data-cookie-action="reject">Rechazar</button>
+      <button class="btn btn-primary btn-sm" type="button" data-cookie-action="accept">Aceptar</button>
+    </div>
+  </aside>
+
+  <div class="cookie-modal-backdrop" id="cookie-modal" role="dialog" aria-modal="true" aria-labelledby="cookie-modal-title" hidden>
+    <div class="cookie-modal">
+      <h2 id="cookie-modal-title">Preferencias de cookies</h2>
+      <p>Puedes elegir qué categorías autorizas. Actualmente el sitio no carga rastreadores ni anuncios; estas preferencias preparan el cumplimiento con Google Consent Mode v2.</p>
+      <div class="cookie-group">
+        <div>
+          <h3>Esenciales (siempre activas)</h3>
+          <p>Necesarias para guardar tu elección de privacidad en <code>localStorage</code> y recordar el estado de la interfaz.</p>
+        </div>
+        <input class="cookie-switch" type="checkbox" checked disabled aria-label="Cookies esenciales siempre activas">
+      </div>
+      <div class="cookie-group">
+        <div>
+          <h3>Analítica</h3>
+          <p>Medición agregada opcional para mejorar el rendimiento y la documentación del sitio (<code>analytics_storage</code>).</p>
+        </div>
+        <input class="cookie-switch" id="cookie-analytics" type="checkbox" aria-label="Permitir analítica">
+      </div>
+      <div class="cookie-group">
+        <div>
+          <h3>Publicidad</h3>
+          <p>Preferencias de anuncios opcionales en caso de habilitarse en el futuro (<code>ad_storage</code>, <code>ad_user_data</code>, <code>ad_personalization</code>).</p>
+        </div>
+        <input class="cookie-switch" id="cookie-ads" type="checkbox" aria-label="Permitir publicidad">
+      </div>
+      <div class="cookie-modal-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-cookie-action="close">Cancelar</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-cookie-action="reject">Rechazar todo</button>
+        <button class="btn btn-primary btn-sm" type="button" data-cookie-action="save">Guardar preferencias</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/main.js" defer></script>
+</body>
+</html>

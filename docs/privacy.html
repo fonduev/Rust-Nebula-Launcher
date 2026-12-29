@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Política de Privacidad y Cookies — Nebula Launcher</title>
+  <meta name="description" content="Política de privacidad y cookies de Nebula Launcher y nebuladevstudios.com: sin telemetría de juego, cifrado local Windows DPAPI, datos opcionales de Nebula Account en Supabase y Google Consent Mode v2.">
+  <link rel="canonical" href="https://nebuladevstudios.com/privacy.html">
+  <meta property="og:title" content="Política de Privacidad y Cookies — Nebula Launcher">
+  <meta property="og:description" content="Transparencia exacta sobre qué datos se guardan localmente, qué servicios externos se consultan y cómo funcionan las cookies.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://nebuladevstudios.com/privacy.html">
+  <meta property="og:image" content="https://nebuladevstudios.com/assets/img/home-hero.webp">
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+        </span>
+        <span class="brand-name">Nebula Launcher</span>
+      </a>
+      <nav class="nav-desktop" aria-label="Navegación principal">
+        <a class="nav-link" href="index.html">Inicio</a>
+        <a class="nav-link" href="features.html">Funciones</a>
+        <a class="nav-link" href="download.html">Descargar</a>
+        <a class="nav-link" href="faq.html">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <a class="btn btn-primary btn-sm header-cta" href="download.html">Descargar</a>
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-nav">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="nav-mobile" id="mobile-nav" aria-label="Navegación móvil">
+      <div class="nav-mobile-links">
+        <a href="index.html">Inicio</a>
+        <a href="features.html">Funciones</a>
+        <a href="download.html">Descargar</a>
+        <a href="faq.html">FAQ</a>
+        <a href="terms.html">Términos y EULA</a>
+        <a href="privacy.html" aria-current="page">Privacidad</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow is-emerald">Transparencia de datos</span>
+        <h1>Política de Privacidad y Cookies</h1>
+        <p>Última actualización: 29 de diciembre de 2026. Descripción honesta y exacta de qué datos trata el launcher de escritorio y el sitio nebuladevstudios.com.</p>
+      </div>
+    </section>
+
+    <section class="section" style="border-top:none;padding-top:44px;">
+      <div class="container legal-layout">
+        <aside class="legal-toc" aria-label="Índice">
+          <h2>Contenido</h2>
+          <ul>
+            <li><a href="#telemetria">Sin telemetría</a></li>
+            <li><a href="#local">Datos locales y DPAPI</a></li>
+            <li><a href="#nebula">Nebula Account (Supabase)</a></li>
+            <li><a href="#externos">Servicios externos</a></li>
+            <li><a href="#cookies">Cookies y Consent Mode</a></li>
+            <li><a href="#derechos">Eliminación y contacto</a></li>
+          </ul>
+        </aside>
+
+        <article class="legal-article">
+          <div class="callout is-cyan" id="telemetria">
+            <strong>Telemetría de juego: ninguna.</strong> Nebula Launcher no envía estadísticas de partidas, identificadores de hardware ni analítica de uso a servidores externos.
+          </div>
+
+          <section id="local">
+            <h2>1. Datos almacenados únicamente en tu equipo</h2>
+            <p>Todas tus preferencias y estadísticas se guardan exclusivamente en la carpeta de datos local del launcher:</p>
+            <ul>
+              <li><code>config.json</code>: ajustes de RAM, flags JVM, idioma, modo rendimiento y opciones explícitas de GPU.</li>
+              <li><code>accounts.json</code>: metadatos no sensibles de las cuentas (nombre visible, tipo de cuenta y UUID).</li>
+              <li><code>stats.json</code>: historial local de sesiones y tiempo jugado por instancia.</li>
+              <li><code>nebula-skin-models.json</code>: caché local de modelo de skin (<code>classic</code> / <code>slim</code>).</li>
+              <li><code>vault/*.dpapi</code>: tokens de sesión de Microsoft y Nebula Account <strong>cifrados únicamente con Windows DPAPI</strong> (<code>CryptProtectData</code>), nunca en texto plano.</li>
+            </ul>
+          </section>
+
+          <section id="nebula">
+            <h2>2. Nebula Account opcional (Supabase)</h2>
+            <p>Solo si decides crear o iniciar sesión en una <strong>Nebula Account</strong> opcional (perfil complementario en la nube para cosméticos, sincronización de perfil y funciones sociales), se almacenan en Supabase (el cliente incluye únicamente la <em>publishable key</em>):</p>
+            <ul>
+              <li>Correo electrónico de autenticación.</li>
+              <li>Nombre de perfil en el juego, UUID determinista y modelo de skin.</li>
+              <li>Archivo PNG de skin si decides subir uno al bucket público <code>nebula-skins</code>.</li>
+              <li>Relaciones de amistad (<code>nebula_friendships</code>), mensajes de texto directo (<code>nebula_messages</code>) y presencia temporal en memoria (Realtime Presence) si utilizas la pestaña Social.</li>
+            </ul>
+          </section>
+
+          <section id="externos">
+            <h2>3. Servicios externos consultados bajo demanda</h2>
+            <p>El launcher solo realiza peticiones externas cuando utilizas la función correspondiente:</p>
+            <ul>
+              <li><strong>Microsoft y Mojang:</strong> autenticación oficial OAuth 2.0 + PKCE, descarga de archivos del juego y consulta de skins públicas.</li>
+              <li><strong>Modrinth API:</strong> búsqueda y descarga de modpacks, mods, texturas y shaders.</li>
+              <li><strong>Adoptium (GitHub / API oficial):</strong> únicamente si pulsas descargar un runtime Java Temurin (8, 17, 21 o 25).</li>
+              <li><strong>GitHub Releases API:</strong> comprobación de nuevas versiones del launcher y en la página de descargas web.</li>
+              <li><strong>bytebin.lucko.me:</strong> únicamente si generas o canjeas un código para compartir un modpack.</li>
+              <li><strong>catbox.moe:</strong> únicamente si pulsas subir una captura para compartir su enlace.</li>
+            </ul>
+          </section>
+
+          <section id="cookies">
+            <h2>4. Política de cookies y Google Consent Mode v2 (sitio web)</h2>
+            <p>Actualmente <strong>nebuladevstudios.com no carga scripts de analítica de terceros ni publicidad</strong>. Sin embargo, para respetar tu privacidad desde el primer momento y estar preparados en caso de habilitar medición o anuncios en el futuro:</p>
+            <ul>
+              <li><strong>Almacenamiento esencial (siempre activo):</strong> la clave <code>nebula_cookie_consent_v1</code> en <code>localStorage</code> guarda únicamente tu decisión de privacidad y su fecha.</li>
+              <li><strong>Analítica y publicidad (denegadas por defecto):</strong> el sitio inicializa la estructura de Google Consent Mode v2 con <code>ad_storage</code>, <code>analytics_storage</code>, <code>ad_user_data</code> y <code>ad_personalization</code> en estado <code>denied</code> hasta que otorgues tu consentimiento explícito.</li>
+              <li><strong>Cambio o revocación en cualquier momento:</strong> puedes reabrir el selector desde el enlace <button class="footer-link-btn" type="button" data-open-cookie-prefs style="color:var(--violet-soft);text-decoration:underline;">Preferencias de cookies</button> del pie de página.</li>
+            </ul>
+          </section>
+
+          <section id="derechos">
+            <h2>5. Eliminación de datos y contacto</h2>
+            <p>Puedes eliminar tus archivos locales y bóveda DPAPI en cualquier momento desde el propio launcher o desinstalándolo desde Windows. Si deseas solicitar la eliminación de tu perfil Nebula Account y sus datos asociados en Supabase, abre una solicitud en <a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener">GitHub Issues</a> (sin incluir contraseñas ni tokens privados).</p>
+          </section>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/></svg>
+            </span>
+            <span class="brand-name">Nebula Launcher</span>
+          </a>
+          <p class="footer-disclaimer">
+            Nebula Launcher es un proyecto independiente. No está afiliado, respaldado ni asociado con Mojang Studios ni Microsoft Corporation. Minecraft es una marca registrada de Mojang Studios.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h3>Producto</h3>
+          <ul class="footer-links">
+            <li><a href="index.html">Inicio</a></li>
+            <li><a href="features.html">Funciones</a></li>
+            <li><a href="download.html">Descargar</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener">Código fuente</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>Legal y soporte</h3>
+          <ul class="footer-links">
+            <li><a href="terms.html">Términos y EULA</a></li>
+            <li><a href="privacy.html">Privacidad</a></li>
+            <li><button class="footer-link-btn" type="button" data-open-cookie-prefs>Preferencias de cookies</button></li>
+            <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener">GitHub Issues</a></li>
+            <li><a href="https://www.minecraft.net/" target="_blank" rel="noopener">minecraft.net</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Nebula Launcher · nebuladevstudios.com</span>
+        <span>Distribución directa desde GitHub Releases · Sin telemetría de juego</span>
+      </div>
+    </div>
+  </footer>
+
+  <aside class="cookie-banner" id="cookie-banner" role="region" aria-label="Preferencias de cookies" hidden>
+    <div class="cookie-banner-copy">
+      <h2>Tu privacidad primero</h2>
+      <p>Este sitio solo utiliza almacenamiento local esencial para recordar tus preferencias. No cargamos cookies de analítica ni publicidad sin tu consentimiento explícito. <a href="privacy.html#cookies">Más información</a>.</p>
+    </div>
+    <div class="cookie-banner-actions">
+      <button class="btn btn-ghost btn-sm" type="button" data-cookie-action="prefs">Preferencias</button>
+      <button class="btn btn-secondary btn-sm" type="button" data-cookie-action="reject">Rechazar</button>
+      <button class="btn btn-primary btn-sm" type="button" data-cookie-action="accept">Aceptar</button>
+    </div>
+  </aside>
+
+  <div class="cookie-modal-backdrop" id="cookie-modal" role="dialog" aria-modal="true" aria-labelledby="cookie-modal-title" hidden>
+    <div class="cookie-modal">
+      <h2 id="cookie-modal-title">Preferencias de cookies</h2>
+      <p>Puedes elegir qué categorías autorizas. Actualmente el sitio no carga rastreadores ni anuncios; estas preferencias preparan el cumplimiento con Google Consent Mode v2.</p>
+      <div class="cookie-group">
+        <div>
+          <h3>Esenciales (siempre activas)</h3>
+          <p>Necesarias para guardar tu elección de privacidad en <code>localStorage</code> y recordar el estado de la interfaz.</p>
+        </div>
+        <input class="cookie-switch" type="checkbox" checked disabled aria-label="Cookies esenciales siempre activas">
+      </div>
+      <div class="cookie-group">
+        <div>
+          <h3>Analítica</h3>
+          <p>Medición agregada opcional para mejorar el rendimiento y la documentación del sitio (<code>analytics_storage</code>).</p>
+        </div>
+        <input class="cookie-switch" id="cookie-analytics" type="checkbox" aria-label="Permitir analítica">
+      </div>
+      <div class="cookie-group">
+        <div>
+          <h3>Publicidad</h3>
+          <p>Preferencias de anuncios opcionales en caso de habilitarse en el futuro (<code>ad_storage</code>, <code>ad_user_data</code>, <code>ad_personalization</code>).</p>
+        </div>
+        <input class="cookie-switch" id="cookie-ads" type="checkbox" aria-label="Permitir publicidad">
+      </div>
+      <div class="cookie-modal-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-cookie-action="close">Cancelar</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-cookie-action="reject">Rechazar todo</button>
+        <button class="btn btn-primary btn-sm" type="button" data-cookie-action="save">Guardar preferencias</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/main.js" defer></script>
+</body>
+</html>
