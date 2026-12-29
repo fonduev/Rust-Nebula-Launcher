@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelDownload,
-  checkForUpdates,
   consumePendingAutoLaunch,
   downloadAdoptiumJava,
   getAppBootstrap,
@@ -26,8 +25,15 @@ import {
   type JavaDownloadProgressEvent,
   type LaunchProgressEvent,
   type SandboxInstance,
-  type UpdateCheckResult,
 } from "./lib/tauri";
+import {
+  checkNativeUpdate,
+  createInitialUpdaterSnapshot,
+  downloadNativeUpdate,
+  installAndRelaunchUpdate,
+  type UpdaterSnapshot,
+} from "./lib/updater";
+import type { Update } from "@tauri-apps/plugin-updater";
 import { BackgroundStage } from "./components/layout/BackgroundStage";
 import { TopNav, type NavTab } from "./components/layout/TopNav";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
@@ -125,8 +131,11 @@ export function App() {
   const [customSkinUrl, setCustomSkinUrl] = useState<string | null>(null);
   const [accountGateMode, setAccountGateMode] = useState<"gate" | "nebula" | "offline" | "microsoft">("gate");
   const [activeNebulaOverride, setActiveNebulaOverride] = useState<AppBootstrap["accounts"]["accounts"][number] | null>(null);
-  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updaterState, setUpdaterState] = useState<UpdaterSnapshot>(
+    () => createInitialUpdaterSnapshot(INITIAL_BOOTSTRAP.appVersion)
+  );
   const [updateDismissed, setUpdateDismissed] = useState(false);
+  const pendingUpdateRef = useRef<Update | null>(null);
   const [closePromptOpen, setClosePromptOpen] = useState(false);
   const [closePromptRemember, setClosePromptRemember] = useState(false);
   const [javaDownloadProgress, setJavaDownloadProgress] = useState<JavaDownloadProgressEvent | null>(null);
@@ -202,20 +211,132 @@ export function App() {
     };
   }, []);
 
+  const replacePendingUpdate = useCallback((next: Update | null) => {
+    const prev = pendingUpdateRef.current;
+    if (prev && prev !== next) {
+      void prev.close().catch(() => {});
+    }
+    pendingUpdateRef.current = next;
+  }, []);
+
+  const handleCheckUpdates = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setUpdaterState((prev) => ({
+          ...prev,
+          stage: "checking",
+          currentVersion: bootstrap.appVersion,
+          message: null,
+        }));
+      }
+      const res = await checkNativeUpdate();
+      if (res.status === "available") {
+        replacePendingUpdate(res.update);
+        setUpdateDismissed(false);
+        setUpdaterState({
+          stage: "available",
+          currentVersion: res.update.currentVersion || bootstrap.appVersion,
+          latestVersion: res.update.version,
+          notes: res.update.body ?? null,
+          publishedAt: res.update.date ?? null,
+          downloadedBytes: 0,
+          contentLength: 0,
+          percent: null,
+          message: null,
+        });
+      } else if (res.status === "up-to-date") {
+        replacePendingUpdate(null);
+        if (!silent) {
+          setUpdaterState({
+            ...createInitialUpdaterSnapshot(bootstrap.appVersion),
+            stage: "up-to-date",
+            message: `Al día (v${bootstrap.appVersion}).`,
+          });
+        }
+      } else if (res.status === "unavailable") {
+        if (!silent) {
+          setUpdaterState({
+            ...createInitialUpdaterSnapshot(bootstrap.appVersion),
+            stage: "unavailable",
+            message: res.reason,
+          });
+        }
+      } else if (!silent) {
+        setUpdaterState({
+          ...createInitialUpdaterSnapshot(bootstrap.appVersion),
+          stage: "error",
+          message: res.reason,
+        });
+      }
+    },
+    [bootstrap.appVersion, replacePendingUpdate]
+  );
+
+  const handleDownloadUpdate = useCallback(async () => {
+    const update = pendingUpdateRef.current;
+    if (!update) return;
+    setUpdateDismissed(false);
+    setUpdaterState((prev) => ({
+      ...prev,
+      stage: "downloading",
+      downloadedBytes: 0,
+      contentLength: 0,
+      percent: 0,
+      message: "Descargando actualización y verificando firma Ed25519...",
+    }));
+    try {
+      await downloadNativeUpdate(update, (downloadedBytes, contentLength, percent) => {
+        setUpdaterState((prev) => ({
+          ...prev,
+          stage: "downloading",
+          downloadedBytes,
+          contentLength,
+          percent,
+        }));
+      });
+      setUpdaterState((prev) => ({
+        ...prev,
+        stage: "ready",
+        percent: 100,
+        message: "Firma Ed25519 verificada. Listo para reiniciar y aplicar.",
+      }));
+    } catch (err) {
+      setUpdaterState((prev) => ({
+        ...prev,
+        stage: "error",
+        message: err instanceof Error ? err.message : String(err),
+      }));
+    }
+  }, []);
+
+  const handleApplyAndRelaunch = useCallback(async () => {
+    const update = pendingUpdateRef.current;
+    if (!update) return;
+    try {
+      await installAndRelaunchUpdate(update);
+    } catch (err) {
+      setUpdaterState((prev) => ({
+        ...prev,
+        stage: "error",
+        message: err instanceof Error ? err.message : String(err),
+      }));
+    }
+  }, []);
+
   useEffect(() => {
     if (!bootstrap.config.autoUpdate) return;
-    let cancelled = false;
-    void checkForUpdates()
-      .then((res) => {
-        if (!cancelled) setUpdateInfo(res);
-      })
-      .catch(() => {
-        // Sin servidor real todavía: falla en silencio en arranque
-      });
-    return () => {
-      cancelled = true;
-    };
+    void handleCheckUpdates(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bootstrap.config.autoUpdate]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingUpdateRef.current) {
+        void pendingUpdateRef.current.close().catch(() => {});
+        pendingUpdateRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -620,33 +741,57 @@ export function App() {
         </div>
       )}
 
-      {updateInfo?.updateAvailable && !updateDismissed && (
-        <div className="relative z-20 mx-6 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/40 bg-[#081a24]/92 px-4 py-2 text-xs text-cyan-100">
-          <span>
-            Actualización disponible: <strong>v{updateInfo.currentVersion}</strong> →{" "}
-            <strong>v{updateInfo.latestVersion}</strong>{" "}
-            <span className="opacity-80">
-              ({updateInfo.isMockSource ? "override local update.json" : "GitHub Releases"})
+      {(updaterState.stage === "available" ||
+        updaterState.stage === "downloading" ||
+        updaterState.stage === "ready") &&
+        !updateDismissed && (
+          <div className="relative z-20 mx-6 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/40 bg-[#081a24]/92 px-4 py-2 text-xs text-cyan-100">
+            <span>
+              {updaterState.stage === "ready" ? (
+                <>
+                  Actualización <strong>v{updaterState.latestVersion}</strong> lista para instalar (firma Ed25519 verificada).
+                </>
+              ) : updaterState.stage === "downloading" ? (
+                <>
+                  Descargando <strong>v{updaterState.latestVersion}</strong>
+                  {updaterState.percent !== null ? ` (${updaterState.percent}%)` : "..."}
+                </>
+              ) : (
+                <>
+                  Actualización disponible: <strong>v{updaterState.currentVersion}</strong> →{" "}
+                  <strong>v{updaterState.latestVersion}</strong>{" "}
+                  <span className="opacity-80">(GitHub Releases · firma Ed25519)</span>
+                </>
+              )}
             </span>
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("settings")}
-              className="cursor-pointer rounded-lg bg-sky-600/80 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-500"
-            >
-              Ver detalles
-            </button>
-            <button
-              type="button"
-              onClick={() => setUpdateDismissed(true)}
-              className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2 py-1 text-[11px] text-slate-200 hover:bg-white/15"
-            >
-              Cerrar
-            </button>
+            <div className="flex items-center gap-2">
+              {updaterState.stage === "ready" ? (
+                <button
+                  type="button"
+                  onClick={() => void handleApplyAndRelaunch()}
+                  className="cursor-pointer rounded-lg bg-emerald-600/85 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                >
+                  Reiniciar para aplicar
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("settings")}
+                  className="cursor-pointer rounded-lg bg-sky-600/80 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-500"
+                >
+                  {updaterState.stage === "downloading" ? "Ver progreso" : "Ver / Instalar"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setUpdateDismissed(true)}
+                className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2 py-1 text-[11px] text-slate-200 hover:bg-white/15"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
       <div
         key={activeTab}
@@ -794,11 +939,10 @@ export function App() {
           onRefreshBootstrap={refreshBootstrap}
           onActiveAccountRemoved={returnToAccountGate}
           onActiveAccountSelected={handleActiveAccountSelected}
-          updateInfo={updateInfo}
-          onUpdateInfoChange={(res) => {
-            setUpdateInfo(res);
-            setUpdateDismissed(false);
-          }}
+          updaterState={updaterState}
+          onCheckUpdates={() => void handleCheckUpdates(false)}
+          onDownloadUpdate={() => void handleDownloadUpdate()}
+          onApplyUpdate={() => void handleApplyAndRelaunch()}
           selectedInstanceFolder={selectedInstanceFolder}
           onDownloadJava={handleDownloadJava}
           javaDownloadingMajor={javaDownloadingMajor}

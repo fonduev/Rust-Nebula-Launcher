@@ -33,6 +33,8 @@ winreg = "0.56"
 sysinfo = { version = "0.33.1", default-features = false, features = ["system"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 tauri-plugin-opener = "2.7.3"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "zip"] }
+tauri-plugin-process = "2"
 
 [profile.release]
 panic = "abort"

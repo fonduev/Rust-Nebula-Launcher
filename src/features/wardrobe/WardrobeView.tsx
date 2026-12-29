@@ -256,7 +256,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
       setSkinDims(`${res.width}×${res.height}`);
       setStatus({
         ok: true,
-        text: `Skin obtenida desde Mojang para ${res.username} (${res.width}×${res.height}, ${res.model})${res.usedExampleUuid ? " usando UUID de ejemplo offline/dev" : ""}.`,
+        text: `Skin obtenida desde Mojang para ${res.username} (${res.width}×${res.height}, ${res.model})${res.usedExampleUuid ? " usando UUID de ejemplo" : ""}.`,
       });
     } catch (err) {
       setStatus({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -464,7 +464,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
           <div className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs">
             <div className="font-display text-sm font-semibold text-white">2. Buscar skin por usuario</div>
             <p className="text-[11px] text-slate-400">
-              Username o UUID. Vacío usa ejemplo offline/dev (<code>{EXAMPLE_UUID.slice(0, 8)}…</code>).
+              Username o UUID. Si lo dejas vacío usa una skin de ejemplo (<code>{EXAMPLE_UUID.slice(0, 8)}…</code>).
             </p>
             <form
               onSubmit={(e) => {

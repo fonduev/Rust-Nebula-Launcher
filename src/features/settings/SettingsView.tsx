@@ -30,7 +30,6 @@ import {
 } from "../../data/changelog";
 import {
   cancelMicrosoftLogin,
-  checkForUpdates,
   disableMesa3dCompat,
   downloadMesa3dCompat,
   getGpuDiagnostics,
@@ -51,8 +50,8 @@ import {
   type JavaRuntime,
   type LauncherConfig,
   type StoredAccountMeta,
-  type UpdateCheckResult,
 } from "../../lib/tauri";
+import { formatMb, type UpdaterSnapshot } from "../../lib/updater";
 
 interface SettingsViewProps {
   bootstrap: AppBootstrap;
@@ -60,8 +59,10 @@ interface SettingsViewProps {
   onRefreshBootstrap: () => Promise<void>;
   onActiveAccountRemoved?: () => void;
   onActiveAccountSelected?: (id: string | null, selected?: StoredAccountMeta | null) => void;
-  updateInfo?: UpdateCheckResult | null;
-  onUpdateInfoChange?: (info: UpdateCheckResult) => void;
+  updaterState?: UpdaterSnapshot;
+  onCheckUpdates?: () => void;
+  onDownloadUpdate?: () => void;
+  onApplyUpdate?: () => void;
   selectedInstanceFolder?: string | null;
   onDownloadJava?: (majorVersion: number) => Promise<void>;
   javaDownloadingMajor?: number | null;
@@ -102,8 +103,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onRefreshBootstrap,
   onActiveAccountRemoved,
   onActiveAccountSelected,
-  updateInfo = null,
-  onUpdateInfoChange,
+  updaterState,
+  onCheckUpdates,
+  onDownloadUpdate,
+  onApplyUpdate,
   selectedInstanceFolder = null,
   onDownloadJava,
   javaDownloadingMajor = null,
@@ -117,8 +120,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [configDraft, setConfigDraft] = useState<LauncherConfig>(bootstrap.config);
   const [savingConfig, setSavingConfig] = useState(false);
   const [configFeedback, setConfigFeedback] = useState<string | null>(null);
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [updateError, setUpdateError] = useState<string | null>(null);
   const [legalModal, setLegalModal] = useState<{ open: boolean; tab: LegalTab }>({
     open: false,
     tab: "terms",
@@ -269,17 +270,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const handleCheckUpdates = async () => {
-    setCheckingUpdate(true);
-    setUpdateError(null);
-    try {
-      const res = await checkForUpdates();
-      onUpdateInfoChange?.(res);
-    } catch (err) {
-      setUpdateError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setCheckingUpdate(false);
-    }
+  const handleCheckUpdates = () => {
+    onCheckUpdates?.();
   };
 
   useEffect(() => {
@@ -939,7 +931,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </section>
 
-          {/* Auto-Updater nativo (manifest local/mock) */}
+          {/* Auto-Updater nativo Tauri 2 (Ed25519 + latest.json) */}
           <section className="galaxy-glass hud-edge-cyan flex flex-col gap-3 rounded-2xl p-5">
             <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2.5">
@@ -949,47 +941,91 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div>
                   <h2 className="font-display text-base font-bold text-white">Actualizaciones</h2>
                   <p className="text-[11px] text-slate-400">
-                    Versión actual <strong>v{bootstrap.appVersion}</strong> · Consulta GitHub Releases API (<code>releases/latest</code>)
+                    Versión actual <strong>v{bootstrap.appVersion}</strong> · GitHub Releases (<code>latest.json</code> · firma Ed25519)
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                disabled={checkingUpdate}
-                onClick={() => void handleCheckUpdates()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-500/25 disabled:opacity-50"
+                disabled={updaterState?.stage === "checking" || updaterState?.stage === "downloading"}
+                onClick={() => handleCheckUpdates()}
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-500/25 disabled:opacity-50"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? "animate-spin" : ""}`} />
-                Buscar
+                <RefreshCw className={`h-3.5 w-3.5 ${updaterState?.stage === "checking" ? "animate-spin" : ""}`} />
+                Buscar actualizaciones
               </button>
             </div>
 
-            {updateError && (
+            {updaterState?.stage === "error" && updaterState.message && (
               <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-2 text-[11px] text-rose-100">
-                {updateError}
+                {updaterState.message}
               </div>
             )}
 
-            {updateInfo ? (
-              <div className="space-y-1.5 rounded-xl border border-white/10 bg-black/30 p-3 text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className={updateInfo.updateAvailable ? "font-semibold text-sky-200" : "font-semibold text-emerald-200"}>
-                    {updateInfo.updateAvailable
-                      ? `Actualización disponible: v${updateInfo.latestVersion}`
-                      : `Al día (v${updateInfo.currentVersion})`}
+            {updaterState?.stage === "available" && updaterState.latestVersion ? (
+              <div className="space-y-2.5 rounded-xl border border-sky-400/30 bg-black/30 p-3 text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-sky-200">
+                    Actualización disponible: v{updaterState.latestVersion}
                   </span>
                   <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                    {updateInfo.channel}
+                    Ed25519
                   </span>
                 </div>
-                <p className="text-slate-300">{updateInfo.notes}</p>
-                <p className="font-mono text-[10px] text-slate-500">
-                  Origen: {updateInfo.sourceLabel}
+                {updaterState.notes && <p className="text-slate-300">{updaterState.notes}</p>}
+                <button
+                  type="button"
+                  onClick={() => onDownloadUpdate?.()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-[11px] font-semibold text-white hover:bg-sky-500"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Descargar e instalar v{updaterState.latestVersion}
+                </button>
+              </div>
+            ) : updaterState?.stage === "downloading" ? (
+              <div className="space-y-2 rounded-xl border border-sky-400/30 bg-black/30 p-3 text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-sky-200">
+                    Descargando v{updaterState.latestVersion}...
+                  </span>
+                  <span className="font-mono text-[10px] text-slate-300">
+                    {formatMb(updaterState.downloadedBytes)}
+                    {updaterState.contentLength > 0 ? ` / ${formatMb(updaterState.contentLength)}` : ""}
+                    {updaterState.percent !== null ? ` (${updaterState.percent}%)` : ""}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-sky-400 transition-all duration-150"
+                    style={{ width: `${updaterState.percent ?? 15}%` }}
+                  />
+                </div>
+              </div>
+            ) : updaterState?.stage === "ready" ? (
+              <div className="space-y-2.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-3 text-[11px]">
+                <p className="font-semibold text-emerald-200">
+                  {updaterState.message || `v${updaterState.latestVersion} descargada y verificada.`}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => onApplyUpdate?.()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Reiniciar para aplicar
+                </button>
+              </div>
+            ) : updaterState?.stage === "up-to-date" ? (
+              <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200">
+                {updaterState.message || `Al día (v${bootstrap.appVersion}).`}
+              </div>
+            ) : updaterState?.stage === "unavailable" ? (
+              <div className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-[11px] text-slate-300">
+                {updaterState.message}
               </div>
             ) : (
               <p className="text-[11px] text-slate-400">
-                Pulsa &ldquo;Buscar&rdquo; para consultar la última release en GitHub.
+                Pulsa &ldquo;Buscar actualizaciones&rdquo; para comprobar si hay una nueva release firmada en GitHub.
               </p>
             )}
           </section>

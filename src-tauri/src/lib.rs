@@ -40,6 +40,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             focus_main_window(app);
             if let Ok(Some(folder)) = parse_launch_instance_arg(&argv) {
@@ -82,6 +83,9 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
             let mc_dir = resolve_sandbox_mc_dir();
             let data_dir = resolve_launcher_data_dir(&mc_dir);
             let cfg = load_launcher_config(&data_dir);
