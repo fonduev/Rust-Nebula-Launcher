@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Correo verificado — Nebula Launcher</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#09090b">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon.png?v=2">
+  <link rel="icon" href="favicon.ico?v=2" sizes="any">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png?v=2">
+  <link rel="stylesheet" href="assets/css/styles.css?v=8">
+  <style>
+    body.verified-page {
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      background: #09090b;
+      color: #fafafa;
+      margin: 0;
+    }
+
+    .verified-header {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    .verified-main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px 56px;
+    }
+
+    .verified-card {
+      width: 100%;
+      max-width: 440px;
+      background: #111113;
+      border: 1px solid #1f1f23;
+      border-radius: 16px;
+      padding: 40px 32px 32px;
+      text-align: center;
+    }
+
+    .verified-icon {
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      background: #18181b;
+      border: 1px solid #27272a;
+    }
+
+    .verified-icon svg {
+      width: 28px;
+      height: 28px;
+      display: block;
+    }
+
+    .verified-icon svg[hidden] {
+      display: none !important;
+    }
+
+    .verified-check-circle {
+      stroke: #fafafa;
+      stroke-width: 1.75;
+      fill: none;
+      stroke-dasharray: 69;
+      stroke-dashoffset: 69;
+      animation: nebulaDraw 520ms cubic-bezier(0.16, 1, 0.3, 1) 60ms forwards;
+    }
+
+    .verified-check-mark {
+      stroke: #fafafa;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      stroke-dasharray: 22;
+      stroke-dashoffset: 22;
+      animation: nebulaDraw 380ms cubic-bezier(0.16, 1, 0.3, 1) 260ms forwards;
+    }
+
+    .verified-icon.is-error {
+      background: #18181b;
+      border-color: #2e2e34;
+    }
+
+    .verified-error-path {
+      stroke: #a1a1aa;
+      stroke-width: 2;
+      stroke-linecap: round;
+      fill: none;
+      stroke-dasharray: 24;
+      stroke-dashoffset: 24;
+      animation: nebulaDraw 360ms cubic-bezier(0.16, 1, 0.3, 1) 80ms forwards;
+    }
+
+    @keyframes nebulaDraw {
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    .verified-card h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      color: #fafafa;
+    }
+
+    .verified-subtitle {
+      margin: 12px 0 0;
+      font-size: 0.94rem;
+      line-height: 1.6;
+      color: #a1a1aa;
+    }
+
+    .verified-countdown {
+      margin: 14px 0 0;
+      font-size: 0.82rem;
+      color: #71717a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .verified-actions {
+      margin-top: 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .verified-cta {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 10px;
+      background: #fafafa;
+      color: #09090b;
+      border: 1px solid #fafafa;
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 160ms ease, border-color 160ms ease;
+    }
+
+    .verified-cta:hover {
+      background: #e4e4e7;
+      border-color: #e4e4e7;
+    }
+
+    .verified-hint {
+      margin: 0;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: #71717a;
+    }
+
+    .verified-secondary {
+      font-size: 0.84rem;
+      color: #a1a1aa;
+      text-decoration: none;
+      border-bottom: 1px solid transparent;
+      transition: color 160ms ease, border-color 160ms ease;
+    }
+
+    .verified-secondary:hover {
+      color: #fafafa;
+      border-color: #3f3f46;
+    }
+
+    .verified-footer {
+      padding: 0 24px 28px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: #71717a;
+    }
+
+    @media (max-width: 480px) {
+      .verified-card {
+        padding: 32px 22px 26px;
+      }
+      .verified-card h1 {
+        font-size: 1.4rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .verified-check-circle,
+      .verified-check-mark,
+      .verified-error-path {
+        animation: none !important;
+        stroke-dashoffset: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="verified-page">
+  <header class="verified-header">
+    <a class="brand" href="https://nebuladevstudios.com">
+      <img class="brand-mark-img" src="assets/img/nebula-logo.png?v=2" alt="" width="28" height="28" aria-hidden="true">
+      <span>Nebula Launcher</span>
+    </a>
+
+    <div class="lang-switch" role="group" aria-label="Idioma / Language">
+      <button type="button" class="lang-btn" data-lang-btn="es" aria-pressed="true">ES</button>
+      <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="false">EN</button>
+    </div>
+  </header>
+
+  <main class="verified-main" id="main">
+    <section class="verified-card" aria-live="polite">
+      <div class="verified-icon" id="status-icon" aria-hidden="true">
+        <svg viewBox="0 0 28 28" id="icon-ok">
+          <circle class="verified-check-circle" cx="14" cy="14" r="11"></circle>
+          <path class="verified-check-mark" d="M9.5 14.3l3 3.1 6-6.3"></path>
+        </svg>
+        <svg viewBox="0 0 28 28" id="icon-err" hidden>
+          <path class="verified-error-path" d="M9.5 9.5l9 9M18.5 9.5l-9 9"></path>
+        </svg>
+      </div>
+
+      <h1 id="status-title">Correo verificado</h1>
+      <p class="verified-subtitle" id="status-subtitle">
+        Ya puedes volver a Nebula Launcher e iniciar sesión en tu cuenta.
+      </p>
+      <p class="verified-countdown" id="status-countdown" hidden></p>
+
+      <div class="verified-actions">
+        <a class="verified-cta" id="primary-cta" href="https://nebuladevstudios.com">
+          Volver a nebuladevstudios.com
+        </a>
+        <p class="verified-hint" id="status-hint">
+          Cierra esta pestaña y vuelve a la ventana del launcher.
+        </p>
+        <a class="verified-secondary" id="secondary-link" href="https://nebuladevstudios.com" hidden>
+          nebuladevstudios.com
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="verified-footer">
+    <span id="footer-copy">No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.</span>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // El launcher aún no registra un esquema deep-link (p. ej. nebula://).
+      // Cuando se registre, cambia null por la URI correspondiente (ej. "nebula://verified").
+      var LAUNCHER_SCHEME = null;
+      var SITE_URL = "https://nebuladevstudios.com";
+      var LANG_KEY = "nebula_lang";
+
+      var COPY = {
+        es: {
+          pageTitleOk: "Correo verificado — Nebula Launcher",
+          pageTitleErr: "Enlace no válido — Nebula Launcher",
+          okTitle: "Correo verificado",
+          okSub: "Ya puedes volver a Nebula Launcher e iniciar sesión en tu cuenta.",
+          okCtaSite: "Ir a nebuladevstudios.com",
+          okCtaLaunch: "Abrir Nebula Launcher",
+          okHintNoScheme: "Puedes cerrar esta pestaña y regresar a la ventana de Nebula Launcher.",
+          okHintScheme: "Si el navegador pide confirmación o no se abre solo, pulsa el botón de arriba.",
+          okCountdown: "Abriendo Nebula Launcher en {s} s…",
+          errTitle: "Enlace expirado o ya utilizado",
+          errSub: "Por tu seguridad, este enlace ya no es válido. Vuelve a Nebula Launcher y solicita uno nuevo.",
+          errCta: "Ir a nebuladevstudios.com",
+          errHint: "No se abrió ninguna acción automática.",
+          secondary: "Ir a nebuladevstudios.com",
+          footer: "No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft."
+        },
+        en: {
+          pageTitleOk: "Email verified — Nebula Launcher",
+          pageTitleErr: "Link expired — Nebula Launcher",
+          okTitle: "Email verified",
+          okSub: "You can now return to Nebula Launcher and sign in to your account.",
+          okCtaSite: "Go to nebuladevstudios.com",
+          okCtaLaunch: "Open Nebula Launcher",
+          okHintNoScheme: "You can close this tab and return to the Nebula Launcher window.",
+          okHintScheme: "If your browser asks for confirmation or doesn't open automatically, click the button above.",
+          okCountdown: "Opening Nebula Launcher in {s}s…",
+          errTitle: "Link expired or already used",
+          errSub: "For your security, this link is no longer valid. Return to Nebula Launcher and request a new one.",
+          errCta: "Go to nebuladevstudios.com",
+          errHint: "No automatic action was triggered.",
+          secondary: "Go to nebuladevstudios.com",
+          footer: "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft."
+        }
+      };
+
+      // 1. Leer search y hash antes de limpiar la barra de direcciones.
+      var searchParams = new URLSearchParams(window.location.search || "");
+      var rawHash = (window.location.hash || "").replace(/^#/, "");
+      var hashParams = new URLSearchParams(rawHash);
+      var hasError = Boolean(
+        searchParams.get("error") ||
+        searchParams.get("error_code") ||
+        hashParams.get("error") ||
+        hashParams.get("error_code")
+      );
+
+      // 2. Eliminar tokens/parámetros de la barra y del historial de inmediato.
+      if (window.location.search || window.location.hash) {
+        try {
+          window.history.replaceState(null, "", window.location.pathname);
+        } catch (_) {
+          // Silencioso si replaceState no está disponible.
+        }
+      }
+
+      // 3. Detectar idioma (preferencia guardada en el sitio o idioma del navegador).
+      function detectLang() {
+        try {
+          var saved = window.localStorage.getItem(LANG_KEY);
+          if (saved === "es" || saved === "en") return saved;
+        } catch (_) {}
+        var nav = (navigator.language || "es").toLowerCase();
+        return nav.indexOf("en") === 0 ? "en" : "es";
+      }
+
+      var currentLang = detectLang();
+      var timerId = null;
+      var remainingSec = 2;
+
+      var elIconWrap = document.getElementById("status-icon");
+      var elIconOk = document.getElementById("icon-ok");
+      var elIconErr = document.getElementById("icon-err");
+      var elTitle = document.getElementById("status-title");
+      var elSub = document.getElementById("status-subtitle");
+      var elCountdown = document.getElementById("status-countdown");
+      var elCta = document.getElementById("primary-cta");
+      var elHint = document.getElementById("status-hint");
+      var elSecondary = document.getElementById("secondary-link");
+      var elFooter = document.getElementById("footer-copy");
+      var langBtns = document.querySelectorAll("[data-lang-btn]");
+
+      function render() {
+        var t = COPY[currentLang];
+        document.documentElement.lang = currentLang;
+        document.title = hasError ? t.pageTitleErr : t.pageTitleOk;
+        elFooter.textContent = t.footer;
+
+        for (var i = 0; i < langBtns.length; i++) {
+          var btn = langBtns[i];
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-lang-btn") === currentLang ? "true" : "false");
+        }
+
+        if (hasError) {
+          elIconWrap.classList.add("is-error");
+          elIconOk.setAttribute("hidden", "");
+          elIconOk.style.display = "none";
+          elIconErr.removeAttribute("hidden");
+          elIconErr.style.display = "block";
+          elTitle.textContent = t.errTitle;
+          elSub.textContent = t.errSub;
+          elCountdown.hidden = true;
+          elCta.href = SITE_URL;
+          elCta.textContent = t.errCta;
+          elHint.textContent = t.errHint;
+          elSecondary.hidden = true;
+          return;
+        }
+
+        elIconWrap.classList.remove("is-error");
+        elIconOk.removeAttribute("hidden");
+        elIconOk.style.display = "block";
+        elIconErr.setAttribute("hidden", "");
+        elIconErr.style.display = "none";
+        elTitle.textContent = t.okTitle;
+        elSub.textContent = t.okSub;
+
+        if (LAUNCHER_SCHEME) {
+          elCta.href = LAUNCHER_SCHEME;
+          elCta.textContent = t.okCtaLaunch;
+          elHint.textContent = t.okHintScheme;
+          elSecondary.textContent = t.secondary;
+          elSecondary.hidden = false;
+          if (remainingSec > 0) {
+            elCountdown.textContent = t.okCountdown.replace("{s}", String(remainingSec));
+            elCountdown.hidden = false;
+          } else {
+            elCountdown.hidden = true;
+          }
+        } else {
+          elCta.href = SITE_URL;
+          elCta.textContent = t.okCtaSite;
+          elHint.textContent = t.okHintNoScheme;
+          elCountdown.hidden = true;
+          elSecondary.hidden = true;
+        }
+      }
+
+      for (var i = 0; i < langBtns.length; i++) {
+        langBtns[i].addEventListener("click", function () {
+          var next = this.getAttribute("data-lang-btn");
+          if (next !== "es" && next !== "en") return;
+          currentLang = next;
+          try {
+            window.localStorage.setItem(LANG_KEY, next);
+          } catch (_) {}
+          render();
+        });
+      }
+
+      render();
+
+      // 4. Solo intenta abrir el launcher automáticamente si existe esquema registrado y no hubo error.
+      if (!hasError && LAUNCHER_SCHEME) {
+        var tick = window.setInterval(function () {
+          remainingSec = Math.max(0, remainingSec - 1);
+          render();
+          if (remainingSec === 0) window.clearInterval(tick);
+        }, 750);
+        timerId = window.setTimeout(function () {
+          window.clearInterval(tick);
+          remainingSec = 0;
+          render();
+          window.location.href = LAUNCHER_SCHEME;
+        }, 1500);
+        elCta.addEventListener("click", function () {
+          if (timerId !== null) window.clearTimeout(timerId);
+          window.clearInterval(tick);
+          remainingSec = 0;
+          render();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

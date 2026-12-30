@@ -6,7 +6,7 @@
 - **Selector de instancia o versión MC al entrar a un servidor** desde la vista **Servidores** (permite elegir cualquier instancia compatible o versión Vanilla instalada antes de lanzar).
 - **Soporte Linux** (Secret Service, runtimes nativos, `.AppImage` y `.deb` publicados junto a Windows en GitHub Releases con `latest.json` dual-platform).
 - Pulido adicional en vistas Obsidiana, navegación con teclado (`Escape` y flechas en menús portal), feedback y safeguards de instancias.
-- Retirados los avisos de SignPath y actualizada la nota de **Windows SmartScreen** con verificación **SHA-256** (`SHA256SUMS.txt`).
+- Actualizada la nota de **Windows SmartScreen** con verificación **SHA-256** (`SHA256SUMS.txt`).
 
 ## v0.1.3 — 2026-12-29
 
