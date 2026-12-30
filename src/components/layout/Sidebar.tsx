@@ -332,7 +332,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
               >
                 <LogOut className="h-3.5 w-3.5 text-[#A1A1AA]" />
-                <span>Cambiar cuenta</span>
+                <span>Cerrar sesión</span>
               </button>
             )}
           </div>,

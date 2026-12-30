@@ -909,6 +909,31 @@ pub fn consume_pending_email_verified_cmd(
 }
 
 #[tauri::command]
+pub async fn restore_active_session_cmd(
+    app: AppHandle,
+) -> Result<crate::core::auth::SessionRestoreResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    crate::core::auth::restore_active_session(&app, &data_dir).await
+}
+
+#[tauri::command]
+pub fn set_local_session_cmd(username: String) -> Result<AccountsSnapshot, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    crate::core::vault::set_last_local_session(&data_dir, &username)?;
+    Ok(build_accounts_snapshot(&data_dir))
+}
+
+#[tauri::command]
+pub fn clear_active_session_cmd() -> Result<AccountsSnapshot, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    crate::core::vault::clear_active_session_state(&data_dir)?;
+    Ok(build_accounts_snapshot(&data_dir))
+}
+
+#[tauri::command]
 pub async fn check_for_updates_cmd() -> Result<UpdateCheckResult, String> {
     let mc_dir = resolve_sandbox_mc_dir();
     let data_dir = resolve_launcher_data_dir(&mc_dir);

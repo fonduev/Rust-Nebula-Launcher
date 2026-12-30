@@ -261,6 +261,7 @@ fn save_nebula_account_meta(
     };
     store.accounts.push(meta.clone());
     store.active_account_id = Some(id);
+    store.last_session_mode = Some(crate::core::vault::LastSessionMode::Nebula);
     save_accounts_store(data_dir, &store)?;
     Ok(meta)
 }
@@ -551,32 +552,61 @@ async fn finish_nebula_session(
     })
 }
 
-pub async fn refresh_nebula_session_if_needed(
+#[derive(Debug, Clone)]
+pub struct NebulaRefreshError {
+    pub permanent: bool,
+    pub message: String,
+}
+
+pub async fn refresh_nebula_session_classified(
     base_url: &str,
     publishable_key: &str,
     data_dir: &Path,
     account_id: &str,
-) -> Result<(NebulaSessionSecret, StoredAccountMeta), String> {
-    let base = validate_supabase_url(base_url)?;
-    let key = validate_publishable_key(publishable_key)?;
+) -> Result<(NebulaSessionSecret, StoredAccountMeta), NebulaRefreshError> {
+    let base = validate_supabase_url(base_url).map_err(|message| NebulaRefreshError {
+        permanent: false,
+        message,
+    })?;
+    let key = validate_publishable_key(publishable_key).map_err(|message| NebulaRefreshError {
+        permanent: false,
+        message,
+    })?;
     let store = load_accounts_store(data_dir);
     let meta = store
         .accounts
         .into_iter()
         .find(|a| a.id == account_id && a.account_type == SavedAccountType::Nebula)
-        .ok_or_else(|| "No se encontró la cuenta Nebula seleccionada.".to_string())?;
+        .ok_or_else(|| NebulaRefreshError {
+            permanent: true,
+            message: "No se encontró la cuenta Nebula seleccionada.".to_string(),
+        })?;
     let vault_file = meta
         .vault_file
         .clone()
-        .ok_or_else(|| "La cuenta Nebula no tiene sesión guardada.".to_string())?;
-    let secret = load_nebula_secret(data_dir, &vault_file)?;
+        .ok_or_else(|| NebulaRefreshError {
+            permanent: true,
+            message: "La cuenta Nebula no tiene sesión guardada.".to_string(),
+        })?;
+    let secret = load_nebula_secret(data_dir, &vault_file).map_err(|message| {
+        let missing = message.contains("Vuelve a iniciar sesión")
+            || message.contains("Sesión no válida")
+            || message.contains("descifrar");
+        NebulaRefreshError {
+            permanent: missing,
+            message,
+        }
+    })?;
 
     // Si aún le quedan > 60 s de vida, reutilizar access_token cifrado
     if secret.expires_at_epoch_ms > now_ms().saturating_add(60_000) {
         return Ok((secret, meta));
     }
 
-    let client = build_http_client()?;
+    let client = build_http_client().map_err(|message| NebulaRefreshError {
+        permanent: false,
+        message,
+    })?;
     let resp = client
         .post(format!("{base}/auth/v1/token?grant_type=refresh_token"))
         .header("apikey", &key)
@@ -584,14 +614,23 @@ pub async fn refresh_nebula_session_if_needed(
         .json(&json!({ "refresh_token": secret.refresh_token }))
         .send()
         .await
-        .map_err(|e| format!("Error renovando sesión Nebula: {e}"))?;
+        .map_err(|_| NebulaRefreshError {
+            permanent: false,
+            message: "No se pudo conectar con Nebula para renovar tu sesión.".to_string(),
+        })?;
     let status = resp.status();
     let body = resp.text().await.unwrap_or_default();
     if !status.is_success() {
-        return Err(parse_supabase_error(status, &body));
+        return Err(NebulaRefreshError {
+            permanent: crate::core::vault::is_permanent_auth_http_error(status, &body),
+            message: parse_supabase_error(status, &body),
+        });
     }
-    let refreshed: SupabaseAuthSession = serde_json::from_str(&body)
-        .map_err(|e| format!("Respuesta de refresh inválida: {e}"))?;
+    let refreshed: SupabaseAuthSession =
+        serde_json::from_str(&body).map_err(|_| NebulaRefreshError {
+            permanent: false,
+            message: "Respuesta temporalmente inválida al renovar sesión Nebula.".to_string(),
+        })?;
     let new_secret = NebulaSessionSecret {
         access_token: refreshed.access_token,
         refresh_token: refreshed.refresh_token,
@@ -599,8 +638,34 @@ pub async fn refresh_nebula_session_if_needed(
         user_id: refreshed.user.id,
         email: refreshed.user.email.unwrap_or(secret.email),
     };
-    save_nebula_secret(data_dir, &new_secret.user_id, &new_secret)?;
+    save_nebula_secret(data_dir, &new_secret.user_id, &new_secret).map_err(|message| {
+        NebulaRefreshError {
+            permanent: false,
+            message,
+        }
+    })?;
     Ok((new_secret, meta))
+}
+
+pub async fn refresh_nebula_session_if_needed(
+    base_url: &str,
+    publishable_key: &str,
+    data_dir: &Path,
+    account_id: &str,
+) -> Result<(NebulaSessionSecret, StoredAccountMeta), String> {
+    refresh_nebula_session_classified(base_url, publishable_key, data_dir, account_id)
+        .await
+        .map_err(|e| e.message)
+}
+
+pub async fn restore_nebula_session_default(
+    data_dir: &Path,
+    account_id: &str,
+) -> Result<StoredAccountMeta, NebulaRefreshError> {
+    let (_, meta) =
+        refresh_nebula_session_classified(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, data_dir, account_id)
+            .await?;
+    Ok(meta)
 }
 
 pub async fn upload_nebula_skin_with_config(

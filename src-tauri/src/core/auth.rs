@@ -1,8 +1,9 @@
 use crate::core::http::build_http_client;
 use crate::core::vault::{
-    delete_account_secret, has_verified_minecraft_account, load_account_secret,
-    load_accounts_store, save_account_secret, save_accounts_store, AccountSecretPayload,
-    AccountsStore, SavedAccountType, StoredAccountMeta,
+    clear_active_session_state, delete_account_secret, has_verified_minecraft_account,
+    is_permanent_auth_http_error, load_account_secret, load_accounts_store, save_account_secret,
+    save_accounts_store, AccountSecretPayload, AccountsStore, LastSessionMode, SavedAccountType,
+    StoredAccountMeta,
 };
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
@@ -37,9 +38,23 @@ pub struct AuthProgressEvent {
 #[serde(rename_all = "camelCase")]
 pub struct AccountsSnapshot {
     pub active_account_id: Option<String>,
+    #[serde(default)]
+    pub last_session_mode: Option<LastSessionMode>,
+    #[serde(default)]
+    pub last_local_username: Option<String>,
     pub offline_unlocked: bool,
     pub has_verified_microsoft_ownership: bool,
     pub accounts: Vec<StoredAccountMeta>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionRestoreResult {
+    pub mode: String,
+    pub account: Option<StoredAccountMeta>,
+    pub local_username: Option<String>,
+    pub warning: Option<String>,
+    pub session_invalidated: bool,
 }
 
 #[derive(Default)]
@@ -244,6 +259,8 @@ pub fn build_accounts_snapshot(data_dir: &Path) -> AccountsSnapshot {
     let verified = has_verified_minecraft_account(&store);
     AccountsSnapshot {
         active_account_id: store.active_account_id.clone(),
+        last_session_mode: store.last_session_mode.clone(),
+        last_local_username: store.last_local_username.clone(),
         offline_unlocked: verified || cfg!(debug_assertions),
         has_verified_microsoft_ownership: verified,
         accounts: store.accounts,
@@ -558,10 +575,15 @@ async fn exchange_code_for_tokens(
         .map_err(|e| format!("JSON inválido de Microsoft /token: {e}"))
 }
 
-async fn refresh_ms_tokens(
+struct MsRefreshError {
+    permanent: bool,
+    message: String,
+}
+
+async fn refresh_ms_tokens_classified(
     client: &reqwest::Client,
     refresh_token: &str,
-) -> Result<MsTokenResponse, String> {
+) -> Result<MsTokenResponse, MsRefreshError> {
     let form = [
         ("client_id", MICROSOFT_CLIENT_ID),
         ("scope", MICROSOFT_SCOPES),
@@ -574,16 +596,35 @@ async fn refresh_ms_tokens(
         .form(&form)
         .send()
         .await
-        .map_err(|e| format!("Error de red refrescando sesión Microsoft: {e}"))?;
+        .map_err(|_| MsRefreshError {
+            permanent: false,
+            message: "Sin conexión para renovar la sesión de Microsoft.".to_string(),
+        })?;
 
-    if !resp.status().is_success() {
-        let status = resp.status();
-        return Err(format!("No se pudo renovar la sesión de Microsoft ({status})."));
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        return Err(MsRefreshError {
+            permanent: is_permanent_auth_http_error(status, &body),
+            message: format!("No se pudo renovar la sesión de Microsoft ({status})."),
+        });
     }
 
     resp.json::<MsTokenResponse>()
         .await
-        .map_err(|e| format!("Respuesta de refresh Microsoft inválida: {e}"))
+        .map_err(|_| MsRefreshError {
+            permanent: false,
+            message: "Respuesta temporalmente inválida de Microsoft.".to_string(),
+        })
+}
+
+async fn refresh_ms_tokens(
+    client: &reqwest::Client,
+    refresh_token: &str,
+) -> Result<MsTokenResponse, String> {
+    refresh_ms_tokens_classified(client, refresh_token)
+        .await
+        .map_err(|e| e.message)
 }
 
 fn sanitize_auth_error_body(raw: &str) -> String {
@@ -1085,6 +1126,7 @@ async fn complete_minecraft_chain_and_save(
         updated_at_epoch_ms: now_ms(),
     });
     store.active_account_id = Some(account_id);
+    store.last_session_mode = Some(LastSessionMode::Microsoft);
     save_accounts_store(data_dir, &store)?;
 
     emit_auth_progress(
@@ -1170,12 +1212,23 @@ pub async fn resolve_microsoft_launch_session(
 
 pub fn set_active_account(data_dir: &Path, account_id: Option<String>) -> Result<AccountsSnapshot, String> {
     let mut store = load_accounts_store(data_dir);
-    if let Some(id) = &account_id {
-        if !store.accounts.iter().any(|a| &a.id == id) {
-            return Err(format!("No existe la cuenta '{id}'."));
+    let next_mode = if let Some(id) = &account_id {
+        let found = store
+            .accounts
+            .iter()
+            .find(|a| &a.id == id)
+            .ok_or_else(|| format!("No existe la cuenta '{id}'."))?;
+        match found.account_type {
+            SavedAccountType::Microsoft => Some(LastSessionMode::Microsoft),
+            SavedAccountType::Nebula => Some(LastSessionMode::Nebula),
+            SavedAccountType::Offline => Some(LastSessionMode::Local),
+            SavedAccountType::MigratedMicrosoftReauth => None,
         }
-    }
+    } else {
+        None
+    };
     store.active_account_id = account_id;
+    store.last_session_mode = next_mode;
     save_accounts_store(data_dir, &store)?;
     Ok(build_accounts_snapshot(data_dir))
 }
@@ -1189,10 +1242,258 @@ pub fn remove_account(data_dir: &Path, account_id: &str) -> Result<AccountsSnaps
         }
     }
     if store.active_account_id.as_deref() == Some(account_id) {
-        store.active_account_id = store.accounts.first().map(|a| a.id.clone());
+        store.active_account_id = None;
+        store.last_session_mode = None;
     }
     save_accounts_store(data_dir, &store)?;
     Ok(build_accounts_snapshot(data_dir))
+}
+
+fn effective_last_session_mode(store: &AccountsStore) -> Option<LastSessionMode> {
+    if let Some(mode) = &store.last_session_mode {
+        return Some(mode.clone());
+    }
+    // Upgrade transparente para accounts.json creados antes de v0.1.5
+    let active_id = store.active_account_id.as_deref()?;
+    let active = store.accounts.iter().find(|a| a.id == active_id)?;
+    match active.account_type {
+        SavedAccountType::Microsoft if !active.needs_reauth => Some(LastSessionMode::Microsoft),
+        SavedAccountType::Nebula => Some(LastSessionMode::Nebula),
+        _ => None,
+    }
+}
+
+fn mark_microsoft_needs_reauth_and_clear(data_dir: &Path, account_id: &str) {
+    let mut store = load_accounts_store(data_dir);
+    if let Some(acc) = store.accounts.iter_mut().find(|a| a.id == account_id) {
+        acc.needs_reauth = true;
+    }
+    if store.active_account_id.as_deref() == Some(account_id) {
+        store.active_account_id = None;
+        store.last_session_mode = None;
+    }
+    let _ = save_accounts_store(data_dir, &store);
+}
+
+pub async fn restore_active_session(
+    app: &AppHandle,
+    data_dir: &Path,
+) -> Result<SessionRestoreResult, String> {
+    let store = load_accounts_store(data_dir);
+    let Some(mode) = effective_last_session_mode(&store) else {
+        return Ok(SessionRestoreResult {
+            mode: "none".to_string(),
+            account: None,
+            local_username: store.last_local_username,
+            warning: None,
+            session_invalidated: false,
+        });
+    };
+
+    match mode {
+        LastSessionMode::Local => {
+            let username = store
+                .last_local_username
+                .filter(|u| !u.trim().is_empty())
+                .unwrap_or_else(|| "NebulaPlayer".to_string());
+            Ok(SessionRestoreResult {
+                mode: "local".to_string(),
+                account: None,
+                local_username: Some(username),
+                warning: None,
+                session_invalidated: false,
+            })
+        }
+        LastSessionMode::Nebula => {
+            let Some(active_id) = store.active_account_id.clone() else {
+                let _ = clear_active_session_state(data_dir);
+                return Ok(SessionRestoreResult {
+                    mode: "none".to_string(),
+                    account: None,
+                    local_username: store.last_local_username,
+                    warning: None,
+                    session_invalidated: false,
+                });
+            };
+            let Some(cached_meta) = store
+                .accounts
+                .iter()
+                .find(|a| a.id == active_id && a.account_type == SavedAccountType::Nebula)
+                .cloned()
+            else {
+                let _ = clear_active_session_state(data_dir);
+                return Ok(SessionRestoreResult {
+                    mode: "none".to_string(),
+                    account: None,
+                    local_username: store.last_local_username,
+                    warning: None,
+                    session_invalidated: true,
+                });
+            };
+
+            match crate::core::supabase::restore_nebula_session_default(data_dir, &active_id).await {
+                Ok(fresh_meta) => Ok(SessionRestoreResult {
+                    mode: "nebula".to_string(),
+                    account: Some(fresh_meta),
+                    local_username: None,
+                    warning: None,
+                    session_invalidated: false,
+                }),
+                Err(err) if err.permanent => {
+                    let _ = clear_active_session_state(data_dir);
+                    Ok(SessionRestoreResult {
+                        mode: "none".to_string(),
+                        account: None,
+                        local_username: store.last_local_username,
+                        warning: Some("Tu sesión de Nebula expiró. Vuelve a iniciar sesión.".to_string()),
+                        session_invalidated: true,
+                    })
+                }
+                Err(_) => Ok(SessionRestoreResult {
+                    mode: "nebula".to_string(),
+                    account: Some(cached_meta),
+                    local_username: None,
+                    warning: Some("No se pudo sincronizar tu cuenta Nebula ahora. Se mantiene tu sesión guardada.".to_string()),
+                    session_invalidated: false,
+                }),
+            }
+        }
+        LastSessionMode::Microsoft => {
+            let Some(active_id) = store.active_account_id.clone() else {
+                let _ = clear_active_session_state(data_dir);
+                return Ok(SessionRestoreResult {
+                    mode: "none".to_string(),
+                    account: None,
+                    local_username: store.last_local_username,
+                    warning: None,
+                    session_invalidated: false,
+                });
+            };
+            let Some(cached_meta) = store
+                .accounts
+                .iter()
+                .find(|a| a.id == active_id && a.account_type == SavedAccountType::Microsoft)
+                .cloned()
+            else {
+                let _ = clear_active_session_state(data_dir);
+                return Ok(SessionRestoreResult {
+                    mode: "none".to_string(),
+                    account: None,
+                    local_username: store.last_local_username,
+                    warning: None,
+                    session_invalidated: true,
+                });
+            };
+            if cached_meta.needs_reauth {
+                let _ = clear_active_session_state(data_dir);
+                return Ok(SessionRestoreResult {
+                    mode: "none".to_string(),
+                    account: None,
+                    local_username: store.last_local_username,
+                    warning: Some("Tu sesión de Microsoft requiere volver a iniciar sesión.".to_string()),
+                    session_invalidated: true,
+                });
+            }
+            let Some(vault_file) = cached_meta.vault_file.as_deref() else {
+                mark_microsoft_needs_reauth_and_clear(data_dir, &active_id);
+                return Ok(SessionRestoreResult {
+                    mode: "none".to_string(),
+                    account: None,
+                    local_username: store.last_local_username,
+                    warning: Some("Tu sesión de Microsoft requiere volver a iniciar sesión.".to_string()),
+                    session_invalidated: true,
+                });
+            };
+            let secret = match load_account_secret(data_dir, vault_file) {
+                Ok(s) => s,
+                Err(_) => {
+                    mark_microsoft_needs_reauth_and_clear(data_dir, &active_id);
+                    return Ok(SessionRestoreResult {
+                        mode: "none".to_string(),
+                        account: None,
+                        local_username: store.last_local_username,
+                        warning: Some("Tu sesión de Microsoft requiere volver a iniciar sesión.".to_string()),
+                        session_invalidated: true,
+                    });
+                }
+            };
+
+            if secret.mc_expires_at_epoch_ms > now_ms().saturating_add(60_000)
+                && !secret.mc_access_token.is_empty()
+            {
+                return Ok(SessionRestoreResult {
+                    mode: "microsoft".to_string(),
+                    account: Some(cached_meta),
+                    local_username: None,
+                    warning: None,
+                    session_invalidated: false,
+                });
+            }
+
+            let Ok(client) = build_http_client() else {
+                return Ok(SessionRestoreResult {
+                    mode: "microsoft".to_string(),
+                    account: Some(cached_meta),
+                    local_username: None,
+                    warning: Some("Sin conexión para renovar tu sesión. Se mantiene tu perfil guardado.".to_string()),
+                    session_invalidated: false,
+                });
+            };
+
+            match refresh_ms_tokens_classified(&client, &secret.ms_refresh_token).await {
+                Ok(renewed) => {
+                    let new_refresh = renewed.refresh_token.unwrap_or(secret.ms_refresh_token);
+                    match complete_minecraft_chain_and_save(
+                        app,
+                        &client,
+                        data_dir,
+                        &renewed.access_token,
+                        &new_refresh,
+                    )
+                    .await
+                    {
+                        Ok(snap) => {
+                            let fresh = snap.accounts.into_iter().find(|a| a.id == active_id);
+                            Ok(SessionRestoreResult {
+                                mode: "microsoft".to_string(),
+                                account: fresh.or(Some(cached_meta)),
+                                local_username: None,
+                                warning: None,
+                                session_invalidated: false,
+                            })
+                        }
+                        Err(_) => {
+                            // Keep cached tokens & session on temporary Minecraft Services / Xbox errors
+                            Ok(SessionRestoreResult {
+                                mode: "microsoft".to_string(),
+                                account: Some(cached_meta),
+                                local_username: None,
+                                warning: Some("No se pudo sincronizar con Minecraft Services ahora. Se mantiene tu sesión guardada.".to_string()),
+                                session_invalidated: false,
+                            })
+                        }
+                    }
+                }
+                Err(err) if err.permanent => {
+                    mark_microsoft_needs_reauth_and_clear(data_dir, &active_id);
+                    Ok(SessionRestoreResult {
+                        mode: "none".to_string(),
+                        account: None,
+                        local_username: store.last_local_username,
+                        warning: Some("Tu sesión de Microsoft expiró. Vuelve a iniciar sesión.".to_string()),
+                        session_invalidated: true,
+                    })
+                }
+                Err(_) => Ok(SessionRestoreResult {
+                    mode: "microsoft".to_string(),
+                    account: Some(cached_meta),
+                    local_username: None,
+                    warning: Some("Sin conexión para renovar tu sesión de Microsoft. Se mantiene tu perfil guardado.".to_string()),
+                    session_invalidated: false,
+                }),
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1308,6 +1609,68 @@ mod tests {
             true,
         );
         assert!(!en_err.contains('{') && en_err.contains("temporarily"));
+    }
+
+    #[test]
+    fn effective_last_session_mode_upgrades_legacy_store_and_respects_logout() {
+        let mut store = AccountsStore::default();
+        assert_eq!(effective_last_session_mode(&store), None);
+
+        store.accounts.push(StoredAccountMeta {
+            id: "nebula-u1".into(),
+            username: "Fondue".into(),
+            uuid: "0000".into(),
+            account_type: SavedAccountType::Nebula,
+            owns_minecraft: false,
+            needs_reauth: false,
+            skin_url: None,
+            vault_file: Some("nebula-u1.dpapi".into()),
+            updated_at_epoch_ms: 1,
+        });
+        store.active_account_id = Some("nebula-u1".into());
+        // Legacy store without last_session_mode still restores Nebula
+        assert_eq!(effective_last_session_mode(&store), Some(LastSessionMode::Nebula));
+
+        // After explicit logout both active_account_id and last_session_mode are None
+        store.active_account_id = None;
+        store.last_session_mode = None;
+        assert_eq!(effective_last_session_mode(&store), None);
+
+        // Local mode restores even with no active account ID
+        store.last_session_mode = Some(LastSessionMode::Local);
+        store.last_local_username = Some("LocalHero".into());
+        assert_eq!(effective_last_session_mode(&store), Some(LastSessionMode::Local));
+    }
+
+    #[test]
+    fn set_active_account_and_remove_account_keep_session_mode_consistent() {
+        let dir = std::env::temp_dir().join(format!("nebula-mode-test-{}", uuid::Uuid::new_v4()));
+        let mut store = AccountsStore::default();
+        store.accounts.push(StoredAccountMeta {
+            id: "nebula-a1".into(),
+            username: "UserA".into(),
+            uuid: "1111".into(),
+            account_type: SavedAccountType::Nebula,
+            owns_minecraft: false,
+            needs_reauth: false,
+            skin_url: None,
+            vault_file: None,
+            updated_at_epoch_ms: 1,
+        });
+        save_accounts_store(&dir, &store).unwrap();
+
+        let snap = set_active_account(&dir, Some("nebula-a1".into())).unwrap();
+        assert_eq!(snap.last_session_mode, Some(LastSessionMode::Nebula));
+
+        let snap_cleared = set_active_account(&dir, None).unwrap();
+        assert_eq!(snap_cleared.last_session_mode, None);
+
+        let _ = set_active_account(&dir, Some("nebula-a1".into())).unwrap();
+        let snap_removed = remove_account(&dir, "nebula-a1").unwrap();
+        assert_eq!(snap_removed.active_account_id, None);
+        assert_eq!(snap_removed.last_session_mode, None);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

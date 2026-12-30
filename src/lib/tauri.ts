@@ -18,9 +18,19 @@ export interface StoredAccountMeta {
 
 export interface AccountsSnapshot {
   activeAccountId?: string | null;
+  lastSessionMode?: "microsoft" | "nebula" | "local" | null;
+  lastLocalUsername?: string | null;
   offlineUnlocked: boolean;
   hasVerifiedMicrosoftOwnership: boolean;
   accounts: StoredAccountMeta[];
+}
+
+export interface SessionRestoreResult {
+  mode: "microsoft" | "nebula" | "local" | "none";
+  account?: StoredAccountMeta | null;
+  localUsername?: string | null;
+  warning?: string | null;
+  sessionInvalidated: boolean;
 }
 
 export interface AuthProgressEvent {
@@ -1173,6 +1183,21 @@ export async function selectActiveAccount(accountId: string | null): Promise<Acc
 
 export async function removeSavedAccount(accountId: string): Promise<AccountsSnapshot> {
   return invoke<AccountsSnapshot>("remove_saved_account", { accountId });
+}
+
+export async function restoreActiveSession(): Promise<SessionRestoreResult> {
+  if (!isTauriRuntime()) {
+    return { mode: "none", account: null, localUsername: null, warning: null, sessionInvalidated: false };
+  }
+  return invoke<SessionRestoreResult>("restore_active_session_cmd");
+}
+
+export async function setLocalSession(username: string): Promise<AccountsSnapshot> {
+  return invoke<AccountsSnapshot>("set_local_session_cmd", { username });
+}
+
+export async function clearActiveSession(): Promise<AccountsSnapshot> {
+  return invoke<AccountsSnapshot>("clear_active_session_cmd");
 }
 
 export async function runElectronMigration(): Promise<ElectronMigrationResult> {

@@ -4,6 +4,7 @@ import { Server } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelDownload,
+  clearActiveSession,
   consumePendingAutoLaunch,
   consumePendingEmailVerified,
   downloadAdoptiumJava,
@@ -21,7 +22,9 @@ import {
   listenLaunchProgress,
   loadLocalSkin,
   performCloseAction,
+  restoreActiveSession,
   selectActiveAccount,
+  setLocalSession,
   stopGame,
   type AppBootstrap,
   type AuthProgressEvent,
@@ -145,7 +148,9 @@ export function App() {
     tab: InstanceModalTab;
   } | null>(null);
   const [customSkinUrl, setCustomSkinUrl] = useState<string | null>(null);
-  const [accountGateMode, setAccountGateMode] = useState<"gate" | "nebula" | "offline" | "microsoft">("gate");
+  const [accountGateMode, setAccountGateMode] = useState<
+    "loading" | "gate" | "nebula" | "offline" | "microsoft"
+  >("loading");
   const [activeNebulaOverride, setActiveNebulaOverride] = useState<AppBootstrap["accounts"]["accounts"][number] | null>(null);
   const [updaterState, setUpdaterState] = useState<UpdaterSnapshot>(
     () => createInitialUpdaterSnapshot(INITIAL_BOOTSTRAP.appVersion)
@@ -160,6 +165,7 @@ export function App() {
   const [versionPanoramas, setVersionPanoramas] = useState<Record<string, string>>({});
   const pendingAutoLaunchRef = useRef<string | null>(null);
   const ramInitializedRef = useRef<boolean>(false);
+  const restoreAttemptedRef = useRef<boolean>(false);
   const [introReducedMotion] = useState<boolean>(() => prefersReducedMotion());
   const [introActive, setIntroActive] = useState<boolean>(() => isLaunchIntroEnabled());
   const handleIntroDone = useCallback(() => {
@@ -187,7 +193,41 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void refreshBootstrap();
+    if (restoreAttemptedRef.current) return;
+    restoreAttemptedRef.current = true;
+    let cancelled = false;
+    const init = async () => {
+      await refreshBootstrap();
+      try {
+        const res = await restoreActiveSession();
+        if (cancelled) return;
+        if (res.mode === "microsoft") {
+          setActiveNebulaOverride(null);
+          setAccountGateMode("microsoft");
+        } else if (res.mode === "nebula") {
+          setActiveNebulaOverride(res.account ?? null);
+          setAccountGateMode("nebula");
+        } else if (res.mode === "local") {
+          setActiveNebulaOverride(null);
+          setOfflineUsername(res.localUsername || "NebulaPlayer");
+          setAccountGateMode("offline");
+        } else {
+          setActiveNebulaOverride(null);
+          if (res.localUsername) setOfflineUsername(res.localUsername);
+          setAccountGateMode("gate");
+        }
+        if (res.warning) {
+          notify({ ok: !res.sessionInvalidated, text: res.warning });
+        }
+        await refreshBootstrap();
+      } catch {
+        if (!cancelled) setAccountGateMode("gate");
+      }
+    };
+    void init();
+    return () => {
+      cancelled = true;
+    };
   }, [refreshBootstrap]);
 
   const versionsKey = useMemo(() => {
@@ -652,7 +692,10 @@ export function App() {
     setConsoleOpen(false);
     setHomeModalState(null);
     setAccountGateMode("gate");
-  }, []);
+    void clearActiveSession()
+      .then(() => refreshBootstrap())
+      .catch(() => void refreshBootstrap());
+  }, [refreshBootstrap]);
 
   const handleActiveAccountSelected = useCallback(
     (id: string | null, selected?: AppBootstrap["accounts"]["accounts"][number] | null) => {
@@ -732,6 +775,33 @@ export function App() {
     </div>
   ) : null;
 
+  if (accountGateMode === "loading") {
+    return (
+      <>
+        <div
+          aria-busy="true"
+          aria-label="Restaurando sesión"
+          className="flex h-screen w-screen flex-col items-center justify-center bg-[#09090B] text-[#FAFAFA]"
+        >
+          <img
+            src="/logos/nebula-logo.png"
+            alt="Nebula Launcher"
+            className="h-14 w-14 select-none object-contain opacity-90"
+            draggable={false}
+          />
+          <div className="mt-4 h-0.5 w-16 overflow-hidden rounded-full bg-[#1F1F23]">
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-[#FAFAFA]" />
+          </div>
+        </div>
+        {bootstrap.platform === "linux" && <ResizeEdges />}
+        {closePromptModal}
+        {introActive && (
+          <SplashIntro reducedMotion={introReducedMotion} onDone={handleIntroDone} />
+        )}
+      </>
+    );
+  }
+
   if (accountGateMode === "gate") {
     return (
       <>
@@ -765,12 +835,17 @@ export function App() {
               setOfflineUsername(name);
               setAccountGateMode("offline");
               setActiveTab("home");
+              void setLocalSession(name)
+                .then(() => refreshBootstrap())
+                .catch(() => {});
             }}
             onEnterNebula={(acc) => {
               setActiveNebulaOverride(acc);
               setAccountGateMode("nebula");
               setActiveTab("home");
-              void refreshBootstrap();
+              void selectActiveAccount(acc.id)
+                .then(() => refreshBootstrap())
+                .catch(() => void refreshBootstrap());
             }}
           />
         </div>
@@ -987,6 +1062,7 @@ export function App() {
           authProgress={authProgress}
           onRefreshBootstrap={refreshBootstrap}
           onActiveAccountRemoved={returnToAccountGate}
+          onSignOut={returnToAccountGate}
           onActiveAccountSelected={handleActiveAccountSelected}
           updaterState={updaterState}
           onCheckUpdates={() => void handleCheckUpdates(false)}

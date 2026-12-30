@@ -13,7 +13,7 @@ pub enum SavedAccountType {
 
 /// Metadatos NO sensibles guardados en `accounts.json`.
 /// NUNCA contiene `refresh_token`, `access_token` ni secretos de sesión.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct StoredAccountMeta {
     pub id: String,
@@ -38,10 +38,22 @@ pub struct AccountSecretPayload {
     pub xuid: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum LastSessionMode {
+    Microsoft,
+    Nebula,
+    Local,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountsStore {
     pub active_account_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_session_mode: Option<LastSessionMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_local_username: Option<String>,
     pub accounts: Vec<StoredAccountMeta>,
 }
 
@@ -386,6 +398,55 @@ pub fn has_verified_minecraft_account(store: &AccountsStore) -> bool {
         .any(|acc| acc.account_type == SavedAccountType::Microsoft && acc.owns_minecraft)
 }
 
+pub fn set_last_local_session(data_dir: &Path, username: &str) -> Result<AccountsStore, String> {
+    let trimmed = username.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 16
+        || !trimmed
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return Err("Usa de 1 a 16 letras, números o guión bajo (_).".to_string());
+    }
+    let mut store = load_accounts_store(data_dir);
+    store.active_account_id = None;
+    store.last_session_mode = Some(LastSessionMode::Local);
+    store.last_local_username = Some(trimmed.to_string());
+    save_accounts_store(data_dir, &store)?;
+    Ok(store)
+}
+
+pub fn clear_active_session_state(data_dir: &Path) -> Result<AccountsStore, String> {
+    let mut store = load_accounts_store(data_dir);
+    store.active_account_id = None;
+    store.last_session_mode = None;
+    save_accounts_store(data_dir, &store)?;
+    Ok(store)
+}
+
+pub fn is_permanent_auth_http_error(status: reqwest::StatusCode, body: &str) -> bool {
+    let code = status.as_u16();
+    if code == 408 || code == 429 || status.is_server_error() {
+        return false;
+    }
+    if code != 400 && code != 401 {
+        return false;
+    }
+    let lower = body.to_ascii_lowercase();
+    [
+        "invalid_grant",
+        "invalid_token",
+        "refresh_token_not_found",
+        "refresh_token_already_used",
+        "invalid refresh token",
+        "session_not_found",
+        "revoked",
+        "token_expired",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -488,5 +549,50 @@ mod tests {
         assert!(fallback::fallback_file_path(&dir, "").is_err());
 
         let _ = fs::remove_dir_all(dir.parent().unwrap().parent().unwrap());
+    }
+
+    #[test]
+    fn last_session_persists_local_and_clears_on_logout() {
+        let dir = unique_tmp("last_session");
+        let saved = set_last_local_session(&dir, "NebulaTester").unwrap();
+        assert_eq!(saved.last_session_mode, Some(LastSessionMode::Local));
+        assert_eq!(saved.last_local_username.as_deref(), Some("NebulaTester"));
+        assert!(saved.active_account_id.is_none());
+        assert!(set_last_local_session(&dir, "bad name!").is_err());
+
+        let reloaded = load_accounts_store(&dir);
+        assert_eq!(reloaded.last_session_mode, Some(LastSessionMode::Local));
+        assert_eq!(reloaded.last_local_username.as_deref(), Some("NebulaTester"));
+
+        let cleared = clear_active_session_state(&dir).unwrap();
+        assert_eq!(cleared.last_session_mode, None);
+        assert!(cleared.active_account_id.is_none());
+        assert_eq!(cleared.last_local_username.as_deref(), Some("NebulaTester"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn permanent_vs_temporary_auth_error_classification() {
+        assert!(!is_permanent_auth_http_error(
+            reqwest::StatusCode::SERVICE_UNAVAILABLE,
+            "invalid_grant"
+        ));
+        assert!(!is_permanent_auth_http_error(
+            reqwest::StatusCode::TOO_MANY_REQUESTS,
+            "rate limited"
+        ));
+        assert!(!is_permanent_auth_http_error(
+            reqwest::StatusCode::FORBIDDEN,
+            "Invalid app registration"
+        ));
+        assert!(is_permanent_auth_http_error(
+            reqwest::StatusCode::BAD_REQUEST,
+            r#"{"error":"invalid_grant"}"#
+        ));
+        assert!(is_permanent_auth_http_error(
+            reqwest::StatusCode::UNAUTHORIZED,
+            r#"{"error":"refresh_token_not_found"}"#
+        ));
     }
 }

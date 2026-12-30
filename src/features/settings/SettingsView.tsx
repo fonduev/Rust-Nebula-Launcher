@@ -60,6 +60,7 @@ interface SettingsViewProps {
   authProgress: AuthProgressEvent | null;
   onRefreshBootstrap: () => Promise<void>;
   onActiveAccountRemoved?: () => void;
+  onSignOut?: () => void;
   onActiveAccountSelected?: (id: string | null, selected?: StoredAccountMeta | null) => void;
   updaterState?: UpdaterSnapshot;
   onCheckUpdates?: () => void;
@@ -137,6 +138,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   authProgress,
   onRefreshBootstrap,
   onActiveAccountRemoved,
+  onSignOut,
   onActiveAccountSelected,
   updaterState,
   onCheckUpdates,
@@ -416,14 +418,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Cancelar
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => void handleMicrosoftLogin()}
-                className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                Iniciar sesión con Microsoft
-              </button>
+              <div className="flex items-center gap-2">
+                {onSignOut && (
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium"
+                  >
+                    Cerrar sesión
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleMicrosoftLogin()}
+                  className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Iniciar sesión con Microsoft
+                </button>
+              </div>
             )}
           </div>
 
