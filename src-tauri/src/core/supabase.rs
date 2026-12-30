@@ -843,6 +843,8 @@ pub async fn upload_nebula_skin(
     .await
 }
 
+pub const PASSWORD_RESET_REDIRECT_URL: &str = "https://nebuladevstudios.com/reset-password.html";
+
 pub async fn request_nebula_password_reset_with_config(
     base_url: &str,
     publishable_key: &str,
@@ -852,8 +854,13 @@ pub async fn request_nebula_password_reset_with_config(
     let key = validate_publishable_key(publishable_key)?;
     let clean_email = validate_email(email)?;
     let client = build_http_client()?;
+    let mut recover_url = url::Url::parse(&format!("{base}/auth/v1/recover"))
+        .map_err(|e| format!("URL de recuperación inválida: {e}"))?;
+    recover_url
+        .query_pairs_mut()
+        .append_pair("redirect_to", PASSWORD_RESET_REDIRECT_URL);
     let resp = client
-        .post(format!("{base}/auth/v1/recover"))
+        .post(recover_url)
         .header("apikey", &key)
         .header("Content-Type", "application/json")
         .json(&json!({ "email": clean_email }))
@@ -1076,6 +1083,10 @@ mod tests {
         assert!(validate_publishable_key("random_key_value_123456789").is_err());
         assert!(validate_supabase_url("http://insecure.supabase.co").is_err());
         assert!(validate_supabase_url(SUPABASE_URL).is_ok());
+        assert_eq!(
+            PASSWORD_RESET_REDIRECT_URL,
+            "https://nebuladevstudios.com/reset-password.html"
+        );
     }
 
     #[test]

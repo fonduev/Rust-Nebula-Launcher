@@ -76,50 +76,68 @@
       "desc.privacy": "Cómo maneja Nebula tus sesiones, perfiles, archivos de juego y preferencias del sitio web.",
 
       /* index.html */
-      "idx.hero.pill": "Proyecto independiente de código abierto",
-      "idx.hero.h1": "Tus mundos de Minecraft, cada uno con sus mods.",
-      "idx.hero.lead": "Mantén una partida de supervivencia y un servidor con amigos en versiones distintas. Nebula separa sus mods, ajustes y mundos sin tocar tu carpeta .minecraft.",
+      "guide.live.title": "05 · Qué puedes cambiar mientras juegas",
+      "guide.live.p": "En la beta del taller de escritorio, abre Instancias → Taller → Nebula Client con el juego cerrado. Instala el cliente y una versión compatible de Fabric API. La beta apunta a Minecraft Java 1.21.11 y 26.x con Fabric.",
+      "guide.live.steps": "Inicia esa instancia desde Nebula y vuelve al taller. Espera a que aparezca «En vivo» y cambia un indicador. La fila confirma si está activo en la partida. Los mods externos necesitan integrar este control. En la pestaña Mods, los cambios de archivos quedan pendientes hasta que cierres el juego.",
+      "gallery.open": "Ampliar captura",
+      "gallery.close": "Cerrar",
+      "gallery.prev": "Anterior",
+      "gallery.next": "Siguiente",
+      "gallery.views": "Vistas del launcher",
+      "gallery.home": "Inicio · Nebula Launcher para Windows",
+      "shot.workshop": "Taller con la lista de mods instalados y el catálogo de Modrinth",
+      "shot.client": "Panel de Nebula Client con los interruptores y la vista previa del HUD",
+      "shot.instances": "Instancias de Minecraft y sus versiones",
+      "shot.discover": "Explorador de contenido de Modrinth",
+      "shot.wardrobe": "Armario con vista de la skin en 3D",
+      "shot.servers": "Servidores de la instancia",
+      "shot.stats": "Estadísticas del launcher",
+      "shot.settings": "Preferencias del launcher",
+
+      "idx.hero.pill": "Launcher independiente de código abierto",
+      "idx.hero.h1": "Cada mundo con sus mods.",
+      "idx.hero.lead": "Organiza tus partidas de Minecraft Java en instancias separadas. Cambia de versión, instala mods y conserva los ajustes de cada mundo.",
       "idx.hero.cta_dl": "Ver descargas",
-      "idx.hero.cta_gh": "Ver en GitHub",
-      "idx.hero.meta": "Minecraft Java Edition · Código abierto · Sin telemetría",
+      "idx.hero.cta_gh": "Ver el taller",
+      "idx.hero.meta": "Sin anuncios · Sin telemetría",
       "idx.hero.img_alt": "Vista principal de Nebula Launcher con panorama de la instancia activa, visor 3D y accesos rápidos.",
       "idx.hero.note": "<strong>Inicio de sesión oficial con Microsoft activo.</strong> Para jugar se requiere una cuenta Microsoft con licencia verificada de Minecraft Java Edition.",
 
-      "idx.sc.label": "Interfaz real",
-      "idx.sc.h2": "Diseñado para quitar fricción antes de jugar.",
-      "idx.sc.p": "Capturas reales del binario compilado para Windows, sin maquetas.",
-      "idx.sc.t1": "Inicio",
+      "idx.sc.label": "Dentro de Nebula",
+      "idx.sc.h2": "Prepara tu próxima partida",
+      "idx.sc.p": "Explora la versión de desarrollo para Windows. Pulsa cualquier captura para ampliarla.",
+      "idx.sc.t1": "Taller de mods",
       "idx.sc.t2": "Instancias",
       "idx.sc.t3": "Armario 3D",
-      "idx.sc.t4": "Diagnóstico",
+      "idx.sc.t4": "Nebula Client",
 
-      "idx.sc.p1.tag": "Inicio",
-      "idx.sc.p1.h3": "Panoramas reales por versión y lanzamiento limpio.",
-      "idx.sc.p1.p": "El fondo refleja automáticamente el panorama de la versión seleccionada o el banner de tu modpack.",
-      "idx.sc.p1.li1": "RAM recomendada según la memoria física del equipo.",
-      "idx.sc.p1.li2": "Accesos directos a Mundos, Capturas y options.txt.",
-      "idx.sc.p1.li3": "Visor de skin 3D en vivo con animaciones.",
+      "idx.sc.p1.tag": "Taller de modpacks",
+      "idx.sc.p1.h3": "Prueba un mod sin perder los demás",
+      "idx.sc.p1.p": "Busca en Modrinth y compara los resultados con lo que ya tienes instalado en la instancia.",
+      "idx.sc.p1.li1": "Filtra por versión y cargador.",
+      "idx.sc.p1.li2": "Desactiva archivos sin borrarlos.",
+      "idx.sc.p1.li3": "Cancela cambios pendientes antes de cerrar el juego.",
 
       "idx.sc.p2.tag": "Instancias",
-      "idx.sc.p2.h3": "Seis loaders separados de tu .minecraft.",
+      "idx.sc.p2.h3": "Cambia de versión sin mezclar partidas",
       "idx.sc.p2.p": "Vanilla, Fabric, Quilt, Forge, NeoForge y OptiFine en carpetas independientes con mods, mundos y Java propios.",
       "idx.sc.p2.li1": "Búsqueda e instalación directa desde Modrinth.",
       "idx.sc.p2.li2": "Cuarentena de mods y exportación ZIP segura.",
       "idx.sc.p2.li3": "Selector de versión antes de instalar cada modpack.",
 
       "idx.sc.p3.tag": "Armario 3D",
-      "idx.sc.p3.h3": "Compositor de capas y editor píxel a píxel.",
+      "idx.sc.p3.h3": "Edita tu skin y revisa cada capa",
       "idx.sc.p3.p": "Carga skins 64×64 o 64×32, pinta por zona con zoom y previsualiza los cambios al instante en 3D.",
       "idx.sc.p3.li1": "Pincel, borrador, relleno delimitado y cuentagotas.",
       "idx.sc.p3.li2": "Deshacer/rehacer y visibilidad por capa corporal.",
       "idx.sc.p3.li3": "Subida al perfil de Mojang con cuenta Microsoft verificada.",
 
-      "idx.sc.p4.tag": "Diagnóstico",
-      "idx.sc.p4.h3": "Hardware en vivo y limpieza segura.",
-      "idx.sc.p4.p": "Consulta CPU, GPU, RAM e historial de 7 días sin enviar datos fuera de tu equipo.",
-      "idx.sc.p4.li1": "Lectura nativa mediante sysinfo.",
-      "idx.sc.p4.li2": "Vista previa exacta antes de borrar temporales.",
-      "idx.sc.p4.li3": "Nunca toca saves/, mods/ ni config/.",
+      "idx.sc.p4.tag": "En desarrollo · Fabric",
+      "idx.sc.p4.h3": "Interruptores en plena partida",
+      "idx.sc.p4.p": "Nebula Client está diseñado para cambiar módulos compatibles desde el taller y confirmar su estado en el juego.",
+      "idx.sc.p4.li1": "FPS, coordenadas y reloj local.",
+      "idx.sc.p4.li2": "El HUD requiere Fabric API.",
+      "idx.sc.p4.li3": "Los JAR convencionales requieren reiniciar.",
 
       /* Bento */
       "idx.b.label": "Ingeniería",
@@ -258,6 +276,7 @@
       "dl.c2.h3": "Verificar integridad (SHA-256)",
       "dl.c2.p": "Abre PowerShell en la carpeta de descargas y ejecuta el comando. Compara el resultado con la línea del archivo en <code>SHA256SUMS.txt</code>. Si difiere, descártalo.",
       "dl.note": "<strong>Windows SmartScreen:</strong> Nebula Launcher es software open-source y el instalador aún no cuenta con un certificado comercial de firma de código, por lo que Windows SmartScreen puede mostrar un aviso preventivo (<em>&ldquo;Más información → Ejecutar de todas formas&rdquo;</em>). Antes de ejecutarlo, puedes comprobar su integridad descargando <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher/releases/latest/download/SHA256SUMS.txt\" target=\"_blank\" rel=\"noopener\">SHA256SUMS.txt</a>, ejecutando <code>Get-FileHash NebulaSetup.exe -Algorithm SHA256</code> y revisando el <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher\" target=\"_blank\" rel=\"noopener\">código fuente en GitHub</a>.",
+      "dl.linux_note": "<strong>Linux (AppImage y .deb):</strong> si tu distribución no incluye FUSE 2 y el archivo <code>.AppImage</code> no inicia, instala el paquete <code>.deb</code> con tu gestor de paquetes (por ejemplo <code>sudo apt install ./Nebula.Launcher_*.deb</code>).",
 
       /* faq.html */
       "faq.hero.label": "Soporte",
@@ -400,50 +419,68 @@
       "desc.privacy": "How Nebula handles your sessions, profiles, game files and website preferences.",
 
       /* index.html */
-      "idx.hero.pill": "Independent open-source project",
-      "idx.hero.h1": "Your Minecraft worlds, each with its own mods.",
-      "idx.hero.lead": "Keep your survival world and your friends’ server on different versions. Nebula separates mods, settings and saves while leaving your .minecraft folder untouched.",
+      "guide.live.title": "05 · What you can change while playing",
+      "guide.live.p": "In the desktop workshop beta, open Instances → Workshop → Nebula Client with the game closed. Install the client and a matching version of Fabric API. The beta targets Minecraft Java 1.21.11 and 26.x with Fabric.",
+      "guide.live.steps": "Launch that instance from Nebula and return to the workshop. Wait for “En vivo” and toggle an indicator. Its row confirms whether it is active in game. Third-party mods must integrate this control. File changes in the Mods tab are queued until you close the game.",
+      "gallery.open": "Enlarge screenshot",
+      "gallery.close": "Close",
+      "gallery.prev": "Previous",
+      "gallery.next": "Next",
+      "gallery.views": "Launcher views",
+      "gallery.home": "Home · Nebula Launcher for Windows",
+      "shot.workshop": "Workshop with installed mods and the Modrinth catalog",
+      "shot.client": "Nebula Client switches and HUD preview",
+      "shot.instances": "Minecraft instances and their versions",
+      "shot.discover": "Modrinth content browser",
+      "shot.wardrobe": "Wardrobe with a 3D skin preview",
+      "shot.servers": "Instance servers",
+      "shot.stats": "Launcher statistics",
+      "shot.settings": "Launcher preferences",
+
+      "idx.hero.pill": "Independent open-source launcher",
+      "idx.hero.h1": "Your worlds. Your mods.",
+      "idx.hero.lead": "Keep your Minecraft Java games in separate instances. Switch versions, install mods and keep each world’s settings intact.",
       "idx.hero.cta_dl": "View downloads",
-      "idx.hero.cta_gh": "View on GitHub",
-      "idx.hero.meta": "Minecraft Java Edition · Open source · No telemetry",
+      "idx.hero.cta_gh": "Explore the workshop",
+      "idx.hero.meta": "Ad-free · No telemetry",
       "idx.hero.img_alt": "Nebula Launcher main view showing the active version panorama, 3D skin viewer, and quick actions.",
       "idx.hero.note": "<strong>Official Microsoft sign-in is live.</strong> Playing requires a Microsoft account with a verified Minecraft Java Edition license.",
 
-      "idx.sc.label": "Real interface",
-      "idx.sc.h2": "Built to remove friction before you play.",
-      "idx.sc.p": "Actual captures from the compiled Windows binary, never mockups.",
-      "idx.sc.t1": "Home",
+      "idx.sc.label": "Inside Nebula",
+      "idx.sc.h2": "Set up your next game",
+      "idx.sc.p": "Explore the Windows development build. Select a screenshot to enlarge it.",
+      "idx.sc.t1": "Mod workshop",
       "idx.sc.t2": "Instances",
       "idx.sc.t3": "3D Wardrobe",
-      "idx.sc.t4": "Diagnostics",
+      "idx.sc.t4": "Nebula Client",
 
-      "idx.sc.p1.tag": "Home",
-      "idx.sc.p1.h3": "Per-version panoramas and clean launch.",
-      "idx.sc.p1.p": "The backdrop automatically matches the selected version's panorama or your modpack banner.",
-      "idx.sc.p1.li1": "Recommended RAM based on system memory.",
-      "idx.sc.p1.li2": "Direct shortcuts to Worlds, Screenshots, and options.txt.",
-      "idx.sc.p1.li3": "Live 3D skin viewer with animation controls.",
+      "idx.sc.p1.tag": "Modpack workshop",
+      "idx.sc.p1.h3": "Try a mod without losing the rest",
+      "idx.sc.p1.p": "Search Modrinth alongside the mods already installed in this instance.",
+      "idx.sc.p1.li1": "Filter by game version and loader.",
+      "idx.sc.p1.li2": "Disable files without deleting them.",
+      "idx.sc.p1.li3": "Cancel pending changes before you close the game.",
 
       "idx.sc.p2.tag": "Instances",
-      "idx.sc.p2.h3": "Six loaders kept apart from .minecraft.",
+      "idx.sc.p2.h3": "Switch versions without mixing worlds",
       "idx.sc.p2.p": "Vanilla, Fabric, Quilt, Forge, NeoForge, and OptiFine in separate folders with dedicated mods, worlds, and Java.",
       "idx.sc.p2.li1": "Built-in Modrinth search and one-click install.",
       "idx.sc.p2.li2": "Mod quarantine and safe ZIP export.",
       "idx.sc.p2.li3": "Version picker before installing any modpack.",
 
       "idx.sc.p3.tag": "3D Wardrobe",
-      "idx.sc.p3.h3": "Layered outfits and pixel-level editing.",
+      "idx.sc.p3.h3": "Edit your skin and inspect each layer",
       "idx.sc.p3.p": "Drop in 64×64 or 64×32 skins, paint per body region with zoom, and preview instantly in 3D.",
       "idx.sc.p3.li1": "Brush, eraser, zone-bounded fill, and eyedropper.",
       "idx.sc.p3.li2": "Undo/redo history and per-layer visibility toggles.",
       "idx.sc.p3.li3": "Upload to your Mojang profile with a verified Microsoft account.",
 
-      "idx.sc.p4.tag": "Diagnostics",
-      "idx.sc.p4.h3": "Live hardware and safe cache cleanup.",
-      "idx.sc.p4.p": "View CPU, GPU, RAM, and 7-day history without sending data off your PC.",
-      "idx.sc.p4.li1": "Native hardware metrics via sysinfo.",
-      "idx.sc.p4.li2": "Exact preview before deleting temporary caches.",
-      "idx.sc.p4.li3": "Never touches saves/, mods/, or config/.",
+      "idx.sc.p4.tag": "In development · Fabric",
+      "idx.sc.p4.h3": "Switch modules while playing",
+      "idx.sc.p4.p": "Nebula Client is designed to toggle compatible modules from the workshop and confirm their state in the game.",
+      "idx.sc.p4.li1": "FPS, coordinates and local time.",
+      "idx.sc.p4.li2": "The HUD requires Fabric API.",
+      "idx.sc.p4.li3": "Regular JAR files need a restart.",
 
       /* Bento */
       "idx.b.label": "Engineering",
@@ -582,6 +619,7 @@
       "dl.c2.h3": "Verify integrity (SHA-256)",
       "dl.c2.p": "Open PowerShell in the downloads folder and run the command. Compare the result to the matching file in <code>SHA256SUMS.txt</code>. Discard it if the values differ.",
       "dl.note": "<strong>Windows SmartScreen:</strong> Nebula Launcher is open-source software and the installer does not yet have a commercial code signing certificate, so Windows SmartScreen may show a preventive warning (<em>&ldquo;More info → Run anyway&rdquo;</em>). Before running it, you can verify its integrity by downloading <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher/releases/latest/download/SHA256SUMS.txt\" target=\"_blank\" rel=\"noopener\">SHA256SUMS.txt</a>, running <code>Get-FileHash NebulaSetup.exe -Algorithm SHA256</code>, and inspecting the <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher\" target=\"_blank\" rel=\"noopener\">source code on GitHub</a>.",
+      "dl.linux_note": "<strong>Linux (AppImage &amp; .deb):</strong> if your distro does not ship FUSE 2 and the <code>.AppImage</code> fails to launch, install the <code>.deb</code> package via your package manager (for example <code>sudo apt install ./Nebula.Launcher_*.deb</code>).",
 
       /* faq.html */
       "faq.hero.label": "Support",
@@ -789,6 +827,63 @@
     });
   }
 
+  function initGallery() {
+    var shots = Array.from(document.querySelectorAll('main img[src*=".webp"]'));
+    if (!shots.length || !window.HTMLDialogElement) return;
+    var viewer = document.createElement("dialog");
+    viewer.className = "viewer";
+    viewer.setAttribute("aria-labelledby", "viewer-caption");
+    viewer.innerHTML =
+      '<div class="viewer-bar"><span id="viewer-caption"></span>' +
+      '<button type="button" data-close autofocus data-i18n="gallery.close"></button></div>' +
+      '<img class="viewer-shot" alt="">' +
+      '<div class="viewer-bar" data-pager><button type="button" data-prev data-i18n="gallery.prev"></button>' +
+      '<output></output><button type="button" data-next data-i18n="gallery.next"></button></div>';
+    document.body.appendChild(viewer);
+    viewer.querySelectorAll("[data-i18n]").forEach(function (el) {
+      el.textContent = t(el.dataset.i18n);
+    });
+    var position = 0;
+    var image = viewer.querySelector("img");
+    function select(i) {
+      position = (i + shots.length) % shots.length;
+      var shot = shots[position];
+      image.src = shot.src;
+      image.alt = shot.alt;
+      viewer.querySelector("#viewer-caption").textContent = shot.alt;
+      viewer.querySelector("output").textContent = (position + 1) + " / " + shots.length;
+    }
+    viewer.querySelector("[data-pager]").hidden = shots.length < 2;
+    viewer.querySelector("[data-close]").onclick = function () { viewer.close(); };
+    viewer.querySelector("[data-prev]").onclick = function () { select(position - 1); };
+    viewer.querySelector("[data-next]").onclick = function () { select(position + 1); };
+    viewer.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+        ev.preventDefault();
+        select(position + (ev.key === "ArrowLeft" ? -1 : 1));
+      }
+    });
+    viewer.addEventListener("click", function (ev) {
+      if (ev.target === viewer) viewer.close();
+    });
+    shots.forEach(function (shot, index) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "view-shot";
+      button.setAttribute("aria-haspopup", "dialog");
+      var label = document.createElement("span");
+      label.className = "view-label";
+      label.dataset.i18n = "gallery.open";
+      label.textContent = t("gallery.open");
+      shot.replaceWith(button);
+      button.append(label, shot);
+      button.onclick = function () {
+        select(index);
+        viewer.showModal();
+      };
+    });
+  }
+
   function initFaq() {
     document.querySelectorAll(".faq-trigger").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -935,6 +1030,7 @@
   initLangSwitch();
   initMobileNav();
   initShowcaseTabs();
+  initGallery();
   initFaq();
   initReveal();
   initDownloadInfo();

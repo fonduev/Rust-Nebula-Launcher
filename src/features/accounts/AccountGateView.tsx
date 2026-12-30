@@ -362,7 +362,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                 </div>
               )}
 
-              <form onSubmit={(e) => void handleNebulaSubmit(e)} className="mt-3 space-y-2.5">
+              <form onSubmit={(e) => void handleNebulaSubmit(e)} className="mt-3 flex flex-1 flex-col gap-2.5">
                 {nebulaMode === "signup" && (
                   <input
                     type="text"
@@ -432,6 +432,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                     </span>
                   </label>
                 )}
+                <div className="mt-auto space-y-2 pt-2">
                 <button
                   type="submit"
                   disabled={busy || (nebulaMode === "signup" && !acceptedTerms)}
@@ -453,7 +454,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                   </span>
                 </button>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] text-[#71717A]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#71717A]">
                   <button
                     type="button"
                     disabled={busy}
@@ -512,6 +513,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                   >
                     Reenviar verificación
                   </button>
+                </div>
                 </div>
               </form>
             </section>

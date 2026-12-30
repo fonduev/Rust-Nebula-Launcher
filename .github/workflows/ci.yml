@@ -50,6 +50,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node scripts/check_i18n.js
+      - run: node scripts/check_docs_refs.js
       - run: node --test scripts/release.test.js
       - run: cargo check --locked --manifest-path src-tauri/Cargo.toml
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
