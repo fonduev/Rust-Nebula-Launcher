@@ -54,9 +54,9 @@ Verify an installer in PowerShell:
 Get-FileHash -Algorithm SHA256 .\Nebula.Launcher_*.exe
 ```
 
-## Code Signing Policy
+## Build Provenance & Security
 
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) *(application in progress)*.
+Windows installers do not yet use a commercial Authenticode certificate, so Windows SmartScreen may display a preventive warning. Always verify downloads against `SHA256SUMS.txt` and Ed25519 updater signatures (`.sig`) published on GitHub Releases.
 
 ### Team Roles & Build Provenance
 

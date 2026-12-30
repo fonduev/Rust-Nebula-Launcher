@@ -13,7 +13,7 @@
 
 - Auto-actualizador nativo de **Tauri 2** (`tauri-plugin-updater` + `tauri-plugin-process`) con verificación de firma **Ed25519**, barra de progreso real (`chunkLength / contentLength`), banner no intrusivo al iniciar y reinicio controlado (`relaunch()`).
 - Workflow de Release (`.github/workflows/release.yml`) firmado en CI con publicación automática de `Nebula.Launcher_0.1.2_x64-setup.exe`, firma `.sig`, `SHA256SUMS.txt` y `latest.json` (`windows-x86_64`).
-- Preparación para firma gratuita de **SignPath Foundation**: añadidos `LICENSE` (MIT), sección **Code Signing Policy** en `README.md` y aviso bilingüe ES/EN en `docs/download.html`.
+- Licencia MIT (`LICENSE`) y documentación de verificación SHA-256 en `README.md` y `docs/download.html`.
 - Pulido de marca para revisión de Mojang: Hero H1 actualizado a launcher independiente, `"Buscar skin por usuario"` en Armario 3D, limpieza de `"(Contrato Proxy)"` en Explorar y eliminación de `"ejemplo offline/dev"`.
 
 ## v0.1.1 — 2026-12-29

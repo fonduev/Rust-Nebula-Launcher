@@ -152,7 +152,7 @@
         </div>
 
         <div class="callout is-warn" data-reveal data-i18n-html="dl.note">
-          <strong>Windows SmartScreen y firma de código:</strong> al ser un proyecto independiente en fase inicial, el instalador puede mostrar un aviso mientras completamos la firma gratuita proporcionada por <a href="https://signpath.io/" target="_blank" rel="noopener">SignPath.io</a> con certificado de <a href="https://signpath.org/" target="_blank" rel="noopener">SignPath Foundation</a> (<em>&ldquo;Free code signing provided by SignPath.io, certificate by SignPath Foundation — application in progress&rdquo;</em>). Consulta nuestra <a href="https://github.com/fonduev/Rust-Nebula-Launcher#code-signing-policy" target="_blank" rel="noopener">Code Signing Policy</a> o audita el código y la compilación de GitHub Actions antes de ejecutarlo.
+          <strong>Windows SmartScreen:</strong> Nebula Launcher es software open-source y el instalador aún no cuenta con un certificado comercial de firma de código, por lo que Windows SmartScreen puede mostrar un aviso preventivo (<em>&ldquo;Más información → Ejecutar de todas formas&rdquo;</em>). Antes de ejecutarlo, puedes comprobar su integridad descargando <a href="https://github.com/fonduev/Rust-Nebula-Launcher/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt</a>, ejecutando <code>Get-FileHash NebulaSetup.exe -Algorithm SHA256</code> y revisando el <a href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener">código fuente en GitHub</a>.
         </div>
       </div>
     </section>
