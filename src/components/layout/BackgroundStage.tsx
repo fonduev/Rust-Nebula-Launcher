@@ -1,21 +1,23 @@
 import React, { useEffect, useRef, useState } from "react";
-import { NebulaCanvasBackground } from "./NebulaCanvasBackground";
 
 interface BackgroundStageProps {
   wallpaper: string;
   backgroundUrl?: string | null;
   performanceMode?: boolean;
+  showWallpaper?: boolean;
 }
 
-const CANVAS_TOKEN = "__NEBULA_CANVAS__";
+const SOLID_TOKEN = "__OBSIDIAN_SOLID__";
 
 export const BackgroundStage: React.FC<BackgroundStageProps> = ({
   wallpaper,
   backgroundUrl = null,
-  performanceMode = false,
+  showWallpaper = false,
 }) => {
-  const fallbackToken = performanceMode ? `/wallpapers/${wallpaper}` : CANVAS_TOKEN;
-  const targetSrc = backgroundUrl || fallbackToken;
+  // Por defecto (tema Obsidiana) fondo sólido neutro #09090B en todas las vistas.
+  // En Inicio se conserva el panorama real de Minecraft con velo oscuro neutro.
+  const targetSrc =
+    backgroundUrl || (showWallpaper && wallpaper ? `/wallpapers/${wallpaper}` : SOLID_TOKEN);
 
   const [layers, setLayers] = useState<[string, string]>([targetSrc, targetSrc]);
   const [activeLayer, setActiveLayer] = useState<0 | 1>(0);
@@ -36,33 +38,28 @@ export const BackgroundStage: React.FC<BackgroundStageProps> = ({
 
   const handleImgError = (idx: 0 | 1) => {
     setLayers((prev) => {
-      if (prev[idx] === fallbackToken) return prev;
+      if (prev[idx] === SOLID_TOKEN) return prev;
       const next: [string, string] = [prev[0], prev[1]];
-      next[idx] = fallbackToken;
+      next[idx] = SOLID_TOKEN;
       return next;
     });
   };
 
+  const hasArtwork = targetSrc !== SOLID_TOKEN;
+
   return (
-    <div className="pointer-events-none fixed inset-0 overflow-hidden bg-[#050611]">
+    <div className="pointer-events-none fixed inset-0 overflow-hidden bg-[#09090B]">
       {([0, 1] as const).map((idx) => {
         const src = layers[idx];
         const isActive = activeLayer === idx;
-        // Montar el Canvas animado únicamente cuando es la capa activa o saliente visible,
-        // para no consumir CPU/GPU mientras un panorama o banner real lo cubre.
-        if (src === CANVAS_TOKEN) {
-          if (!isActive && targetSrc !== CANVAS_TOKEN) {
-            return null;
-          }
+        if (src === SOLID_TOKEN) {
           return (
             <div
               key={idx}
-              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+              className={`absolute inset-0 bg-[#09090B] transition-opacity duration-500 ease-in-out ${
                 isActive ? "opacity-100" : "opacity-0"
               }`}
-            >
-              <NebulaCanvasBackground />
-            </div>
+            />
           );
         }
 
@@ -73,46 +70,36 @@ export const BackgroundStage: React.FC<BackgroundStageProps> = ({
             alt=""
             aria-hidden="true"
             onError={() => handleImgError(idx)}
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-in-out ${
               isActive ? "opacity-100" : "opacity-0"
             }`}
             style={{
-              transform: "scale(1.04)",
-              filter: "brightness(0.68) saturate(1.12)",
+              transform: "scale(1.03)",
+              filter: "brightness(0.55) saturate(0.88)",
             }}
           />
         );
       })}
 
-      {/* Viñeta oscura lateral e inferior estilo cinemático para contraste */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(circle at 54% 46%, rgba(16, 12, 38, 0.14) 0%, rgba(7, 8, 22, 0.62) 56%, rgba(4, 5, 14, 0.92) 100%)",
-        }}
-      />
-
-      {/* Degradado inferior para dar lectura nítida al carrusel */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-60"
-        style={{
-          background:
-            "linear-gradient(to top, rgba(4, 5, 14, 0.96) 0%, rgba(4, 5, 14, 0.68) 52%, transparent 100%)",
-        }}
-      />
-
-      {/* Halo sutil cósmico detrás de la skin central */}
-      <div
-        className="absolute left-1/2 top-[46%] h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45 blur-3xl"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(139, 92, 246, 0.34) 0%, rgba(244, 114, 182, 0.14) 36%, rgba(34, 211, 238, 0.12) 60%, transparent 74%)",
-        }}
-      />
-
-      {/* Textura sutil de grano (~4%) para romper el acabado plástico del glassmorphism */}
-      <div aria-hidden="true" className="nebula-grain absolute inset-0" />
+      {/* Velo oscuro neutro puro para garantizar legibilidad sobre el panorama */}
+      {hasArtwork && (
+        <>
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(9, 9, 11, 0.72) 0%, rgba(9, 9, 11, 0.48) 42%, rgba(9, 9, 11, 0.94) 100%)",
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(90deg, rgba(9, 9, 11, 0.84) 0%, rgba(9, 9, 11, 0.25) 50%, rgba(9, 9, 11, 0.82) 100%)",
+            }}
+          />
+        </>
+      )}
     </div>
   );
 };

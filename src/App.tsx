@@ -110,6 +110,7 @@ export function App() {
   const [bootstrap, setBootstrap] = useState<AppBootstrap>(INITIAL_BOOTSTRAP);
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [wallpaperIndex, setWallpaperIndex] = useState<number>(0);
+  const [showWallpaper, setShowWallpaper] = useState<boolean>(false);
   const [selectedInstanceFolder, setSelectedInstanceFolder] = useState<string | null>(null);
   const [selectedVanillaVersion, setSelectedVanillaVersion] = useState<string>("1.21.1");
   const [offlineUsername, setOfflineUsername] = useState<string>("NebulaPlayer");
@@ -631,30 +632,30 @@ export function App() {
   );
 
   const closePromptModal = closePromptOpen ? (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#04050d]/84 p-4">
-      <div className="galaxy-glass-strong w-full max-w-md space-y-4 rounded-3xl border border-violet-400/35 p-5 shadow-2xl">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#09090B]/84 p-4">
+      <div className="w-full max-w-md space-y-4 rounded-[10px] border border-[#2E2E34] bg-[#111113] p-5 shadow-2xl">
         <div className="space-y-1">
-          <h2 className="text-base font-bold text-white">¿Minimizar a la bandeja o salir?</h2>
-          <p className="text-xs leading-relaxed text-slate-300">
-            Puedes dejar Nebula Launcher en la bandeja del sistema para relanzar rápido o cerrarlo por completo.
+          <h2 className="text-base font-semibold text-[#FAFAFA]">¿Minimizar a la bandeja o salir?</h2>
+          <p className="text-xs leading-relaxed text-[#A1A1AA]">
+            Puedes dejar Nebula en la bandeja del sistema o cerrarlo por completo.
           </p>
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs text-slate-200">
+        <label className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2 text-xs text-[#E4E4E7]">
           <input
             type="checkbox"
             checked={closePromptRemember}
             onChange={(e) => setClosePromptRemember(e.target.checked)}
             className="galaxy-checkbox"
           />
-          <span>No volver a preguntar (puedes cambiarlo luego en Ajustes)</span>
+          <span>No volver a preguntar</span>
         </label>
 
         <div className="flex flex-wrap justify-end gap-2">
           <button
             type="button"
             onClick={() => setClosePromptOpen(false)}
-            className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-xs text-slate-200 hover:bg-white/15"
+            className="obs-btn-secondary cursor-pointer px-3 py-2 text-xs font-medium"
           >
             Cancelar
           </button>
@@ -667,9 +668,9 @@ export function App() {
                 if (rem) void refreshBootstrap();
               });
             }}
-            className="cursor-pointer rounded-xl border border-violet-400/40 bg-violet-600/85 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+            className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs font-medium"
           >
-            Minimizar a la bandeja
+            Minimizar
           </button>
           <button
             type="button"
@@ -678,7 +679,7 @@ export function App() {
               setClosePromptOpen(false);
               void performCloseAction("exit", rem);
             }}
-            className="cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+            className="cursor-pointer rounded-[8px] bg-[#EF4444] px-4 py-2 text-xs font-semibold text-[#FAFAFA] hover:opacity-90"
           >
             Salir
           </button>
@@ -713,19 +714,17 @@ export function App() {
   }
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#050611] text-slate-100">
+    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#09090B] text-[#FAFAFA]">
       <BackgroundStage
         wallpaper={activeWallpaper}
         backgroundUrl={activeHomeBackgroundUrl}
         performanceMode={bootstrap.config.performanceMode}
+        showWallpaper={showWallpaper}
       />
 
       <TopNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        activeWallpaper={activeWallpaper}
-        onCycleWallpaper={() => setWallpaperIndex((prev) => (prev + 1) % wallpapers.length)}
-        buildMode={bootstrap.buildMode}
         activeMicrosoftAccount={activeMicrosoftAccount}
         activeNebulaAccount={activeNebulaAccount}
         offlineUsername={offlineUsername}
@@ -736,8 +735,8 @@ export function App() {
       />
 
       {bootstrapError && (
-        <div className="relative z-20 mx-6 mt-2 rounded-xl border border-amber-400/40 bg-[#1b1407]/92 px-4 py-2 text-xs text-amber-100">
-          Aviso al conectar con Rust IPC: {bootstrapError}
+        <div className="relative z-20 mx-6 mt-2 rounded-[8px] border border-[#EF4444]/40 bg-[#111113] px-4 py-2 text-xs text-[#FCA5A5]">
+          {bootstrapError}
         </div>
       )}
 
@@ -745,12 +744,10 @@ export function App() {
         updaterState.stage === "downloading" ||
         updaterState.stage === "ready") &&
         !updateDismissed && (
-          <div className="relative z-20 mx-6 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/40 bg-[#081a24]/92 px-4 py-2 text-xs text-cyan-100">
+          <div className="relative z-20 mx-6 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#2E2E34] bg-[#111113] px-4 py-2 text-xs text-[#FAFAFA]">
             <span>
               {updaterState.stage === "ready" ? (
-                <>
-                  Actualización <strong>v{updaterState.latestVersion}</strong> lista para instalar (firma Ed25519 verificada).
-                </>
+                <>Actualización <strong>v{updaterState.latestVersion}</strong> lista para aplicar.</>
               ) : updaterState.stage === "downloading" ? (
                 <>
                   Descargando <strong>v{updaterState.latestVersion}</strong>
@@ -758,9 +755,7 @@ export function App() {
                 </>
               ) : (
                 <>
-                  Actualización disponible: <strong>v{updaterState.currentVersion}</strong> →{" "}
-                  <strong>v{updaterState.latestVersion}</strong>{" "}
-                  <span className="opacity-80">(GitHub Releases · firma Ed25519)</span>
+                  Nueva versión disponible: <strong>v{updaterState.latestVersion}</strong>
                 </>
               )}
             </span>
@@ -769,23 +764,23 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => void handleApplyAndRelaunch()}
-                  className="cursor-pointer rounded-lg bg-emerald-600/85 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                  className="obs-btn-primary cursor-pointer px-2.5 py-1 text-[11px] font-semibold"
                 >
-                  Reiniciar para aplicar
+                  Reiniciar
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setActiveTab("settings")}
-                  className="cursor-pointer rounded-lg bg-sky-600/80 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-500"
+                  className="obs-btn-primary cursor-pointer px-2.5 py-1 text-[11px] font-semibold"
                 >
-                  {updaterState.stage === "downloading" ? "Ver progreso" : "Ver / Instalar"}
+                  {updaterState.stage === "downloading" ? "Ver progreso" : "Instalar"}
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setUpdateDismissed(true)}
-                className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2 py-1 text-[11px] text-slate-200 hover:bg-white/15"
+                className="obs-btn-secondary cursor-pointer px-2 py-1 text-[11px]"
               >
                 Cerrar
               </button>
@@ -873,34 +868,20 @@ export function App() {
         />
       ) : activeTab === "servers" ? (
         <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="galaxy-glass hud-edge-teal relative z-10 mx-6 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-lg font-bold text-white">Servidores por instancia</h1>
-                <span className="rounded border border-teal-400/35 bg-teal-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-teal-200">
-                  servers.dat
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                Cada instancia mantiene su propia lista en{" "}
-                <code className="text-slate-300">
-                  instances/{activeInstanceForServers?.folderName ?? "<instancia>"}/servers.dat
-                </code>
-                .
-              </p>
-            </div>
+          <div className="relative z-10 mx-6 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] px-5 py-3">
+            <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Servidores</h1>
 
             {bootstrap.instances.length > 0 && activeInstanceForServers && (
               <label className="flex items-center gap-2 text-xs">
-                <span className="text-slate-300">Instancia activa:</span>
+                <span className="text-[#71717A]">Instancia</span>
                 <select
                   value={activeInstanceForServers.folderName}
                   onChange={(e) => setSelectedInstanceFolder(e.target.value)}
-                  className="cursor-pointer rounded-xl border border-violet-400/35 bg-black/55 px-3 py-1.5 text-xs font-medium text-white focus:border-violet-400 focus:outline-none"
+                  className="cursor-pointer rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 text-xs font-medium text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
                 >
                   {bootstrap.instances.map((inst) => (
-                    <option key={inst.folderName} value={inst.folderName} className="bg-[#0b0d1d]">
-                      {inst.name} ({inst.mcVersion} · {inst.loader})
+                    <option key={inst.folderName} value={inst.folderName} className="bg-[#111113]">
+                      {inst.name} ({inst.mcVersion})
                     </option>
                   ))}
                 </select>
@@ -924,8 +905,8 @@ export function App() {
             />
           ) : (
             <div className="relative z-10 flex flex-1 items-center justify-center p-6">
-              <div className="galaxy-glass rounded-3xl px-8 py-6 text-center text-xs text-slate-300">
-                Crea o importa una instancia en el sandbox para consultar su <code>servers.dat</code>.
+              <div className="rounded-[10px] border border-[#1F1F23] bg-[#111113] px-8 py-6 text-center text-xs text-[#71717A]">
+                Crea o importa una instancia para gestionar sus servidores.
               </div>
             </div>
           )}
@@ -948,6 +929,12 @@ export function App() {
           javaDownloadingMajor={javaDownloadingMajor}
           javaDownloadProgress={javaDownloadProgress}
           javaDownloadError={javaDownloadError}
+          showWallpaper={showWallpaper}
+          activeWallpaper={activeWallpaper}
+          onChangeAppearance={(nextShow, nextIdx) => {
+            setShowWallpaper(nextShow);
+            if (typeof nextIdx === "number") setWallpaperIndex(nextIdx);
+          }}
         />
       )}
       </div>

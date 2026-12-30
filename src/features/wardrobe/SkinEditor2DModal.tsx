@@ -10,7 +10,6 @@ import {
   Paintbrush,
   Pipette,
   Redo2,
-  Sparkles,
   Undo2,
   X,
 } from "lucide-react";
@@ -56,7 +55,7 @@ function loadImg(src: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("No se pudo cargar la textura para el taller 2D."));
+    img.onerror = () => reject(new Error("No se pudo cargar la textura."));
     img.src = src;
   });
 }
@@ -95,11 +94,11 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
   const [dims, setDims] = useState<{ w: number; h: number }>({ w: 64, h: 64 });
   const [zoom, setZoom] = useState<number>(8);
   const [tool, setTool] = useState<EditorTool>("brush1");
-  const [color, setColor] = useState<string>("#a855f7");
+  const [color, setColor] = useState<string>("#fafafa");
   const [visibility, setVisibility] = useState<BodyPartVisibility>({ ...DEFAULT_VISIBILITY });
   const [history, setHistory] = useState<HistoryState>({ past: [], future: [] });
   const [previewUrl, setPreviewUrl] = useState<string>(initialSkinUrl);
-  const [hoverInfo, setHoverInfo] = useState<string>("Pasa el cursor por el lienzo");
+  const [hoverInfo, setHoverInfo] = useState<string>("—");
   const [pose, setPose] = useState<SkinPose>("static");
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -113,16 +112,14 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Fondo ajedrezado para visualizar transparencia
     const half = Math.max(2, Math.floor(zoom / 2));
     for (let y = 0; y < canvas.height; y += half) {
       for (let x = 0; x < canvas.width; x += half) {
-        ctx.fillStyle = ((x / half + y / half) & 1) === 0 ? "#181a2a" : "#10121e";
+        ctx.fillStyle = ((x / half + y / half) & 1) === 0 ? "#18181b" : "#111113";
         ctx.fillRect(x, y, half, half);
       }
     }
 
-    // Dibujar píxeles respetando la visibilidad de cada parte/capa
     for (let py = 0; py < h; py++) {
       for (let px = 0; px < w; px++) {
         const part = getBodyPartAt(px, py, w, h);
@@ -134,14 +131,13 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
           ctx.fillRect(px * zoom, py * zoom, zoom, zoom);
         }
         if (part && !visibility[part]) {
-          ctx.fillStyle = "rgba(5, 6, 17, 0.55)";
+          ctx.fillStyle = "rgba(9, 9, 11, 0.62)";
           ctx.fillRect(px * zoom, py * zoom, zoom, zoom);
         }
       }
     }
 
-    // Cuadrícula sutil por píxel
-    ctx.strokeStyle = "rgba(255,255,255,0.08)";
+    ctx.strokeStyle = "rgba(255,255,255,0.06)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 0; x <= w; x++) {
@@ -322,41 +318,31 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#04050d]/88 p-3"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#09090B]/88 p-3"
       role="dialog"
       aria-modal="true"
-      aria-label="Taller de Skins 2D"
+      aria-label="Editor 2D"
     >
-      <div className="galaxy-glass-strong flex max-h-[calc(100vh-24px)] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-white/15 shadow-2xl">
+      <div className="flex max-h-[calc(100vh-24px)] w-full max-w-6xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl">
         {/* Cabecera */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-5 py-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/40 bg-violet-500/20">
-              <Paintbrush className="h-4 w-4 text-violet-200" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-white">Taller de Skins 2D</h2>
-              <p className="text-[11px] text-slate-400">
-                Textura {dims.w}×{dims.h}
-                {isComposed64 && (
-                  <span className="ml-1.5 rounded bg-violet-500/25 px-1.5 py-0.5 text-[10px] font-medium text-violet-200">
-                    Editas la versión compuesta 64×64
-                  </span>
-                )}{" "}
-                · {hoverInfo} · Historial {history.past.length}/{MAX_HISTORY_STEPS}
-              </p>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] px-5 py-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[#FAFAFA]">Editor 2D</h2>
+            <p className="tabular-nums text-[11px] text-[#71717A]">
+              {dims.w}×{dims.h}
+              {isComposed64 && " (con accesorio)"} · {hoverInfo} · {history.past.length}/{MAX_HISTORY_STEPS}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/35 p-0.5 text-[11px]">
+            <div className="flex items-center gap-0.5 rounded-[7px] border border-[#27272A] bg-[#09090B] p-0.5 text-[11px]">
               {ZOOM_LEVELS.map((z) => (
                 <button
                   key={z}
                   type="button"
                   onClick={() => setZoom(z)}
-                  className={`cursor-pointer rounded-lg px-2 py-1 font-mono font-semibold ${
-                    zoom === z ? "bg-violet-600 text-white" : "text-slate-300 hover:text-white"
+                  className={`tabular-nums cursor-pointer rounded-[5px] px-2 py-1 font-medium transition-colors ${
+                    zoom === z ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A] hover:text-[#FAFAFA]"
                   }`}
                 >
                   {z}×
@@ -370,7 +356,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
               disabled={history.past.length === 0}
               title="Deshacer (Ctrl+Z)"
               aria-label="Deshacer"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-white/15 bg-white/8 px-2.5 py-1.5 text-xs text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
+              className="obs-btn-secondary inline-flex cursor-pointer items-center px-2.5 py-1.5 text-xs disabled:opacity-40"
             >
               <Undo2 className="h-3.5 w-3.5" />
             </button>
@@ -380,7 +366,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
               disabled={history.future.length === 0}
               title="Rehacer (Ctrl+Y)"
               aria-label="Rehacer"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-white/15 bg-white/8 px-2.5 py-1.5 text-xs text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
+              className="obs-btn-secondary inline-flex cursor-pointer items-center px-2.5 py-1.5 text-xs disabled:opacity-40"
             >
               <Redo2 className="h-3.5 w-3.5" />
             </button>
@@ -388,8 +374,8 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Cerrar taller"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
+              aria-label="Cerrar editor"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -397,14 +383,14 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
         </div>
 
         {loadError && (
-          <div className="mx-5 mt-3 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-2 text-xs text-rose-100">
+          <div className="mx-5 mt-3 rounded-[8px] border border-[#EF4444]/40 bg-[#18181B] px-3 py-2 text-xs text-[#FCA5A5]">
             {loadError}
           </div>
         )}
 
-        {/* Cuerpo: Lienzo 2D a la izquierda + Controles y visor 3D a la derecha */}
+        {/* Cuerpo */}
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-12">
-          <div className="galaxy-scrollbar flex items-start overflow-auto rounded-2xl border border-white/10 bg-[#060714] p-3 lg:col-span-7">
+          <div className="galaxy-scrollbar flex items-start overflow-auto rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3 lg:col-span-7">
             <canvas
               ref={canvasRef}
               onMouseDown={(e) => {
@@ -418,9 +404,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
                 const coords = getPixelCoords(e);
                 if (coords) {
                   const part = getBodyPartAt(coords[0], coords[1], dims.w, dims.h);
-                  setHoverInfo(
-                    `X:${coords[0]} Y:${coords[1]} · ${part ? part : "fuera de UV"}`
-                  );
+                  setHoverInfo(`${coords[0]}, ${coords[1]}${part ? ` · ${part}` : ""}`);
                   if (isDrawingRef.current) {
                     applyAtPixel(coords[0], coords[1], false);
                   }
@@ -435,16 +419,14 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
                 strokeStartedRef.current = false;
               }}
               style={{ imageRendering: "pixelated" }}
-              className="mx-auto shrink-0 cursor-crosshair rounded border border-white/15"
+              className="mx-auto shrink-0 cursor-crosshair rounded border border-[#27272A]"
             />
           </div>
 
           <div className="galaxy-scrollbar flex flex-col gap-3 overflow-y-auto pr-1 lg:col-span-5">
             {/* Herramientas */}
-            <div className="rounded-2xl border border-white/10 bg-black/30 p-3 text-xs">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Herramientas
-              </div>
+            <div className="rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3 text-xs">
+              <div className="mb-2 text-[11px] font-medium text-[#71717A]">Herramientas</div>
               <div className="grid grid-cols-5 gap-1.5">
                 {[
                   { id: "brush1" as const, label: "1px", icon: <Paintbrush className="h-3.5 w-3.5" /> },
@@ -457,10 +439,10 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => setTool(t.id)}
-                    className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border px-1.5 py-2 text-[10px] font-medium transition ${
+                    className={`flex cursor-pointer flex-col items-center gap-1 rounded-[7px] border px-1.5 py-2 text-[10px] font-medium transition-colors ${
                       tool === t.id
-                        ? "border-violet-400 bg-violet-500/30 text-white"
-                        : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                        ? "border-[#FAFAFA] bg-[#27272A] text-[#FAFAFA]"
+                        : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#2E2E34] hover:text-[#FAFAFA]"
                     }`}
                   >
                     {t.icon}
@@ -471,24 +453,22 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
             </div>
 
             {/* Color y paleta */}
-            <div className="rounded-2xl border border-white/10 bg-black/30 p-3 text-xs">
+            <div className="rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3 text-xs">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Color
-                </span>
+                <span className="text-[11px] font-medium text-[#71717A]">Color</span>
                 <div className="flex items-center gap-1.5">
                   <input
                     type="color"
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
-                    aria-label="Selector de color libre"
-                    className="h-6 w-8 cursor-pointer rounded border border-white/15 bg-transparent"
+                    aria-label="Selector de color"
+                    className="h-6 w-8 cursor-pointer rounded border border-[#27272A] bg-transparent"
                   />
                   <input
                     type="text"
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
-                    className="w-[74px] rounded-lg border border-white/10 bg-black/40 px-2 py-1 font-mono text-[10px] text-white focus:border-violet-400 focus:outline-none"
+                    className="w-[74px] rounded-[6px] border border-[#27272A] bg-[#18181B] px-2 py-1 font-mono text-[10px] text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
                   />
                 </div>
               </div>
@@ -501,21 +481,19 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
                     title={swatch}
                     aria-label={`Color ${swatch}`}
                     style={{ backgroundColor: swatch }}
-                    className={`h-6 w-full cursor-pointer rounded-md border transition ${
+                    className={`h-6 w-full cursor-pointer rounded-[5px] border transition ${
                       color.toLowerCase() === swatch
-                        ? "scale-105 border-white ring-2 ring-violet-400"
-                        : "border-white/20 hover:border-white/60"
+                        ? "border-[#FAFAFA] ring-1 ring-[#FAFAFA]"
+                        : "border-[#27272A] hover:border-[#71717A]"
                     }`}
                   />
                 ))}
               </div>
             </div>
 
-            {/* Visibilidad por parte del cuerpo */}
-            <div className="rounded-2xl border border-white/10 bg-black/30 p-3 text-xs">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Partes / capas visibles
-              </div>
+            {/* Partes visibles */}
+            <div className="rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3 text-xs">
+              <div className="mb-2 text-[11px] font-medium text-[#71717A]">Capas visibles</div>
               <div className="flex flex-wrap gap-1.5">
                 {BODY_PART_LABELS.map((p) => {
                   const active = visibility[p.key];
@@ -524,10 +502,10 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
                       key={p.key}
                       type="button"
                       onClick={() => togglePart(p.key)}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                         active
-                          ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100"
-                          : "border-white/10 bg-white/5 text-slate-500"
+                          ? "border-[#27272A] bg-[#27272A] text-[#FAFAFA]"
+                          : "border-[#1F1F23] bg-[#111113] text-[#71717A]"
                       }`}
                     >
                       {active ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
@@ -538,8 +516,8 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
               </div>
             </div>
 
-            {/* Vista previa 3D en vivo */}
-            <div className="flex h-[245px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-black/30 p-2">
+            {/* Vista previa 3D */}
+            <div className="flex h-[245px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-2">
               <HeroSkinCanvas
                 skinUrl={previewUrl}
                 playerName={playerName}
@@ -551,27 +529,26 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
           </div>
         </div>
 
-        {/* Footer de acciones reutilizando funciones existentes de WardrobeView */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-5 py-3">
+        {/* Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1F1F23] px-5 py-3">
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={busy}
               onClick={() => void onSaveLocal(previewUrl)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
+              className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-50"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Aplicar en Inicio y guardar
+              Aplicar skin
             </button>
             {hasNebulaAccount && (
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void onSaveNebula(previewUrl)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/20 px-3.5 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium disabled:opacity-50"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                Guardar en Nebula Account
+                Guardar en cuenta
               </button>
             )}
           </div>
@@ -579,7 +556,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
             <button
               type="button"
               onClick={() => onDownloadPng(previewUrl)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/15"
+              className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
             >
               <Download className="h-3.5 w-3.5" />
               Exportar PNG
@@ -587,7 +564,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-white/10"
+              className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs font-medium"
             >
               Cerrar
             </button>

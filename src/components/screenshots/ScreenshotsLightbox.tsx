@@ -81,17 +81,17 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex flex-col bg-[#04050d]/95"
+      className="fixed inset-0 z-[70] flex flex-col bg-[#09090B]/96"
       role="dialog"
-      aria-label="Visor de capturas pantalla completa"
+      aria-label="Visor de capturas"
     >
       {/* Top toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-5 py-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] bg-[#111113] px-5 py-3 text-xs">
         <div className="min-w-0">
-          <div className="truncate font-mono text-sm font-bold text-white">
+          <div className="truncate font-mono text-sm font-medium text-[#FAFAFA]">
             {current.filename}
           </div>
-          <div className="text-[11px] text-slate-400">
+          <div className="tabular-nums text-[11px] text-[#71717A]">
             {current.instanceName} · {index + 1}/{items.length}
             {current.width && current.height ? ` · ${current.width}×${current.height}` : ""}
             {` · ${(current.sizeBytes / 1024).toFixed(1)} KB`}
@@ -104,11 +104,11 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
             title="Alejar (-)"
             aria-label="Alejar"
             onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
-            className="cursor-pointer rounded-lg border border-white/15 bg-white/8 p-2 text-slate-200 hover:bg-white/15"
+            className="obs-btn-secondary cursor-pointer p-2"
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </button>
-          <span className="min-w-[46px] text-center font-mono text-[11px] text-slate-200">
+          <span className="tabular-nums min-w-[46px] text-center text-[11px] text-[#A1A1AA]">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -116,7 +116,7 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
             title="Acercar (+)"
             aria-label="Acercar"
             onClick={() => setZoom((z) => Math.min(4, Number((z + 0.25).toFixed(2))))}
-            className="cursor-pointer rounded-lg border border-white/15 bg-white/8 p-2 text-slate-200 hover:bg-white/15"
+            className="obs-btn-secondary cursor-pointer p-2"
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </button>
@@ -125,7 +125,7 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
             title="Rotar 90° (R)"
             aria-label="Rotar 90 grados"
             onClick={() => setRotation((r) => (r + 90) % 360)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-2 text-[11px] text-slate-200 hover:bg-white/15"
+            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-2 text-[11px]"
           >
             <RotateCw className="h-3.5 w-3.5" />
             {rotation}°
@@ -137,25 +137,25 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
               setRotation(0);
               setPan({ x: 0, y: 0 });
             }}
-            className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2.5 py-2 text-[11px] text-slate-200 hover:bg-white/15"
+            className="obs-btn-secondary cursor-pointer px-2.5 py-2 text-[11px]"
           >
             Reset
           </button>
-          <span className="mx-1 h-5 w-px bg-white/15" />
+          <span className="mx-1 h-5 w-px bg-[#27272A]" />
           <button
             type="button"
             title="Copiar al portapapeles"
             onClick={() => onCopy(current)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-2 text-[11px] text-white hover:bg-white/15"
+            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-2 text-[11px]"
           >
             <Copy className="h-3.5 w-3.5" />
             Copiar
           </button>
           <button
             type="button"
-            title="Revelar en el Explorador de Windows"
+            title="Mostrar en el Explorador"
             onClick={() => onReveal(current)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-2 text-[11px] text-amber-100 hover:bg-amber-500/25"
+            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-2 text-[11px]"
           >
             <FolderOpen className="h-3.5 w-3.5" />
             Explorador
@@ -165,14 +165,14 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
               <button
                 type="button"
                 onClick={() => onDelete(current)}
-                className="cursor-pointer rounded-lg bg-rose-600 px-2.5 py-2 text-[11px] font-bold text-white hover:bg-rose-500"
+                className="cursor-pointer rounded-[7px] bg-[#EF4444] px-2.5 py-2 text-[11px] font-semibold text-[#FAFAFA]"
               >
-                Sí, eliminar
+                Confirmar
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmDelete(false)}
-                className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2 py-2 text-[11px] text-slate-200"
+                className="obs-btn-secondary cursor-pointer px-2 py-2 text-[11px]"
               >
                 Cancelar
               </button>
@@ -181,7 +181,7 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/15 px-2.5 py-2 text-[11px] text-rose-100 hover:bg-rose-500/25"
+              className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-2 text-[11px] hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Eliminar
@@ -191,14 +191,14 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
             type="button"
             aria-label="Cerrar visor"
             onClick={onClose}
-            className="ml-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20"
+            className="ml-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Canvas area with zoom / pan / rotate */}
+      {/* Canvas area */}
       <div
         className={`relative flex flex-1 items-center justify-center overflow-hidden ${
           dragging ? "cursor-grabbing" : zoom > 1 ? "cursor-grab" : "cursor-default"
@@ -227,9 +227,9 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
               e.stopPropagation();
               onChangeIndex((index - 1 + items.length) % items.length);
             }}
-            className="absolute left-4 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-white hover:bg-violet-600/70"
+            className="obs-btn-secondary absolute left-4 z-10 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
           >
-            <ChevronLeft className="h-6 w-6" />
+            <ChevronLeft className="h-5 w-5" />
           </button>
         )}
 
@@ -238,13 +238,13 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
             src={current.previewDataUrl}
             alt={current.filename}
             draggable={false}
-            className="max-h-[82vh] max-w-[88vw] select-none rounded-xl shadow-2xl transition-transform duration-150"
+            className="max-h-[82vh] max-w-[88vw] select-none rounded-[8px] shadow-2xl transition-transform duration-150"
             style={{
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotate(${rotation}deg)`,
             }}
           />
         ) : (
-          <div className="text-sm text-slate-400">Sin vista previa disponible</div>
+          <div className="text-sm text-[#71717A]">Sin vista previa disponible</div>
         )}
 
         {items.length > 1 && (
@@ -255,19 +255,19 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
               e.stopPropagation();
               onChangeIndex((index + 1) % items.length);
             }}
-            className="absolute right-4 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-white hover:bg-violet-600/70"
+            className="obs-btn-secondary absolute right-4 z-10 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
           >
-            <ChevronRight className="h-6 w-6" />
+            <ChevronRight className="h-5 w-5" />
           </button>
         )}
       </div>
 
-      <div className="border-t border-white/10 bg-black/50 px-5 py-2 text-center text-[10px] text-slate-400">
-        Atajos: <kbd className="rounded bg-white/10 px-1">←</kbd> /{" "}
-        <kbd className="rounded bg-white/10 px-1">→</kbd> navegar ·{" "}
-        <kbd className="rounded bg-white/10 px-1">+</kbd>/<kbd className="rounded bg-white/10 px-1">-</kbd> o rueda zoom ·{" "}
-        arrastra para mover · <kbd className="rounded bg-white/10 px-1">R</kbd> rotar 90° ·{" "}
-        <kbd className="rounded bg-white/10 px-1">Esc</kbd> cerrar
+      <div className="border-t border-[#1F1F23] bg-[#111113] px-5 py-2 text-center text-[10px] text-[#71717A]">
+        Atajos: <kbd className="rounded bg-[#18181B] px-1">←</kbd> /{" "}
+        <kbd className="rounded bg-[#18181B] px-1">→</kbd> navegar ·{" "}
+        <kbd className="rounded bg-[#18181B] px-1">+</kbd>/<kbd className="rounded bg-[#18181B] px-1">-</kbd> zoom ·{" "}
+        <kbd className="rounded bg-[#18181B] px-1">R</kbd> rotar ·{" "}
+        <kbd className="rounded bg-[#18181B] px-1">Esc</kbd> cerrar
       </div>
     </div>
   );

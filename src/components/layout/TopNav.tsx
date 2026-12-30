@@ -8,7 +8,6 @@ import {
   Server,
   Settings,
   Shirt,
-  Sparkles,
   Square,
   Terminal,
   Users,
@@ -30,9 +29,9 @@ export type NavTab =
 interface TopNavProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
-  activeWallpaper: string;
-  onCycleWallpaper: () => void;
-  buildMode: string;
+  activeWallpaper?: string;
+  onCycleWallpaper?: () => void;
+  buildMode?: string;
   activeMicrosoftAccount: StoredAccountMeta | null;
   activeNebulaAccount?: StoredAccountMeta | null;
   offlineUsername?: string;
@@ -42,25 +41,11 @@ interface TopNavProps {
   logCount: number;
 }
 
-const TAB_ACCENT: Record<NavTab, { text: string; bg: string; line: string; glow: string }> = {
-  home: { text: "text-violet-200", bg: "bg-violet-500/10", line: "#a78bfa", glow: "0 0 10px rgba(167,139,250,0.55)" },
-  instances: { text: "text-violet-200", bg: "bg-violet-500/10", line: "#a78bfa", glow: "0 0 10px rgba(167,139,250,0.55)" },
-  discover: { text: "text-sky-200", bg: "bg-sky-500/10", line: "#38bdf8", glow: "0 0 10px rgba(56,189,248,0.55)" },
-  wardrobe: { text: "text-pink-200", bg: "bg-pink-500/10", line: "#f472b6", glow: "0 0 10px rgba(244,114,182,0.55)" },
-  social: { text: "text-violet-200", bg: "bg-violet-500/10", line: "#a78bfa", glow: "0 0 10px rgba(167,139,250,0.55)" },
-  servers: { text: "text-teal-200", bg: "bg-teal-500/10", line: "#2dd4bf", glow: "0 0 10px rgba(45,212,191,0.55)" },
-  stats: { text: "text-cyan-200", bg: "bg-cyan-500/10", line: "#22d3ee", glow: "0 0 10px rgba(34,211,238,0.55)" },
-  settings: { text: "text-amber-200", bg: "bg-amber-500/10", line: "#fbbf24", glow: "0 0 10px rgba(251,191,36,0.55)" },
-};
-
-const PLAY_NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
+const NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
   { id: "home", label: "Inicio", icon: <Home className="h-3.5 w-3.5" /> },
   { id: "instances", label: "Instancias", icon: <FolderGit2 className="h-3.5 w-3.5" /> },
   { id: "discover", label: "Explorar", icon: <Compass className="h-3.5 w-3.5" /> },
-  { id: "wardrobe", label: "Armario 3D", icon: <Shirt className="h-3.5 w-3.5" /> },
-];
-
-const COMMUNITY_NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
+  { id: "wardrobe", label: "Armario", icon: <Shirt className="h-3.5 w-3.5" /> },
   { id: "social", label: "Social", icon: <Users className="h-3.5 w-3.5" /> },
   { id: "servers", label: "Servidores", icon: <Server className="h-3.5 w-3.5" /> },
   { id: "stats", label: "Estadísticas", icon: <BarChart3 className="h-3.5 w-3.5" /> },
@@ -69,9 +54,6 @@ const COMMUNITY_NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[
 export const TopNav: React.FC<TopNavProps> = ({
   activeTab,
   onSelectTab,
-  activeWallpaper,
-  onCycleWallpaper,
-  buildMode,
   activeMicrosoftAccount,
   activeNebulaAccount = null,
   offlineUsername = "NebulaPlayer",
@@ -136,215 +118,121 @@ export const TopNav: React.FC<TopNavProps> = ({
     if (isTauriRuntime()) void getCurrentWindow().close();
   };
 
-  const activeAccent = TAB_ACCENT[activeTab];
-
-  const accountBadge = activeMicrosoftAccount
-    ? {
-        label: "Premium",
-        name: activeMicrosoftAccount.username,
-        dot: "bg-emerald-400",
-        pill: "border-emerald-400/40 text-emerald-100 hover:border-emerald-300/70",
-        tag: "text-emerald-300",
-        title: `Premium (Microsoft) verificado: ${activeMicrosoftAccount.username} · clic para cambiar cuenta`,
-      }
+  const displayName = activeMicrosoftAccount
+    ? activeMicrosoftAccount.username
     : activeNebulaAccount
-      ? {
-          label: "Nebula",
-          name: activeNebulaAccount.username,
-          dot: "bg-violet-400",
-          pill: "border-violet-400/45 text-violet-100 hover:border-violet-300/70",
-          tag: "text-violet-300",
-          title: `Nebula Account: ${activeNebulaAccount.username} · clic para cambiar cuenta`,
-        }
-      : {
-          label: "Modo local",
-          name: offlineUsername || "NebulaPlayer",
-          dot: "bg-cyan-400",
-          pill: "border-cyan-400/35 text-cyan-100 hover:border-cyan-300/65",
-          tag: "text-cyan-300",
-          title: `Modo local (offline): ${offlineUsername || "NebulaPlayer"} · clic para cambiar cuenta`,
-        };
+      ? activeNebulaAccount.username
+      : offlineUsername || "NebulaPlayer";
+
+  const isOnlineAccount = Boolean(activeMicrosoftAccount || activeNebulaAccount);
 
   return (
     <header
       data-tauri-drag-region
-      className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#070918]/92 px-3 backdrop-blur-[9px]"
+      className="relative z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#1F1F23] bg-[#09090B] px-3"
     >
-      {/* Marca izquierda */}
-      <div data-tauri-drag-region className="flex shrink-0 items-center gap-2.5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-violet-400/45 bg-[#111531] shadow-[0_0_18px_rgba(139,92,246,0.28)]">
-          <svg
-            viewBox="0 0 24 24"
-            className="nebula-star-spin h-4 w-4 text-violet-200"
-            fill="currentColor"
-          >
+      {/* Marca izquierda limpia: solo ícono + Nebula */}
+      <div data-tauri-drag-region className="flex shrink-0 items-center gap-2">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border border-[#1F1F23] bg-[#111113]">
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-[#FAFAFA]" fill="currentColor">
             <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
           </svg>
         </div>
-        <div data-tauri-drag-region className="flex shrink-0 flex-nowrap items-center gap-2 leading-none">
-          <span className="font-display shrink-0 whitespace-nowrap text-sm font-bold tracking-[0.14em] text-white">
-            NEBULA
-          </span>
-          <span
-            style={{ whiteSpace: "nowrap" }}
-            className="inline-flex shrink-0 items-center whitespace-nowrap border border-cyan-400/35 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase leading-none tracking-wider text-cyan-200"
-          >
-            Rust · {buildMode}
-          </span>
-        </div>
+        <span className="font-display whitespace-nowrap text-sm font-semibold tracking-tight text-[#FAFAFA]">
+          Nebula
+        </span>
       </div>
 
-      {/* Navegación HUD plana con indicador de línea/corchete anguloso (sin pastillas violeta) */}
+      {/* Navegación en una sola fila limpia con línea inferior blanca */}
       <nav
         ref={navRef}
         aria-label="Navegación principal"
-        className="relative flex h-full shrink-0 items-end gap-3 px-1"
+        className="relative flex h-full shrink-0 items-center gap-1 px-1"
       >
-        {/* Indicador anguloso inferior deslizante */}
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute bottom-0 left-0 z-10 h-[2px] ${
+          className={`pointer-events-none absolute bottom-0 left-0 z-10 h-[2px] bg-[#FAFAFA] ${
             indicator.animate ? "nebula-nav-indicator" : ""
           }`}
           style={{
             width: `${indicator.width}px`,
             transform: `translate3d(${indicator.left}px, 0, 0)`,
             opacity: indicator.visible ? 1 : 0,
-            backgroundColor: activeAccent.line,
-            boxShadow: activeAccent.glow,
           }}
         />
 
-        <div className="flex h-full flex-col justify-end">
-          <span className="mb-0.5 px-2 text-[8px] font-semibold uppercase leading-none tracking-[0.16em] text-slate-500">
-            Jugar
-          </span>
-          <div className="flex items-center gap-0.5">
-            {PLAY_NAV_ITEMS.map((item) => {
-              const active = activeTab === item.id;
-              const accent = TAB_ACCENT[item.id];
-              return (
-                <button
-                  key={item.id}
-                  ref={(el) => {
-                    tabButtonRefs.current[item.id] = el;
-                  }}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => onSelectTab(item.id)}
-                  className={`relative z-10 mb-1.5 flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-200 ${
-                    active ? `${accent.bg} ${accent.text}` : "text-slate-300/80 hover:bg-white/5 hover:text-white"
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <span className="mb-2.5 h-5 w-px shrink-0 bg-violet-400/20" aria-hidden="true" />
-
-        <div className="flex h-full flex-col justify-end">
-          <span className="mb-0.5 px-2 text-[8px] font-semibold uppercase leading-none tracking-[0.16em] text-slate-500">
-            Comunidad
-          </span>
-          <div className="flex items-center gap-0.5">
-            {COMMUNITY_NAV_ITEMS.map((item) => {
-              const active = activeTab === item.id;
-              const accent = TAB_ACCENT[item.id];
-              return (
-                <button
-                  key={item.id}
-                  ref={(el) => {
-                    tabButtonRefs.current[item.id] = el;
-                  }}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => onSelectTab(item.id)}
-                  className={`relative z-10 mb-1.5 flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-200 ${
-                    active ? `${accent.bg} ${accent.text}` : "text-slate-300/80 hover:bg-white/5 hover:text-white"
-                  }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {NAV_ITEMS.map((item) => {
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                tabButtonRefs.current[item.id] = el;
+              }}
+              type="button"
+              aria-current={active ? "page" : undefined}
+              onClick={() => onSelectTab(item.id)}
+              className={`flex h-full cursor-pointer items-center gap-1.5 whitespace-nowrap px-2.5 text-xs font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#FAFAFA]/40 ${
+                active ? "text-[#FAFAFA]" : "text-[#A1A1AA] hover:text-[#FAFAFA]"
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
-      {/* Derecha: Ajustes aislado, utilidades planas HUD, cuenta y controles de ventana */}
-      <div className="flex shrink-0 items-center gap-1.5">
+      {/* Derecha: Consola, Ajustes, perfil compacto y controles de ventana */}
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={onOpenConsole}
+          title={logCount > 0 ? `Consola (${logCount} líneas)` : "Consola"}
+          aria-label="Abrir consola"
+          className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#A1A1AA] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA]"
+        >
+          <Terminal className="h-3.5 w-3.5" />
+          {isGameRunning && (
+            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
+          )}
+        </button>
+
         <button
           type="button"
           aria-current={activeTab === "settings" ? "page" : undefined}
           onClick={() => onSelectTab("settings")}
-          title="Ajustes del launcher y diagnóstico del sistema"
-          className={`relative flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-200 ${
+          title="Ajustes"
+          aria-label="Abrir ajustes"
+          className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] transition-colors ${
             activeTab === "settings"
-              ? "bg-amber-500/10 text-amber-200 ring-1 ring-amber-400/25"
-              : "text-slate-300/85 hover:bg-white/5 hover:text-white"
+              ? "bg-[#27272A] text-[#FAFAFA]"
+              : "text-[#A1A1AA] hover:bg-[#18181B] hover:text-[#FAFAFA]"
           }`}
         >
           <Settings className="h-3.5 w-3.5" />
-          <span>Ajustes</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenConsole}
-          title="Abrir consola en vivo de Minecraft"
-          className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-xs transition-colors ${
-            isGameRunning
-              ? "border-emerald-400/50 bg-[#0b1f1c] text-emerald-200"
-              : "border-white/15 bg-[#0f1328] text-slate-300 hover:border-violet-400/50 hover:text-white"
-          }`}
-        >
-          <span
-            className={`h-2 w-2 rounded-full ${
-              isGameRunning ? "animate-pulse bg-emerald-400" : "bg-slate-500"
-            }`}
-          />
-          <Terminal className="h-3.5 w-3.5" />
-          <span className="hidden 2xl:inline">Consola{logCount > 0 ? ` (${logCount})` : ""}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onCycleWallpaper}
-          title={`Cambiar fondo actual (${activeWallpaper})`}
-          className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-[#0f1328]/85 px-2 py-1.5 text-xs text-violet-200 transition-colors hover:border-violet-400/55"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-pink-300" />
-          <span className="hidden 2xl:inline">{activeWallpaper.replace(".jpg", "")}</span>
         </button>
 
         <button
           type="button"
           onClick={() => (onSwitchAccount ? onSwitchAccount() : onSelectTab("settings"))}
-          title={accountBadge.title}
-          className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border bg-[#0f1328]/85 px-2.5 py-1 text-left transition-colors ${accountBadge.pill}`}
+          title={`Cuenta: ${displayName}`}
+          className="ml-0.5 flex h-8 cursor-pointer items-center gap-2 rounded-[7px] border border-[#1F1F23] bg-[#111113] px-2.5 text-xs font-medium text-[#FAFAFA] transition-colors hover:border-[#2E2E34] hover:bg-[#18181B]"
         >
-          <span className={`h-2 w-2 shrink-0 rounded-full ${accountBadge.dot}`} />
-          <span className="flex flex-col leading-none">
-            <span className={`text-[9px] font-semibold uppercase tracking-wide ${accountBadge.tag}`}>
-              {accountBadge.label}
-            </span>
-            <span className="max-w-[88px] truncate text-[11px] font-semibold text-white">
-              {accountBadge.name}
-            </span>
-          </span>
+          <span
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              isOnlineAccount ? "bg-[#22C55E]" : "bg-[#71717A]"
+            }`}
+          />
+          <span className="max-w-[96px] truncate">{displayName}</span>
         </button>
 
-        <div className="ml-0.5 flex shrink-0 items-center gap-0.5 border-l border-white/12 pl-1.5">
+        <div className="ml-1 flex shrink-0 items-center gap-0.5 border-l border-[#1F1F23] pl-1">
           <button
             type="button"
             onClick={handleMinimize}
             aria-label="Minimizar"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center text-slate-400 transition hover:bg-white/10 hover:text-white"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA]"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
@@ -352,7 +240,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             type="button"
             onClick={handleToggleMaximize}
             aria-label="Maximizar"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center text-slate-400 transition hover:bg-white/10 hover:text-white"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA]"
           >
             <Square className="h-3 w-3" />
           </button>
@@ -360,7 +248,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             type="button"
             onClick={handleClose}
             aria-label="Cerrar"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center text-slate-400 transition hover:bg-rose-600 hover:text-white"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] transition-colors hover:bg-[#EF4444] hover:text-[#FAFAFA]"
           >
             <X className="h-3.5 w-3.5" />
           </button>

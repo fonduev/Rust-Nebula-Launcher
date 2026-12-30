@@ -27,16 +27,15 @@ use windows_sys::Win32::Graphics::Gdi::{
 };
 use windows_sys::Win32::Graphics::GdiPlus::{
     GdipAddPathArc, GdipAddPathPolygon, GdipClosePathFigure, GdipCreateFont,
-    GdipCreateFontFamilyFromName, GdipCreateFromHDC, GdipCreateLineBrushFromRect, GdipCreatePath,
-    GdipCreatePathGradientFromPath, GdipCreatePen1, GdipCreateSolidFill, GdipCreateStringFormat,
-    GdipDeleteBrush, GdipDeleteFont, GdipDeleteFontFamily, GdipDeleteGraphics, GdipDeletePath,
-    GdipDeletePen, GdipDeleteStringFormat, GdipDrawLine, GdipDrawPath, GdipDrawString,
-    GdipFillPath, GdipMeasureString, GdipSetPathGradientCenterColor,
-    GdipSetPathGradientSurroundColorsWithCount, GdipSetSmoothingMode, GdipSetStringFormatAlign,
+    GdipCreateFontFamilyFromName, GdipCreateFromHDC, GdipCreatePath, GdipCreatePen1,
+    GdipCreateSolidFill, GdipCreateStringFormat, GdipDeleteBrush, GdipDeleteFont,
+    GdipDeleteFontFamily, GdipDeleteGraphics, GdipDeletePath, GdipDeletePen,
+    GdipDeleteStringFormat, GdipDrawLine, GdipDrawPath, GdipDrawString, GdipFillPath,
+    GdipMeasureString, GdipSetSmoothingMode, GdipSetStringFormatAlign,
     GdipSetStringFormatLineAlign, GdipSetTextRenderingHint, GdipStringFormatGetGenericTypographic,
     GdiplusShutdown, GdiplusStartup, GdiplusStartupInput, GpBrush, GpFont, GpFontFamily,
-    GpGraphics, GpLineGradient, GpPath, GpPathGradient, GpPen, GpSolidFill, GpStringFormat,
-    PointF, RectF, SmoothingModeAntiAlias, TextRenderingHintClearTypeGridFit, UnitPixel,
+    GpGraphics, GpPath, GpPen, GpSolidFill, GpStringFormat, PointF, RectF, SmoothingModeAntiAlias,
+    TextRenderingHintClearTypeGridFit, UnitPixel,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
@@ -172,16 +171,6 @@ fn make_round_rect(x: f32, y: f32, w: f32, h: f32, radius: f32) -> *mut GpPath {
     path
 }
 
-fn make_ellipse_path(cx: f32, cy: f32, rx: f32, ry: f32) -> *mut GpPath {
-    let mut path: *mut GpPath = null_mut();
-    unsafe {
-        GdipCreatePath(0, &mut path);
-        GdipAddPathArc(path, cx - rx, cy - ry, rx * 2.0, ry * 2.0, 0.0, 360.0);
-        GdipClosePathFigure(path);
-    }
-    path
-}
-
 fn make_star_path(cx: f32, cy: f32, outer: f32, inner: f32) -> *mut GpPath {
     let mut path: *mut GpPath = null_mut();
     let pts = [
@@ -217,21 +206,6 @@ fn stroke_path(g: *mut GpGraphics, path: *mut GpPath, color: u32, width: f32) {
         GdipCreatePen1(color, width, UnitPixel, &mut pen);
         GdipDrawPath(g, pen, path);
         GdipDeletePen(pen);
-    }
-}
-
-fn draw_radial_glow(g: *mut GpGraphics, cx: f32, cy: f32, rx: f32, ry: f32, center_color: u32) {
-    let path = make_ellipse_path(cx, cy, rx, ry);
-    let mut pgb: *mut GpPathGradient = null_mut();
-    unsafe {
-        GdipCreatePathGradientFromPath(path, &mut pgb);
-        GdipSetPathGradientCenterColor(pgb, center_color);
-        let surround = [argb(0, 139, 116, 255)];
-        let mut count = 1i32;
-        GdipSetPathGradientSurroundColorsWithCount(pgb, surround.as_ptr(), &mut count);
-        GdipFillPath(g, pgb as *mut GpBrush, path);
-        GdipDeleteBrush(pgb as *mut GpBrush);
-        GdipDeletePath(path);
     }
 }
 
@@ -571,38 +545,26 @@ fn draw_logo_and_title(
     title_font: *mut GpFont,
     mono_font: *mut GpFont,
 ) {
-    let badge_scale = if is_error { 1.0 } else { 1.0 + pulse * 0.04 };
+    let badge_scale = if is_error { 1.0 } else { 1.0 + pulse * 0.03 };
     let badge_size = sx(56.0) * badge_scale;
     let badge_x = fw * 0.5 - badge_size * 0.5;
     let badge_y = logo_cy - badge_size * 0.5;
 
-    if !is_error {
-        let glow_alpha = (28.0 + pulse * 32.0) as u8;
-        draw_radial_glow(
-            g,
-            fw * 0.5,
-            logo_cy,
-            sx(54.0) * badge_scale,
-            sx(46.0) * badge_scale,
-            argb(glow_alpha, 139, 116, 255),
-        );
-    }
-
-    let badge_path = make_round_rect(badge_x, badge_y, badge_size, badge_size, sx(15.0) * badge_scale);
-    fill_solid(g, badge_path, argb(255, 17, 19, 27));
+    let badge_path = make_round_rect(badge_x, badge_y, badge_size, badge_size, sx(12.0) * badge_scale);
+    fill_solid(g, badge_path, argb(255, 17, 17, 19));
     let border_col = if is_error {
-        argb(120, 248, 113, 113)
+        argb(140, 239, 68, 68)
     } else {
-        argb((34.0 + pulse * 30.0) as u8, 255, 255, 255)
+        argb(255, 31, 31, 35)
     };
     stroke_path(g, badge_path, border_col, 1.0);
     unsafe { GdipDeletePath(badge_path) };
 
-    let star = make_star_path(fw * 0.5, logo_cy, sx(15.0) * badge_scale, sx(4.2) * badge_scale);
+    let star = make_star_path(fw * 0.5, logo_cy, sx(14.5) * badge_scale, sx(4.0) * badge_scale);
     fill_solid(
         g,
         star,
-        if is_error { argb(255, 248, 113, 113) } else { argb(255, 245, 246, 250) },
+        if is_error { argb(255, 239, 68, 68) } else { argb(255, 250, 250, 250) },
     );
     unsafe { GdipDeletePath(star) };
 
@@ -623,7 +585,7 @@ fn draw_logo_and_title(
         title_text,
         title_font,
         RectF { X: row_x, Y: title_y, Width: title_m.Width + sx(8.0), Height: sx(28.0) },
-        argb(255, 245, 246, 250),
+        argb(255, 250, 250, 250),
         0,
         1,
     );
@@ -632,16 +594,16 @@ fn draw_logo_and_title(
         let vx = row_x + title_m.Width + gap;
         let vh = sx(18.0);
         let vy = title_y + sx(5.0);
-        let vp = make_round_rect(vx, vy, bw, vh, vh * 0.5);
-        fill_solid(g, vp, argb(38, 139, 116, 255));
-        stroke_path(g, vp, argb(92, 139, 116, 255), 1.0);
+        let vp = make_round_rect(vx, vy, bw, vh, sx(5.0));
+        fill_solid(g, vp, argb(255, 24, 24, 27));
+        stroke_path(g, vp, argb(255, 39, 39, 42), 1.0);
         unsafe { GdipDeletePath(vp) };
         draw_text(
             g,
             badge_text,
             mono_font,
             RectF { X: vx, Y: vy, Width: bw, Height: vh },
-            argb(255, 214, 206, 255),
+            argb(255, 161, 161, 170),
             1,
             1,
         );
@@ -681,37 +643,28 @@ fn paint_scene(hwnd: HWND) {
         GdipSetTextRenderingHint(g, TextRenderingHintClearTypeGridFit);
     }
 
-    // Background + subtle violet aura + hairline frame + top sheen
+    // Solid matte Obsidiana #09090B background + crisp 1px #1F1F23 frame
     let bg = make_round_rect(0.0, 0.0, fw, fh, 0.0);
-    fill_solid(g, bg, argb(255, 9, 10, 15));
+    fill_solid(g, bg, argb(255, 9, 9, 11));
     unsafe { GdipDeletePath(bg) };
 
-    draw_radial_glow(g, fw * 0.5, fh * 0.14, fw * 0.48, fh * 0.46, argb(36, 139, 116, 255));
-
     let border_path = make_round_rect(0.5, 0.5, fw - 1.0, fh - 1.0, sx(8.0));
-    stroke_path(g, border_path, argb(26, 255, 255, 255), 1.0);
+    stroke_path(g, border_path, argb(255, 31, 31, 35), 1.0);
     unsafe { GdipDeletePath(border_path) };
-
-    let mut sheen_pen: *mut GpPen = null_mut();
-    unsafe {
-        GdipCreatePen1(argb(20, 255, 255, 255), 1.0, UnitPixel, &mut sheen_pen);
-        GdipDrawLine(g, sheen_pen, sx(20.0), 1.5, fw - sx(20.0), 1.5);
-        GdipDeletePen(sheen_pen);
-    }
 
     // Close X button
     rects.close = RectF { X: fw - sx(38.0), Y: sx(10.0), Width: sx(28.0), Height: sx(28.0) };
     if hover == HitArea::Close && snap.can_close {
-        let cr = make_round_rect(rects.close.X, rects.close.Y, rects.close.Width, rects.close.Height, sx(8.0));
-        fill_solid(g, cr, argb(24, 255, 255, 255));
+        let cr = make_round_rect(rects.close.X, rects.close.Y, rects.close.Width, rects.close.Height, sx(6.0));
+        fill_solid(g, cr, argb(255, 239, 68, 68));
         unsafe { GdipDeletePath(cr) };
     }
     let x_color = if !snap.can_close {
-        argb(56, 148, 156, 178)
+        argb(255, 63, 63, 70)
     } else if hover == HitArea::Close {
-        argb(255, 245, 246, 250)
+        argb(255, 250, 250, 250)
     } else {
-        argb(195, 148, 156, 178)
+        argb(255, 113, 113, 122)
     };
     let cx_btn = rects.close.X + rects.close.Width * 0.5;
     let cy_btn = rects.close.Y + rects.close.Height * 0.5;
@@ -754,9 +707,9 @@ fn paint_scene(hwnd: HWND) {
 
         let box_y = sx(179.0);
         let box_h = sx(40.0);
-        let bp = make_round_rect(card_x, box_y, card_w, box_h, sx(10.0));
-        fill_solid(g, bp, argb(255, 17, 19, 27));
-        stroke_path(g, bp, argb(24, 255, 255, 255), 1.0);
+        let bp = make_round_rect(card_x, box_y, card_w, box_h, sx(8.0));
+        fill_solid(g, bp, argb(255, 17, 17, 19));
+        stroke_path(g, bp, argb(255, 31, 31, 35), 1.0);
         unsafe { GdipDeletePath(bp) };
 
         let ch_m = measure_text(g, copy.change_dir, small_btn_font, sx(120.0));
@@ -773,21 +726,21 @@ fn paint_scene(hwnd: HWND) {
             rects.change_dir.Y,
             rects.change_dir.Width,
             rects.change_dir.Height,
-            sx(7.0),
+            sx(6.0),
         );
         fill_solid(
             g,
             cp,
-            if hover == HitArea::ChangeDir { argb(255, 34, 38, 54) } else { argb(255, 24, 27, 38) },
+            if hover == HitArea::ChangeDir { argb(255, 39, 39, 42) } else { argb(255, 24, 24, 27) },
         );
-        stroke_path(g, cp, argb(32, 255, 255, 255), 1.0);
+        stroke_path(g, cp, argb(255, 39, 39, 42), 1.0);
         unsafe { GdipDeletePath(cp) };
         draw_text(
             g,
             copy.change_dir,
             small_btn_font,
             rects.change_dir,
-            argb(255, 232, 236, 246),
+            argb(255, 250, 250, 250),
             1,
             1,
         );
@@ -799,7 +752,7 @@ fn paint_scene(hwnd: HWND) {
             &short_path,
             mono_font,
             RectF { X: card_x + sx(12.0), Y: box_y, Width: path_w, Height: box_h },
-            argb(255, 212, 218, 234),
+            argb(255, 161, 161, 170),
             0,
             1,
         );
@@ -820,13 +773,13 @@ fn paint_scene(hwnd: HWND) {
 
         let cb_x = line_x;
         let cb_y = line_y + (line_h - cb_size) * 0.5;
-        let cbp = make_round_rect(cb_x, cb_y, cb_size, cb_size, sx(4.5));
+        let cbp = make_round_rect(cb_x, cb_y, cb_size, cb_size, sx(4.0));
         if snap.accepted_terms {
-            fill_solid(g, cbp, argb(255, 139, 116, 255));
-            stroke_path(g, cbp, argb(255, 167, 139, 250), 1.0);
+            fill_solid(g, cbp, argb(255, 250, 250, 250));
+            stroke_path(g, cbp, argb(255, 250, 250, 250), 1.0);
             let mut ck_pen: *mut GpPen = null_mut();
             unsafe {
-                GdipCreatePen1(argb(255, 245, 246, 250), sx(1.9), UnitPixel, &mut ck_pen);
+                GdipCreatePen1(argb(255, 9, 9, 11), sx(2.0), UnitPixel, &mut ck_pen);
                 GdipDrawLine(
                     g,
                     ck_pen,
@@ -846,14 +799,14 @@ fn paint_scene(hwnd: HWND) {
                 GdipDeletePen(ck_pen);
             }
         } else {
-            fill_solid(g, cbp, argb(255, 17, 19, 27));
+            fill_solid(g, cbp, argb(255, 24, 24, 27));
             stroke_path(
                 g,
                 cbp,
                 if hover == HitArea::Checkbox {
-                    argb(170, 139, 116, 255)
+                    argb(255, 113, 113, 122)
                 } else {
-                    argb(66, 255, 255, 255)
+                    argb(255, 63, 63, 70)
                 },
                 1.1,
             );
@@ -861,25 +814,25 @@ fn paint_scene(hwnd: HWND) {
         unsafe { GdipDeletePath(cbp) };
 
         let mut tx = cb_x + cb_size + cb_gap;
-        draw_typo(g, copy.terms_prefix, body_font, tx, line_y, line_h, argb(255, 163, 170, 192));
+        draw_typo(g, copy.terms_prefix, body_font, tx, line_y, line_h, argb(255, 161, 161, 170));
         tx += w_pre;
 
         let terms_col = if hover == HitArea::TermsLink {
-            argb(255, 224, 214, 255)
+            argb(255, 250, 250, 250)
         } else {
-            argb(255, 178, 160, 255)
+            argb(255, 228, 228, 231)
         };
         draw_typo(g, copy.terms_link, body_ul_font, tx, line_y, line_h, terms_col);
         rects.terms_link = RectF { X: tx - sx(1.0), Y: line_y, Width: w_terms + sx(2.0), Height: line_h };
         tx += w_terms;
 
-        draw_typo(g, copy.terms_middle, body_font, tx, line_y, line_h, argb(255, 163, 170, 192));
+        draw_typo(g, copy.terms_middle, body_font, tx, line_y, line_h, argb(255, 161, 161, 170));
         tx += w_mid;
 
         let priv_col = if hover == HitArea::PrivacyLink {
-            argb(255, 224, 214, 255)
+            argb(255, 250, 250, 250)
         } else {
-            argb(255, 178, 160, 255)
+            argb(255, 228, 228, 231)
         };
         draw_typo(g, copy.privacy_link, body_ul_font, tx, line_y, line_h, priv_col);
         rects.privacy_link = RectF { X: tx - sx(1.0), Y: line_y, Width: w_priv + sx(2.0), Height: line_h };
@@ -899,23 +852,23 @@ fn paint_scene(hwnd: HWND) {
             rects.install_btn.Y,
             rects.install_btn.Width,
             rects.install_btn.Height,
-            sx(10.0),
+            sx(8.0),
         );
         if snap.accepted_terms {
             fill_solid(
                 g,
                 ibp,
                 if hover == HitArea::InstallBtn {
-                    argb(255, 255, 255, 255)
+                    argb(255, 228, 228, 231)
                 } else {
-                    argb(255, 245, 246, 250)
+                    argb(255, 250, 250, 250)
                 },
             );
-            draw_text(g, copy.install_btn, btn_font, rects.install_btn, argb(255, 9, 10, 15), 1, 1);
+            draw_text(g, copy.install_btn, btn_font, rects.install_btn, argb(255, 9, 9, 11), 1, 1);
         } else {
-            fill_solid(g, ibp, argb(255, 24, 27, 38));
-            stroke_path(g, ibp, argb(22, 255, 255, 255), 1.0);
-            draw_text(g, copy.install_btn, btn_font, rects.install_btn, argb(255, 104, 112, 134), 1, 1);
+            fill_solid(g, ibp, argb(255, 24, 24, 27));
+            stroke_path(g, ibp, argb(255, 39, 39, 42), 1.0);
+            draw_text(g, copy.install_btn, btn_font, rects.install_btn, argb(255, 113, 113, 122), 1, 1);
         }
         unsafe { GdipDeletePath(ibp) };
 
@@ -925,7 +878,7 @@ fn paint_scene(hwnd: HWND) {
             copy.disclaimer,
             foot_font,
             RectF { X: sx(16.0), Y: fh - sx(34.0), Width: fw - sx(32.0), Height: sx(22.0) },
-            argb(255, 118, 126, 148),
+            argb(255, 113, 113, 122),
             1,
             1,
         );
@@ -998,7 +951,7 @@ fn paint_scene(hwnd: HWND) {
             let track_h = sx(5.0);
 
             let tp = make_round_rect(track_x, track_y, track_w, track_h, track_h * 0.5);
-            fill_solid(g, tp, argb(26, 255, 255, 255));
+            fill_solid(g, tp, argb(255, 31, 31, 35));
             unsafe { GdipDeletePath(tp) };
 
             if snap.indeterminate {
@@ -1009,42 +962,16 @@ fn paint_scene(hwnd: HWND) {
                 let draw_r = (raw_x + seg_w).min(track_x + track_w);
                 if draw_r > draw_x + 1.0 {
                     let fp = make_round_rect(draw_x, track_y, draw_r - draw_x, track_h, track_h * 0.5);
-                    let grad_rect = RectF { X: draw_x, Y: track_y, Width: (draw_r - draw_x).max(1.0), Height: track_h };
-                    let mut lb: *mut GpLineGradient = null_mut();
-                    unsafe {
-                        GdipCreateLineBrushFromRect(
-                            &grad_rect,
-                            argb(255, 109, 93, 252),
-                            argb(255, 245, 246, 250),
-                            0,
-                            0,
-                            &mut lb,
-                        );
-                        GdipFillPath(g, lb as *mut GpBrush, fp);
-                        GdipDeleteBrush(lb as *mut GpBrush);
-                        GdipDeletePath(fp);
-                    }
+                    fill_solid(g, fp, argb(255, 250, 250, 250));
+                    unsafe { GdipDeletePath(fp) };
                 }
             } else {
                 let frac = (snap.display_percent / 100.0).clamp(0.0, 1.0);
                 let fill_w = (track_w * frac).max(if frac > 0.005 { track_h } else { 0.0 });
                 if fill_w > 0.5 {
                     let fp = make_round_rect(track_x, track_y, fill_w, track_h, track_h * 0.5);
-                    let grad_rect = RectF { X: track_x, Y: track_y, Width: track_w, Height: track_h };
-                    let mut lb: *mut GpLineGradient = null_mut();
-                    unsafe {
-                        GdipCreateLineBrushFromRect(
-                            &grad_rect,
-                            argb(255, 109, 93, 252),
-                            argb(255, 245, 246, 250),
-                            0,
-                            0,
-                            &mut lb,
-                        );
-                        GdipFillPath(g, lb as *mut GpBrush, fp);
-                        GdipDeleteBrush(lb as *mut GpBrush);
-                        GdipDeletePath(fp);
-                    }
+                    fill_solid(g, fp, argb(255, 250, 250, 250));
+                    unsafe { GdipDeletePath(fp) };
                 }
             }
 
@@ -1053,7 +980,7 @@ fn paint_scene(hwnd: HWND) {
                 &snap.status,
                 body_font,
                 RectF { X: sx(28.0), Y: sx(232.0), Width: fw - sx(56.0), Height: sx(26.0) },
-                argb(255, 163, 170, 192),
+                argb(255, 161, 161, 170),
                 1,
                 1,
             );
@@ -1064,7 +991,7 @@ fn paint_scene(hwnd: HWND) {
             "nebuladevstudios.com",
             mono_font,
             RectF { X: 0.0, Y: fh - sx(32.0), Width: fw, Height: sx(20.0) },
-            argb(255, 114, 122, 142),
+            argb(255, 113, 113, 122),
             1,
             1,
         );
@@ -1368,7 +1295,7 @@ fn main() {
             hInstance: hinstance,
             hIcon: icon,
             hCursor: LoadCursorW(null_mut(), IDC_ARROW),
-            hbrBackground: CreateSolidBrush(COLORREF::from(0x000F0A09u32)),
+            hbrBackground: CreateSolidBrush(COLORREF::from(0x000B0909u32)),
             lpszMenuName: null(),
             lpszClassName: class_name.as_ptr(),
         };

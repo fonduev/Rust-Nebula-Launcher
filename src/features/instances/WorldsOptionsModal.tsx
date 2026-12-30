@@ -142,7 +142,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     setMsg(null);
     try {
       await copyScreenshot(targetFolder, filename);
-      setMsg({ ok: true, text: `Captura "${filename}" copiada al portapapeles de Windows.` });
+      setMsg({ ok: true, text: `Captura "${filename}" copiada.` });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -155,7 +155,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     setMsg(null);
     try {
       const url = await uploadScreenshotCatbox(targetFolder, filename);
-      setMsg({ ok: true, text: `Subida a catbox.moe: ${url}` });
+      setMsg({ ok: true, text: `Enlace copiado: ${url}` });
       void navigator.clipboard.writeText(url).catch(() => {});
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -208,10 +208,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
       setServers(updated);
       setMsg({
         ok: true,
-        text:
-          editingServerIdx !== null
-            ? "Servidor actualizado en servers.dat (backup .bak creado)."
-            : "Servidor añadido a servers.dat (backup .bak creado si ya existía).",
+        text: editingServerIdx !== null ? "Servidor actualizado." : "Servidor añadido.",
       });
       resetServerForm();
     } catch (err) {
@@ -238,7 +235,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     try {
       const updated = await addInstanceServer(instance.folderName, defaultName, cleanIp, null);
       setServers(updated);
-      setMsg({ ok: true, text: `Guardado "${defaultName}" (${cleanIp}) en servers.dat.` });
+      setMsg({ ok: true, text: `Guardado "${defaultName}".` });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -262,7 +259,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
       const updated = await deleteInstanceServer(instance.folderName, idx);
       setServers(updated);
       if (editingServerIdx === idx) resetServerForm();
-      setMsg({ ok: true, text: `Eliminado "${srv.name}" de servers.dat.` });
+      setMsg({ ok: true, text: `Eliminado "${srv.name}".` });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -293,7 +290,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
       const res = await backupWorld(instance.folderName, worldFolder);
       setMsg({
         ok: true,
-        text: `Backup creado (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB): ${res.outputPath}`,
+        text: `Respaldo creado (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB).`,
       });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -309,7 +306,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
       const res = await backupAllWorlds(instance.folderName);
       setMsg({
         ok: true,
-        text: `Backup global creado (${res.worldFolder}, ${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB): ${res.outputPath}`,
+        text: `Respaldo completo creado (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB).`,
       });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -379,7 +376,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
       );
       setMsg({
         ok: true,
-        text: `Mundo exportado (${res.entriesCount} archivos): ${res.outputPath}`,
+        text: `Mundo exportado (${res.entriesCount} archivos).`,
       });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -395,10 +392,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     try {
       const saved = await saveGameOptions(instance.folderName, options);
       setOptions(saved);
-      setMsg({
-        ok: true,
-        text: `options.txt guardado conservando las líneas desconocidas (${saved.totalLines} líneas).`,
-      });
+      setMsg({ ok: true, text: "Opciones guardadas." });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -412,10 +406,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     try {
       const saved = await applyFpsPreset(instance.folderName);
       setOptions(saved);
-      setMsg({
-        ok: true,
-        text: `Preset FPS aplicado (Render=4, Mipmaps=0, AO=off, VSync=off, ${saved.totalLines} líneas conservadas).`,
-      });
+      setMsg({ ok: true, text: "Ajuste rápido de FPS aplicado." });
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -428,77 +419,52 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
       className={
         embedded
           ? "relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3"
-          : "fixed inset-0 z-40 flex items-center justify-center bg-[#04050d]/82 p-4"
+          : "fixed inset-0 z-40 flex items-center justify-center bg-[#09090B]/82 p-4"
       }
     >
       <div
         className={
           embedded
-            ? "galaxy-glass flex flex-1 flex-col overflow-hidden rounded-3xl shadow-2xl"
-            : "galaxy-glass-strong flex max-h-[84vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl shadow-2xl"
+            ? "flex flex-1 flex-col overflow-hidden rounded-[10px] border border-[#1F1F23] bg-[#111113]"
+            : "flex max-h-[84vh] w-full max-w-3xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl"
         }
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] px-5 py-3.5">
           <div>
-            <h2 className="text-sm font-bold text-white">
-              {embedded && tab === "servers"
-                ? `Servidores · ${instance.name}`
-                : `Utilidades · ${instance.name}`}
-            </h2>
-            <p className="font-mono text-[11px] text-slate-400">
-              instances/{instance.folderName}
-              {embedded && tab === "servers" ? "/servers.dat" : ""}
+            <h2 className="text-sm font-semibold text-[#FAFAFA]">{instance.name}</h2>
+            <p className="tabular-nums text-[11px] text-[#71717A]">
+              {instance.mcVersion} · {instance.loader}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap rounded-xl border border-white/10 bg-black/30 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setTab("worlds")}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
-                  tab === "worlds" ? "bg-violet-500/35 text-white" : "text-slate-300"
-                }`}
-              >
-                <Globe className="h-3.5 w-3.5" />
-                Mundos ({worlds.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("options")}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
-                  tab === "options" ? "bg-violet-500/35 text-white" : "text-slate-300"
-                }`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                options.txt
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("screenshots")}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
-                  tab === "screenshots" ? "bg-violet-500/35 text-white" : "text-slate-300"
-                }`}
-              >
-                <Camera className="h-3.5 w-3.5" />
-                Capturas ({screenshots.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("servers")}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
-                  tab === "servers" ? "bg-violet-500/35 text-white" : "text-slate-300"
-                }`}
-              >
-                <Server className="h-3.5 w-3.5" />
-                Servidores ({servers.length})
-              </button>
+            <div className="flex flex-wrap rounded-[8px] border border-[#27272A] bg-[#09090B] p-0.5 text-xs">
+              {(
+                [
+                  { id: "worlds", label: `Mundos (${worlds.length})`, icon: <Globe className="h-3.5 w-3.5" /> },
+                  { id: "options", label: "Opciones", icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
+                  { id: "screenshots", label: `Capturas (${screenshots.length})`, icon: <Camera className="h-3.5 w-3.5" /> },
+                  { id: "servers", label: `Servidores (${servers.length})`, icon: <Server className="h-3.5 w-3.5" /> },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2.5 py-1 font-medium transition-colors ${
+                    tab === t.id ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A] hover:text-[#FAFAFA]"
+                  }`}
+                >
+                  {t.icon}
+                  <span className="tabular-nums">{t.label}</span>
+                </button>
+              ))}
             </div>
             {onClose && (
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Cerrar"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -508,10 +474,10 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
 
         {msg && (
           <div
-            className={`mx-5 mt-3 rounded-xl border px-3 py-2 text-xs ${
+            className={`mx-5 mt-3 rounded-[8px] border px-3 py-2 text-xs ${
               msg.ok
-                ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100"
-                : "border-rose-400/35 bg-rose-500/15 text-rose-100"
+                ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
+                : "border-[#EF4444]/40 bg-[#18181B] text-[#FCA5A5]"
             }`}
           >
             {msg.text}
@@ -525,92 +491,84 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                 type="button"
                 disabled={busy || worlds.length === 0}
                 onClick={() => void handleBackupAllWorlds()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed"
               >
                 <Archive className="h-3.5 w-3.5" />
-                Backup todos los mundos ({worlds.length})
+                Respaldar todos ({worlds.length})
               </button>
               <button
                 type="button"
                 onClick={() => void handleOpenFolder("saves")}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-xs font-medium text-slate-100 hover:bg-white/15"
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium"
               >
-                <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
-                Abrir carpeta saves
+                <FolderOpen className="h-3.5 w-3.5" />
+                Abrir carpeta
               </button>
             </div>
 
             <label className="block space-y-1 text-xs">
-              <span className="text-[11px] text-slate-400">
-                Ruta destino opcional para exportar (.zip) — si queda vacía usa <code>.nebula-launcher/exports/</code>
+              <span className="text-[11px] text-[#71717A]">
+                Ruta de exportación opcional (.zip)
               </span>
               <input
                 type="text"
                 value={exportDest}
                 onChange={(e) => setExportDest(e.target.value)}
-                placeholder="C:/ruta/mi_mundo.zip (opcional)"
-                className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 font-mono text-[11px] text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                placeholder="C:/ruta/mi_mundo.zip"
+                className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 font-mono text-[11px] text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
             </label>
 
             {loadingWorlds ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                Leyendo saves/*/level.dat...
-              </div>
+              <div className="py-8 text-center text-xs text-[#71717A]">Cargando mundos...</div>
             ) : worlds.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-black/25 py-8 text-center text-xs text-slate-400">
-                No hay mundos guardados todavía en <code>saves/</code>.
+              <div className="rounded-[10px] border border-dashed border-[#27272A] bg-[#09090B] py-10 text-center text-xs text-[#71717A]">
+                Aún no tienes mundos guardados.
               </div>
             ) : (
               worlds.map((w) => (
                 <div
                   key={w.folderName}
-                  className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-black/30 p-3.5 text-xs"
+                  className="flex flex-wrap items-center gap-3 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3.5 text-xs"
                 >
                   {w.iconDataUrl ? (
                     <img
                       src={w.iconDataUrl}
                       alt={w.name}
-                      className="h-14 w-14 shrink-0 rounded-xl border border-white/10 object-cover"
+                      className="h-12 w-12 shrink-0 rounded-[7px] border border-[#1F1F23] object-cover"
                     />
                   ) : (
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-violet-500/15">
-                      <Globe className="h-6 w-6 text-violet-300" />
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[7px] border border-[#1F1F23] bg-[#18181B]">
+                      <Globe className="h-5 w-5 text-[#71717A]" />
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-bold text-white">{w.name}</span>
-                      <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+                      <span className="truncate text-sm font-semibold text-[#FAFAFA]">{w.name}</span>
+                      <span className="rounded-[5px] border border-[#27272A] bg-[#18181B] px-1.5 py-0.5 text-[10px] text-[#A1A1AA]">
                         {w.gameModeLabel}
                       </span>
-                      <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] text-slate-300">
-                        {w.versionName}
-                      </span>
+                      <span className="tabular-nums text-[10px] text-[#71717A]">{w.versionName}</span>
                     </div>
-                    <div className="mt-1 text-[11px] text-slate-400">
-                      Carpeta: <code>{w.folderName}</code> · {w.sizeMb.toFixed(2)} MB · Última partida:{" "}
-                      {formatLastPlayed(w.lastPlayedMs)}
+                    <div className="tabular-nums mt-1 text-[11px] text-[#71717A]">
+                      {w.sizeMb.toFixed(2)} MB · {formatLastPlayed(w.lastPlayedMs)}
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     {confirmDeleteWorld === w.folderName ? (
                       <>
-                        <span className="text-[10px] font-semibold text-rose-200">
-                          ¿Eliminar?
-                        </span>
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => void handleConfirmDeleteWorld(w.folderName)}
-                          className="cursor-pointer rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                          className="cursor-pointer rounded-[7px] bg-[#EF4444] px-2.5 py-1.5 text-[11px] font-semibold text-[#FAFAFA] disabled:opacity-50"
                         >
-                          Sí, eliminar
+                          Confirmar
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteWorld(null)}
-                          className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-white/15"
+                          className="obs-btn-secondary cursor-pointer px-2.5 py-1.5 text-[11px]"
                         >
                           Cancelar
                         </button>
@@ -619,26 +577,26 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       <>
                         <button
                           type="button"
-                          title="Abrir carpeta del mundo"
+                          title="Abrir carpeta"
                           onClick={() => void handleOpenFolder("world", w.folderName)}
-                          className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/8 p-1.5 text-slate-200 hover:bg-white/15"
+                          className="obs-btn-secondary inline-flex cursor-pointer items-center justify-center p-1.5"
                         >
-                          <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
+                          <FolderOpen className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => void handleBackup(w.folderName)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                          className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-50"
                         >
                           <Archive className="h-3.5 w-3.5" />
-                          Backup ZIP
+                          Respaldo
                         </button>
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => void handleExport(w.folderName)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/20 px-3 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-500/30 disabled:opacity-50"
+                          className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-50"
                         >
                           <Download className="h-3.5 w-3.5" />
                           Exportar
@@ -646,10 +604,10 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                         <button
                           type="button"
                           disabled={busy}
-                          title={`Eliminar mundo ${w.name}`}
+                          title={`Eliminar ${w.name}`}
                           aria-label={`Eliminar mundo ${w.name}`}
                           onClick={() => setConfirmDeleteWorld(w.folderName)}
-                          className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-rose-400/30 bg-rose-500/15 p-1.5 text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                          className="obs-btn-secondary inline-flex cursor-pointer items-center justify-center p-1.5 hover:border-[#EF4444]/60 hover:text-[#FCA5A5] disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -663,145 +621,51 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
         ) : tab === "options" ? (
           <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5 text-xs">
             {!options ? (
-              <div className="py-8 text-center text-slate-400">Leyendo options.txt...</div>
+              <div className="py-8 text-center text-[#71717A]">Cargando opciones...</div>
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-300">Render Distance</span>
-                    <input
-                      type="number"
-                      min={2}
-                      max={32}
-                      value={options.renderDistance}
-                      onChange={(e) =>
-                        setOptions({ ...options, renderDistance: Number(e.target.value) || 2 })
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-300">Simulation Distance</span>
-                    <input
-                      type="number"
-                      min={2}
-                      max={32}
-                      value={options.simulationDistance}
-                      onChange={(e) =>
-                        setOptions({ ...options, simulationDistance: Number(e.target.value) || 2 })
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-300">Max FPS</span>
-                    <input
-                      type="number"
-                      min={10}
-                      max={260}
-                      value={options.maxFps}
-                      onChange={(e) =>
-                        setOptions({ ...options, maxFps: Number(e.target.value) || 60 })
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-300">Gamma (brillo)</span>
-                    <input
-                      type="number"
-                      step={0.1}
-                      min={0}
-                      max={5}
-                      value={options.gamma}
-                      onChange={(e) =>
-                        setOptions({ ...options, gamma: Number(e.target.value) || 0 })
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-300">FOV (escala MC)</span>
-                    <input
-                      type="number"
-                      step={0.05}
-                      value={options.fov}
-                      onChange={(e) =>
-                        setOptions({ ...options, fov: Number(e.target.value) || 0 })
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-300">GUI Scale (0=Auto)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={8}
-                      value={options.guiScale}
-                      onChange={(e) =>
-                        setOptions({ ...options, guiScale: Number(e.target.value) || 0 })
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-300">Sensibilidad</span>
-                    <input
-                      type="number"
-                      step={0.05}
-                      min={0}
-                      max={1}
-                      value={options.mouseSensitivity}
-                      onChange={(e) =>
-                        setOptions({ ...options, mouseSensitivity: Number(e.target.value) || 0 })
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-300">Volumen principal</span>
-                    <input
-                      type="number"
-                      step={0.05}
-                      min={0}
-                      max={1}
-                      value={options.soundCategoryMaster}
-                      onChange={(e) =>
-                        setOptions({
-                          ...options,
-                          soundCategoryMaster: Number(e.target.value) || 0,
-                        })
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-300">Mipmaps (0–4)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={4}
-                      value={options.mipmapLevels}
-                      onChange={(e) =>
-                        setOptions({ ...options, mipmapLevels: Number(e.target.value) || 0 })
-                      }
-                      className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-white"
-                    />
-                  </label>
+                  {(
+                    [
+                      { label: "Distancia de renderizado", key: "renderDistance", min: 2, max: 32, step: 1 },
+                      { label: "Distancia de simulación", key: "simulationDistance", min: 2, max: 32, step: 1 },
+                      { label: "FPS máximos", key: "maxFps", min: 10, max: 260, step: 1 },
+                      { label: "Brillo", key: "gamma", min: 0, max: 5, step: 0.1 },
+                      { label: "Campo de visión", key: "fov", min: 0, max: 1, step: 0.05 },
+                      { label: "Escala de interfaz", key: "guiScale", min: 0, max: 8, step: 1 },
+                      { label: "Sensibilidad", key: "mouseSensitivity", min: 0, max: 1, step: 0.05 },
+                      { label: "Volumen principal", key: "soundCategoryMaster", min: 0, max: 1, step: 0.05 },
+                      { label: "Mipmaps", key: "mipmapLevels", min: 0, max: 4, step: 1 },
+                    ] as const
+                  ).map((f) => (
+                    <label key={f.key} className="space-y-1">
+                      <span className="text-[11px] text-[#A1A1AA]">{f.label}</span>
+                      <input
+                        type="number"
+                        min={f.min}
+                        max={f.max}
+                        step={f.step}
+                        value={options[f.key]}
+                        onChange={(e) =>
+                          setOptions({ ...options, [f.key]: Number(e.target.value) || 0 })
+                        }
+                        className="tabular-nums w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
+                      />
+                    </label>
+                  ))}
                 </div>
 
-                <div className="flex flex-wrap gap-4 pt-1">
-                  <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+                <div className="flex flex-wrap gap-4 pt-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-[#E4E4E7]">
                     <input
                       type="checkbox"
                       checked={options.autoJump}
                       onChange={(e) => setOptions({ ...options, autoJump: e.target.checked })}
                       className="galaxy-checkbox"
                     />
-                    Auto-Jump
+                    Salto automático
                   </label>
-                  <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+                  <label className="flex cursor-pointer items-center gap-2 text-[#E4E4E7]">
                     <input
                       type="checkbox"
                       checked={options.enableVsync}
@@ -810,16 +674,16 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                     />
                     VSync
                   </label>
-                  <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+                  <label className="flex cursor-pointer items-center gap-2 text-[#E4E4E7]">
                     <input
                       type="checkbox"
                       checked={options.ao}
                       onChange={(e) => setOptions({ ...options, ao: e.target.checked })}
                       className="galaxy-checkbox"
                     />
-                    Ambient Occlusion
+                    Oclusión ambiental
                   </label>
-                  <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+                  <label className="flex cursor-pointer items-center gap-2 text-[#E4E4E7]">
                     <input
                       type="checkbox"
                       checked={options.entityShadows}
@@ -830,30 +694,25 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                   </label>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
-                  <span className="text-[11px] text-slate-400">
-                    Líneas totales en options.txt: {options.totalLines} (claves no reconocidas se preservan).
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleFpsPreset()}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-500/25 disabled:opacity-50"
-                    >
-                      <Zap className="h-3.5 w-3.5 text-amber-300" />
-                      Preset FPS
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleSaveOptions()}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
-                    >
-                      <Save className="h-3.5 w-3.5" />
-                      Guardar options.txt
-                    </button>
-                  </div>
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#1F1F23] pt-3">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleFpsPreset()}
+                    className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium disabled:opacity-50"
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    Preset FPS
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSaveOptions()}
+                    className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Guardar
+                  </button>
                 </div>
               </>
             )}
@@ -884,15 +743,15 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
           <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex rounded-xl border border-white/10 bg-black/35 p-0.5 text-[11px]">
+                <div className="flex rounded-[8px] border border-[#27272A] bg-[#09090B] p-0.5 text-[11px]">
                   <button
                     type="button"
                     onClick={() => {
                       setShotScope("instance");
                       setLightboxIndex(null);
                     }}
-                    className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
-                      shotScope === "instance" ? "bg-violet-500/35 text-white" : "text-slate-300"
+                    className={`cursor-pointer rounded-[6px] px-2.5 py-1 font-medium ${
+                      shotScope === "instance" ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A]"
                     }`}
                   >
                     Esta instancia ({screenshots.length})
@@ -903,8 +762,8 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       setShotScope("all");
                       setLightboxIndex(null);
                     }}
-                    className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
-                      shotScope === "all" ? "bg-violet-500/35 text-white" : "text-slate-300"
+                    className={`cursor-pointer rounded-[6px] px-2.5 py-1 font-medium ${
+                      shotScope === "all" ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A]"
                     }`}
                   >
                     Todas ({allScreenshots.length})
@@ -915,11 +774,11 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                   <select
                     value={shotInstanceFilter}
                     onChange={(e) => setShotInstanceFilter(e.target.value)}
-                    className="rounded-xl border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11px] text-white focus:border-violet-400 focus:outline-none"
+                    className="rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5 text-[11px] text-[#FAFAFA]"
                   >
-                    <option value="all" className="bg-[#0b0d1d]">Todas las instancias</option>
+                    <option value="all" className="bg-[#111113]">Todas</option>
                     {uniqueInstances.map(([folder, label]) => (
-                      <option key={folder} value={folder} className="bg-[#0b0d1d]">
+                      <option key={folder} value={folder} className="bg-[#111113]">
                         {label}
                       </option>
                     ))}
@@ -930,27 +789,27 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
               <button
                 type="button"
                 onClick={() => void handleOpenFolder("screenshots")}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-[11px] font-medium text-slate-100 hover:bg-white/15"
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium"
               >
-                <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
-                Abrir carpeta capturas
+                <FolderOpen className="h-3.5 w-3.5" />
+                Abrir carpeta
               </button>
             </div>
 
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
               <input
                 type="text"
                 value={shotQuery}
                 onChange={(e) => setShotQuery(e.target.value)}
-                placeholder="Buscar captura por nombre o instancia..."
-                className="w-full rounded-xl border border-white/10 bg-black/35 py-1.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                placeholder="Buscar capturas..."
+                className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] py-1.5 pl-9 pr-3 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
             </div>
 
             {filteredShots.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-black/25 py-8 text-center text-slate-400">
-                No se encontraron capturas <code>.png</code> para este filtro.
+              <div className="rounded-[10px] border border-dashed border-[#27272A] bg-[#09090B] py-10 text-center text-[#71717A]">
+                Aún no hay capturas.
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -959,62 +818,59 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                   return (
                   <div
                     key={rowKey}
-                    className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/30"
+                    className="group flex flex-col overflow-hidden rounded-[10px] border border-[#1F1F23] bg-[#09090B]"
                   >
                     <button
                       type="button"
                       onClick={() => setLightboxIndex(idx)}
                       aria-label={`Ampliar ${shot.filename}`}
-                      className="relative h-40 w-full cursor-zoom-in overflow-hidden bg-black/50 text-left"
+                      className="relative h-40 w-full cursor-zoom-in overflow-hidden bg-[#111113] text-left"
                     >
                       {shot.previewDataUrl ? (
                         <img
                           src={shot.previewDataUrl}
                           alt={shot.filename}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                       ) : (
-                        <div className="flex h-full items-center justify-center bg-black/40 text-slate-500">
+                        <div className="flex h-full items-center justify-center text-[#71717A]">
                           Sin vista previa
                         </div>
                       )}
-                      <span className="absolute right-2 top-2 rounded-lg bg-black/65 p-1.5 text-white opacity-0 transition group-hover:opacity-100">
+                      <span className="absolute right-2 top-2 rounded-[6px] bg-[#09090B]/80 p-1.5 text-[#FAFAFA] opacity-0 transition group-hover:opacity-100">
                         <Maximize2 className="h-3.5 w-3.5" />
                       </span>
                       {shotScope === "all" && (
-                        <span className="absolute bottom-2 left-2 bg-[#0b0e20]/95 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+                        <span className="absolute bottom-2 left-2 rounded-[5px] bg-[#09090B]/85 px-2 py-0.5 text-[10px] font-medium text-[#FAFAFA]">
                           {shot.instanceName}
                         </span>
                       )}
                     </button>
                     <div className="space-y-2 p-3">
-                      <div className="truncate font-mono text-[11px] text-white">
+                      <div className="truncate font-mono text-[11px] text-[#FAFAFA]">
                         {shot.filename}
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="tabular-nums text-[10px] text-[#71717A]">
                         {shot.width && shot.height ? `${shot.width}×${shot.height} · ` : ""}
-                        {(shot.sizeBytes / 1024).toFixed(1)} KB · {formatLastPlayed(shot.createdMs)}
+                        {(shot.sizeBytes / 1024).toFixed(1)} KB
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {confirmDeleteShot === rowKey ? (
                           <>
-                            <span className="self-center text-[10px] font-semibold text-rose-200">
-                              ¿Eliminar?
-                            </span>
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() =>
                                 void handleConfirmDeleteShot(shot.filename, shot.instanceFolder)
                               }
-                              className="cursor-pointer rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                              className="cursor-pointer rounded-[7px] bg-[#EF4444] px-2.5 py-1.5 text-[11px] font-semibold text-[#FAFAFA] disabled:opacity-50"
                             >
-                              Sí, eliminar
+                              Confirmar
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteShot(null)}
-                              className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] text-slate-200 hover:bg-white/15"
+                              className="obs-btn-secondary cursor-pointer px-2.5 py-1.5 text-[11px]"
                             >
                               Cancelar
                             </button>
@@ -1025,7 +881,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                               type="button"
                               disabled={busy}
                               onClick={() => void handleCopyShot(shot.filename, shot.instanceFolder)}
-                              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-white/15 disabled:opacity-50"
+                              className="obs-btn-secondary inline-flex flex-1 cursor-pointer items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-50"
                             >
                               <Copy className="h-3 w-3" />
                               Copiar
@@ -1036,14 +892,14 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                               onClick={() =>
                                 void handleUploadShot(shot.filename, shot.instanceFolder)
                               }
-                              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                              className="obs-btn-secondary inline-flex flex-1 cursor-pointer items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-50"
                             >
                               <Upload className="h-3 w-3" />
-                              catbox.moe
+                              Subir
                             </button>
                             <button
                               type="button"
-                              title="Revelar en el Explorador"
+                              title="Mostrar en el Explorador"
                               onClick={() =>
                                 void revealScreenshot(shot.instanceFolder, shot.filename).catch(
                                   (err) =>
@@ -1053,9 +909,9 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                                     })
                                 )
                               }
-                              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/8 p-1.5 text-slate-200 hover:bg-white/15"
+                              className="obs-btn-secondary inline-flex cursor-pointer items-center justify-center p-1.5"
                             >
-                              <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
+                              <FolderOpen className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
@@ -1063,7 +919,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                               title={`Eliminar ${shot.filename}`}
                               aria-label={`Eliminar ${shot.filename}`}
                               onClick={() => setConfirmDeleteShot(rowKey)}
-                              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-rose-400/30 bg-rose-500/15 p-1.5 text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                              className="obs-btn-secondary inline-flex cursor-pointer items-center justify-center p-1.5 hover:border-[#EF4444]/60 hover:text-[#FCA5A5] disabled:opacity-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1107,13 +963,13 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                 type="text"
                 value={customPingAddr}
                 onChange={(e) => setCustomPingAddr(e.target.value)}
-                placeholder="Ping SLP manual (ej. mc.hypixel.net:25565)"
-                className="flex-1 rounded-xl border border-white/10 bg-black/35 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                placeholder="Probar servidor (ej. mc.hypixel.net)"
+                className="flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 font-mono text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={busy || !customPingAddr.trim()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-medium disabled:opacity-50"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Ping
@@ -1121,13 +977,18 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
             </form>
 
             {pings[customPingAddr.trim()] && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-xs">
-                <span className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#27272A] bg-[#18181B] p-3 text-xs">
+                <span className="flex min-w-0 flex-1 items-center gap-2 text-[#FAFAFA]">
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      pings[customPingAddr.trim()].online ? "bg-[#22C55E]" : "bg-[#EF4444]"
+                    }`}
+                  />
                   {(() => {
                     const p = pings[customPingAddr.trim()];
                     return p.online
-                      ? `ONLINE · ${p.host}:${p.port} · ${p.latencyMs} ms · ${p.playersOnline ?? 0}/${p.playersMax ?? 0} · ${p.versionName ?? "?"} ${p.motd ? `— ${p.motd}` : ""}`
-                      : `OFFLINE · ${p.error ?? "Sin respuesta"}`;
+                      ? `${p.host}:${p.port} · ${p.latencyMs} ms · ${p.playersOnline ?? 0}/${p.playersMax ?? 0} · ${p.versionName ?? "?"}`
+                      : `Sin respuesta · ${p.error ?? ""}`;
                   })()}
                 </span>
                 <button
@@ -1139,54 +1000,54 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       pings[customPingAddr.trim()]
                     )
                   }
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                  className="obs-btn-secondary inline-flex shrink-0 cursor-pointer items-center gap-1 px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
                 >
                   <Plus className="h-3 w-3" />
-                  Guardar en lista
+                  Guardar
                 </button>
               </div>
             )}
 
-            {/* Formulario Añadir / Editar servidor en servers.dat */}
+            {/* Formulario Añadir / Editar */}
             <form
               onSubmit={(e) => void handleSaveServerForm(e)}
-              className="grid grid-cols-1 gap-2 rounded-2xl border border-white/10 bg-black/25 p-3 md:grid-cols-12"
+              className="grid grid-cols-1 gap-2 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3 md:grid-cols-12"
             >
               <input
                 type="text"
                 required
                 value={serverNameDraft}
                 onChange={(e) => setServerNameDraft(e.target.value)}
-                placeholder="Nombre (ej. Hypixel)"
+                placeholder="Nombre"
                 aria-label="Nombre del servidor"
-                className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none md:col-span-3"
+                className="rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none md:col-span-3"
               />
               <input
                 type="text"
                 required
                 value={serverIpDraft}
                 onChange={(e) => setServerIpDraft(e.target.value)}
-                placeholder="IP o dominio (ej. mc.hypixel.net)"
+                placeholder="Dirección IP o dominio"
                 aria-label="Dirección IP del servidor"
-                className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none md:col-span-4"
+                className="rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 font-mono text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none md:col-span-4"
               />
               <select
                 value={serverTexturesDraft}
                 onChange={(e) =>
                   setServerTexturesDraft(e.target.value as "prompt" | "yes" | "no")
                 }
-                aria-label="Paquetes de recursos del servidor"
-                className="cursor-pointer rounded-xl border border-white/10 bg-black/45 px-2.5 py-2 text-xs text-white focus:border-violet-400 focus:outline-none md:col-span-2"
+                aria-label="Paquetes de recursos"
+                className="cursor-pointer rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none md:col-span-2"
               >
-                <option value="prompt" className="bg-[#0b0d1d]">Texturas: Preguntar</option>
-                <option value="yes" className="bg-[#0b0d1d]">Texturas: Aceptar</option>
-                <option value="no" className="bg-[#0b0d1d]">Texturas: Rechazar</option>
+                <option value="prompt" className="bg-[#111113]">Preguntar</option>
+                <option value="yes" className="bg-[#111113]">Aceptar</option>
+                <option value="no" className="bg-[#111113]">Rechazar</option>
               </select>
               <div className="flex gap-1.5 md:col-span-3">
                 <button
                   type="submit"
                   disabled={busy || !serverNameDraft.trim() || !serverIpDraft.trim()}
-                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl bg-violet-600 px-3 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                  className="obs-btn-secondary inline-flex flex-1 cursor-pointer items-center justify-center gap-1 px-3 py-2 text-xs font-medium disabled:opacity-50"
                 >
                   {editingServerIdx !== null ? (
                     <>
@@ -1204,7 +1065,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                   <button
                     type="button"
                     onClick={resetServerForm}
-                    className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-2.5 py-2 text-xs text-slate-200 hover:bg-white/15"
+                    className="obs-btn-secondary cursor-pointer px-2.5 py-2 text-xs"
                   >
                     Cancelar
                   </button>
@@ -1213,61 +1074,51 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
             </form>
 
             {servers.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-teal-400/25 bg-black/20 px-6 py-10 text-center">
-              <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-xl border border-teal-400/35 bg-teal-500/12 shadow-[0_0_28px_rgba(45,212,191,0.18)]">
-                <Server className="h-8 w-8 text-teal-200" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-display text-base font-bold text-white">Sin servidores en órbita</h3>
-                <p className="max-w-sm text-xs text-slate-300/80">
-                  Añade una dirección arriba o guarda un servidor desde el ping SLP manual en <code>servers.dat</code>.
+              <div className="flex flex-1 flex-col items-center justify-center rounded-[10px] border border-dashed border-[#27272A] bg-[#09090B] px-6 py-12 text-center">
+                <Server className="mb-3 h-7 w-7 text-[#71717A]" />
+                <div className="text-sm font-medium text-[#FAFAFA]">Aún no hay servidores guardados</div>
+                <p className="mt-1 max-w-sm text-xs text-[#71717A]">
+                  Añade una dirección arriba para conectarte rápido.
                 </p>
               </div>
-            </div>
             ) : (
               servers.map((srv, idx) => {
                 const p = pings[srv.ip];
                 return (
                   <div
                     key={`${idx}-${srv.name}-${srv.ip}`}
-                    className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-black/30 p-3.5"
+                    className="flex flex-wrap items-center gap-3 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3.5"
                   >
                     {(p?.favicon || srv.iconDataUrl) ? (
                       <img
                         src={p?.favicon || srv.iconDataUrl || ""}
                         alt={srv.name}
-                        className="h-11 w-11 shrink-0 rounded-lg border border-white/10 bg-black/40"
+                        className="h-10 w-10 shrink-0 rounded-[7px] border border-[#1F1F23] bg-[#111113]"
                       />
                     ) : (
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-sky-500/15">
-                        <Server className="h-5 w-5 text-sky-300" />
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[7px] border border-[#1F1F23] bg-[#18181B]">
+                        <Server className="h-4 w-4 text-[#71717A]" />
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate font-bold text-white">{srv.name}</span>
-                        <code className="text-[10px] text-slate-400">{srv.ip}</code>
-                        {srv.acceptTextures !== null && srv.acceptTextures !== undefined && (
-                          <span className="rounded bg-white/8 px-1.5 py-0.5 text-[9px] text-slate-300">
-                            {srv.acceptTextures ? "Texturas ✓" : "Texturas ✕"}
-                          </span>
-                        )}
+                        <span className="truncate text-sm font-medium text-[#FAFAFA]">{srv.name}</span>
+                        <span className="font-mono text-[11px] text-[#71717A]">{srv.ip}</span>
                         {p && (
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                              p.online
-                                ? "bg-emerald-500/20 text-emerald-300"
-                                : "bg-rose-500/20 text-rose-200"
-                            }`}
-                          >
+                          <span className="tabular-nums inline-flex items-center gap-1.5 text-[10px] text-[#A1A1AA]">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                p.online ? "bg-[#22C55E]" : "bg-[#EF4444]"
+                              }`}
+                            />
                             {p.online ? `${p.latencyMs} ms · ${p.playersOnline ?? 0}/${p.playersMax ?? 0}` : "Offline"}
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                      <div className="mt-0.5 truncate text-[11px] text-[#71717A]">
                         {p?.online
-                          ? `${p.versionName ?? "?"}${p.motd ? ` — ${p.motd}` : ""}`
-                          : p?.error || "Pulsa Ping para consultar estado SLP."}
+                          ? `${p.versionName ?? "?"}${p.motd ? ` — ${stripMcColorCodes(p.motd)}` : ""}`
+                          : p?.error || "Pulsa Ping para consultar estado."}
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1276,17 +1127,17 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                           type="button"
                           disabled={busy}
                           onClick={() => onConnectServer(srv.ip)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                          className="obs-btn-primary inline-flex cursor-pointer items-center gap-1 px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
                         >
-                          <Play className="h-3 w-3 fill-white" />
-                          Entrar ahora
+                          <Play className="h-3 w-3 fill-current" />
+                          Entrar
                         </button>
                       )}
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void handlePing(srv.ip)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                        className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-50"
                       >
                         <RefreshCw className="h-3 w-3" />
                         Ping
@@ -1297,7 +1148,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                         title="Subir"
                         aria-label={`Subir ${srv.name}`}
                         onClick={() => void handleMoveServer(idx, idx - 1)}
-                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35"
+                        className="obs-btn-secondary cursor-pointer p-1.5 disabled:opacity-35"
                       >
                         <ArrowUp className="h-3 w-3" />
                       </button>
@@ -1307,7 +1158,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                         title="Bajar"
                         aria-label={`Bajar ${srv.name}`}
                         onClick={() => void handleMoveServer(idx, idx + 1)}
-                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35"
+                        className="obs-btn-secondary cursor-pointer p-1.5 disabled:opacity-35"
                       >
                         <ArrowDown className="h-3 w-3" />
                       </button>
@@ -1317,7 +1168,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                         title="Editar"
                         aria-label={`Editar ${srv.name}`}
                         onClick={() => handleStartEditServer(idx, srv)}
-                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:border-sky-400/40 hover:text-sky-200 disabled:opacity-50"
+                        className="obs-btn-secondary cursor-pointer p-1.5 disabled:opacity-50"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -1327,7 +1178,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                         title="Eliminar"
                         aria-label={`Eliminar ${srv.name}`}
                         onClick={() => void handleDeleteServer(idx, srv)}
-                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-400 hover:border-rose-400/40 hover:text-rose-300 disabled:opacity-50"
+                        className="obs-btn-secondary cursor-pointer p-1.5 hover:border-[#EF4444]/60 hover:text-[#FCA5A5] disabled:opacity-50"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>

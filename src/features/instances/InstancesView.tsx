@@ -178,7 +178,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     try {
       await quarantineInstanceMod(managedInstance.folderName, mod.filename);
       await refreshManagedMods(managedInstance.folderName);
-      setManageMsg(`"${mod.filename}" movido a mods/.quarantine/.`);
+      setManageMsg(`"${mod.filename}" movido a cuarentena.`);
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
     }
@@ -189,7 +189,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     try {
       await restoreQuarantinedMod(managedInstance.folderName, mod.filename);
       await refreshManagedMods(managedInstance.folderName);
-      setManageMsg(`"${mod.filename}" restaurado a mods/.`);
+      setManageMsg(`"${mod.filename}" restaurado.`);
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
     }
@@ -201,7 +201,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       await deleteQuarantinedMod(managedInstance.folderName, mod.filename);
       setConfirmDeleteQuarantined(null);
       await refreshManagedMods(managedInstance.folderName);
-      setManageMsg(`"${mod.filename}" eliminado definitivamente de cuarentena.`);
+      setManageMsg(`"${mod.filename}" eliminado definitivamente.`);
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
     }
@@ -230,7 +230,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
         report.skipped.length > 0 ? `ya estaban: ${report.skipped.length}` : null,
         report.warnings.length > 0 ? `avisos: ${report.warnings.join(" | ")}` : null,
       ].filter(Boolean);
-      setManageMsg(`Pack FPS Boost aplicado (${parts.join(" · ")}).`);
+      setManageMsg(`Optimización aplicada (${parts.join(" · ")}).`);
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -253,7 +253,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       setEditBannerDraft("");
       setEditIconDraft("");
       await onRefreshBootstrap();
-      setManageMsg("Apariencia actualizada en instance.json.");
+      setManageMsg("Apariencia actualizada.");
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -268,7 +268,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     try {
       const res = await exportInstanceZip(managedInstance.folderName);
       setManageMsg(
-        `ZIP portable exportado (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB): ${res.outputPath}`
+        `Archivo exportado (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB).`
       );
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
@@ -285,7 +285,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       const res = await generateShareCode(managedInstance.folderName);
       setShareResult(res);
       setManageMsg(
-        `Share Code generado (${res.source}): ${res.onlineMods} mods online, ${res.embeddedMods} incrustados, ${res.configFiles} configs.`
+        `Código generado (${res.onlineMods} mods en línea, ${res.configFiles} ajustes).`
       );
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
@@ -301,7 +301,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       await deleteInstance(managedInstance.folderName);
       setManagedInstance(null);
       await onRefreshBootstrap();
-      setFeedback(`Instancia "${managedInstance.name}" eliminada del sandbox.`);
+      setFeedback(`Instancia "${managedInstance.name}" eliminada.`);
     } catch (err) {
       setManageMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -321,7 +321,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       setManifest(data);
     } catch (err) {
       setManifestError(
-        err instanceof Error ? err.message : "No se pudo consultar version_manifest_v2."
+        err instanceof Error ? err.message : "No se pudieron obtener las versiones."
       );
     } finally {
       setLoadingManifest(false);
@@ -424,9 +424,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       setInstanceDescDraft("");
       setInstanceBannerDraft("");
       setInstanceIconDraft("");
-      setFeedback(
-        `Instancia "${created.name}" (${created.loader} ${created.mcVersion}) lista en ${bootstrap.sandboxMcDir}/instances/${created.folderName}`
-      );
+      setFeedback(`Instancia "${created.name}" creada.`);
       setSubTab("instances");
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "No se pudo crear la instancia.");
@@ -441,95 +439,63 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     await onRefreshBootstrap();
   };
 
-  const loaderBadgeClass = (inst: SandboxInstance) => {
-    if (inst.isVanilla) {
-      return "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
-    }
-    if (inst.loader.toLowerCase() === "fabric") {
-      return "bg-sky-500/20 text-sky-200 border border-sky-400/30";
-    }
-    if (inst.loader.toLowerCase() === "quilt") {
-      return "bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/30";
-    }
-    return "bg-amber-500/15 text-amber-200 border border-amber-400/25";
-  };
-
   return (
-    <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3">
-      <div className="galaxy-glass flex flex-1 flex-col overflow-hidden rounded-2xl p-5 shadow-2xl">
-        {/* Cabecera */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
-          <div>
-            <h1 className="font-display text-lg font-bold text-white">
-              Instancias, Loaders (Vanilla / Fabric / Quilt / Forge / NeoForge / OptiFine) y Java
-            </h1>
-            <p className="font-mono text-[11px] text-slate-400">
-              {bootstrap.sandboxMcDir} · {bootstrap.instances.length} instancias ·{" "}
-              {bootstrap.localVersions.length} perfiles en disco
-            </p>
+    <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-4">
+      <div className="flex flex-1 flex-col overflow-hidden rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
+        {/* Cabecera limpia */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#1F1F23] pb-3.5">
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Instancias</h1>
+            <span className="tabular-nums text-xs text-[#71717A]">
+              {bootstrap.instances.length} instancias
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-2xl border border-white/10 bg-black/30 p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setSubTab("instances")}
-              className={`cursor-pointer rounded-xl px-3 py-1.5 font-medium transition ${
-                subTab === "instances"
-                  ? "bg-violet-500/35 text-white"
-                  : "text-slate-300/80 hover:text-white"
-              }`}
-            >
-              Instancias ({bootstrap.instances.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab("versions")}
-              className={`cursor-pointer rounded-xl px-3 py-1.5 font-medium transition ${
-                subTab === "versions"
-                  ? "bg-violet-500/35 text-white"
-                  : "text-slate-300/80 hover:text-white"
-              }`}
-            >
-              Crear / Versiones
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab("java")}
-              className={`cursor-pointer rounded-xl px-3 py-1.5 font-medium transition ${
-                subTab === "java"
-                  ? "bg-violet-500/35 text-white"
-                  : "text-slate-300/80 hover:text-white"
-              }`}
-            >
-              Java ({javas.length})
-            </button>
+          <div className="flex items-center gap-1 rounded-[8px] border border-[#27272A] bg-[#09090B] p-0.5 text-xs">
+            {(
+              [
+                { id: "instances", label: "Instancias" },
+                { id: "versions", label: "Crear" },
+                { id: "java", label: "Java" },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setSubTab(t.id)}
+                className={`cursor-pointer rounded-[6px] px-3 py-1.5 font-medium transition-colors ${
+                  subTab === t.id
+                    ? "bg-[#27272A] text-[#FAFAFA]"
+                    : "text-[#71717A] hover:text-[#FAFAFA]"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
         </div>
 
         {feedback && (
-          <div className="mb-3 rounded-xl border border-violet-400/30 bg-violet-500/15 px-3.5 py-2 text-xs text-violet-100">
+          <div className="mb-3 rounded-[8px] border border-[#27272A] bg-[#18181B] px-3.5 py-2 text-xs text-[#FAFAFA]">
             {feedback}
           </div>
         )}
 
-        {/* TAB 1: INSTANCIAS EN SANDBOX */}
+        {/* TAB 1: INSTANCIAS */}
         {subTab === "instances" && (
           <div className="flex flex-1 flex-col overflow-hidden">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-300/85">
-                Loaders <strong>Vanilla, Fabric, Quilt, Forge, NeoForge y OptiFine</strong> (aislados en sandbox), gestión de mods, exportación <code>.zip</code> y Share Codes.
-              </p>
+            <div className="mb-3.5 flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => setSubTab("versions")}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600/85 px-3.5 py-2 text-xs font-semibold text-white transition-all duration-200 ease-out hover:scale-[1.02] hover:bg-violet-500 hover:shadow-[0_0_22px_rgba(139,92,246,0.45)] active:scale-[0.98]"
+                className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
               >
                 <FolderPlus className="h-3.5 w-3.5" />
-                <span>Nueva instancia / Loader</span>
+                <span>Nueva instancia</span>
               </button>
             </div>
 
-            <div className="galaxy-scrollbar grid flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto pr-1 pt-1 md:grid-cols-2 lg:grid-cols-3">
+            <div className="galaxy-scrollbar grid flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto pr-1 pt-0.5 md:grid-cols-2 lg:grid-cols-3">
               {bootstrap.instances.map((inst, idx) => {
                 const selected = inst.folderName === selectedInstanceFolder;
                 const fallbackBg = `/wallpapers/${inst.bannerWallpaper}`;
@@ -541,11 +507,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   <div
                     key={inst.folderName}
                     onClick={() => onSelectInstance(inst.folderName)}
-                    style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}
-                    className={`nebula-card-enter group relative flex min-h-[154px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border p-4 transition-all duration-200 ease-out hover:-translate-y-1 ${
+                    style={{ animationDelay: `${Math.min(idx, 10) * 30}ms` }}
+                    className={`nebula-card-enter group relative flex min-h-[152px] cursor-pointer flex-col justify-between overflow-hidden rounded-[10px] border p-4 transition-colors ${
                       selected
-                        ? "border-violet-400 shadow-[0_0_24px_rgba(139,92,246,0.34)]"
-                        : "border-white/18 hover:border-violet-300/55"
+                        ? "border-[#FAFAFA]"
+                        : "border-[#1F1F23] hover:border-[#2E2E34]"
                     }`}
                   >
                     <img
@@ -558,29 +524,23 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                           img.src = fallbackBg;
                         }
                       }}
-                      className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-0"
                       style={{
                         background:
-                          "linear-gradient(180deg, rgba(6,8,20,0.34) 0%, rgba(6,8,20,0.74) 55%, rgba(5,6,17,0.95) 100%)",
+                          "linear-gradient(180deg, rgba(9,9,11,0.42) 0%, rgba(9,9,11,0.78) 55%, rgba(9,9,11,0.96) 100%)",
                       }}
                     />
 
                     <div className="relative">
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <span
-                          className={`rounded-sm px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${loaderBadgeClass(inst)}`}
-                        >
-                          {inst.isSupportedPhase1
-                            ? inst.loaderVersion
-                              ? `${inst.loader} ${inst.loaderVersion}`
-                              : inst.loader
-                            : inst.loader}
+                        <span className="rounded-[5px] border border-white/10 bg-[#09090B]/75 px-2 py-0.5 text-[10px] font-medium capitalize text-[#E4E4E7]">
+                          {inst.loader}
                         </span>
-                        <span className="font-mono text-xs text-slate-200 drop-shadow">
+                        <span className="tabular-nums text-xs text-[#A1A1AA]">
                           {inst.mcVersion}
                         </span>
                       </div>
@@ -592,31 +552,28 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             onError={(e) => {
                               e.currentTarget.style.display = "none";
                             }}
-                            className="h-7 w-7 shrink-0 rounded-lg border border-white/20 object-cover"
+                            className="h-6 w-6 shrink-0 rounded-[5px] border border-white/15 object-cover"
                           />
                         )}
-                        <h3 className="truncate text-base font-bold text-white drop-shadow">
+                        <h3 className="truncate text-base font-semibold text-[#FAFAFA]">
                           {inst.name}
                         </h3>
                       </div>
-                      <p className="truncate font-mono text-[11px] text-slate-300/85">
-                        instances/{inst.folderName}
-                      </p>
                       {inst.description && (
-                        <p className="mt-0.5 truncate text-[10px] text-slate-300/80">
+                        <p className="mt-0.5 truncate text-[11px] text-[#A1A1AA]">
                           {inst.description}
                         </p>
                       )}
                     </div>
 
-                    <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-white/15 pt-3">
-                      <span className="shrink-0 whitespace-nowrap text-[11px] text-slate-300">
+                    <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
+                      <span className="tabular-nums shrink-0 whitespace-nowrap text-[11px] text-[#A1A1AA]">
                         {inst.playtimeMinutes} min jugados
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          title="Abrir carpeta de la instancia"
+                          title="Abrir carpeta"
                           aria-label={`Abrir carpeta de ${inst.name}`}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -624,9 +581,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                               setFeedback(err instanceof Error ? err.message : String(err))
                             );
                           }}
-                          className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/8 p-1.5 text-slate-200 transition-all duration-200 ease-out hover:scale-[1.03] hover:border-violet-400/45 hover:bg-white/15 active:scale-[0.97]"
+                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[7px] border border-[#27272A] bg-[#18181B]/90 text-[#A1A1AA] transition-colors hover:border-[#3F3F46] hover:text-[#FAFAFA]"
                         >
-                          <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
+                          <FolderOpen className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
@@ -634,9 +591,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             e.stopPropagation();
                             setWorldsInstance(inst);
                           }}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-slate-100 transition-all duration-200 ease-out hover:scale-[1.03] hover:border-sky-400/45 hover:bg-white/15 active:scale-[0.97]"
+                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[7px] border border-[#27272A] bg-[#18181B]/90 px-2 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-[#3F3F46] hover:text-[#FAFAFA]"
                         >
-                          <Globe className="h-3 w-3 text-sky-300" />
+                          <Globe className="h-3 w-3" />
                           Mundos
                         </button>
                         <button
@@ -645,9 +602,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             e.stopPropagation();
                             void openManageModal(inst);
                           }}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-slate-100 transition-all duration-200 ease-out hover:scale-[1.03] hover:border-violet-400/45 hover:bg-white/15 active:scale-[0.97]"
+                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[7px] border border-[#27272A] bg-[#18181B]/90 px-2 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-[#3F3F46] hover:text-[#FAFAFA]"
                         >
-                          <Package className="h-3 w-3 text-violet-300" />
+                          <Package className="h-3 w-3" />
                           Mods
                         </button>
                         {inst.isSupportedPhase1 ? (
@@ -658,9 +615,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                                 e.stopPropagation();
                                 void onStopGame();
                               }}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-rose-600/85 px-3 py-1.5 text-xs font-semibold text-white transition-all duration-200 ease-out hover:scale-[1.03] hover:bg-rose-500 hover:shadow-[0_0_16px_rgba(225,29,72,0.5)] active:scale-[0.97]"
+                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[7px] border border-[#27272A] bg-[#27272A] px-2.5 text-[11px] font-medium text-[#FAFAFA] transition-colors hover:border-[#EF4444] hover:bg-[#EF4444]"
                             >
-                              <Square className="h-3 w-3 fill-white" />
+                              <Square className="h-3 w-3 fill-current" />
                               Detener
                             </button>
                           ) : (
@@ -671,16 +628,14 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                                 e.stopPropagation();
                                 void onLaunchGame(inst.mcVersion, inst.folderName);
                               }}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition-all duration-200 ease-out hover:scale-[1.03] hover:bg-violet-500 hover:shadow-[0_0_16px_rgba(139,92,246,0.5)] active:scale-[0.97] disabled:opacity-50 disabled:hover:scale-100"
+                              className="obs-btn-grid inline-flex h-7 cursor-pointer items-center gap-1 px-2.5 text-[11px] font-medium disabled:opacity-50"
                             >
-                              <Play className="h-3 w-3 fill-white" />
+                              <Play className="h-3 w-3 fill-current" />
                               Jugar
                             </button>
                           )
                         ) : (
-                          <span className="text-[11px] text-amber-200/80">
-                            No soportado
-                          </span>
+                          <span className="text-[11px] text-[#71717A]">Pendiente</span>
                         )}
                       </div>
                     </div>
@@ -691,23 +646,22 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           </div>
         )}
 
-        {/* TAB 2: VERSIONES + INSTALADOR FABRIC / QUILT */}
+        {/* TAB 2: CREAR / VERSIONES */}
         {subTab === "versions" && (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Izquierda: Locales + Remotas */}
             <div className="flex min-h-0 flex-col lg:col-span-8">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
                   <input
                     type="text"
                     value={searchVersion}
                     onChange={(e) => setSearchVersion(e.target.value)}
-                    placeholder="Buscar versión (ej. 1.21.1, 1.21.11, 1.20.1)..."
-                    className="w-full rounded-xl border border-white/10 bg-black/35 py-2 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-violet-400/50 focus:outline-none"
+                    placeholder="Buscar versión (1.21.1, 1.20.1...)"
+                    className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] py-2 pl-9 pr-3 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
                   />
                 </div>
-                <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-slate-200">
+                <label className="flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#E4E4E7]">
                   <input
                     type="checkbox"
                     checked={showSnapshots}
@@ -720,23 +674,21 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   type="button"
                   onClick={() => void loadManifest(true)}
                   disabled={loadingManifest}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-200 transition hover:bg-white/10"
+                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${loadingManifest ? "animate-spin" : ""}`} />
-                  {manifest?.source === "remote" ? "Manifest OK" : "Actualizar v2"}
+                  Actualizar
                 </button>
               </div>
 
               {manifestError && (
-                <div className="mb-2 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-xs text-amber-100">
-                  {manifestError} (mostrando versiones detectadas localmente en sandbox)
+                <div className="mb-2 rounded-[8px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#A1A1AA]">
+                  {manifestError}
                 </div>
               )}
 
-              <div className="galaxy-scrollbar flex-1 space-y-2 overflow-y-auto pr-1">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-violet-300">
-                  Detectadas en sandbox/versions
-                </div>
+              <div className="galaxy-scrollbar flex-1 space-y-2.5 overflow-y-auto pr-1">
+                <div className="text-[11px] font-medium text-[#71717A]">Instaladas</div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {bootstrap.localVersions
                     .filter((v) => v.isVanilla)
@@ -747,28 +699,26 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                           key={`local-${v.id}`}
                           type="button"
                           onClick={() => setSelectedVersionId(v.id)}
-                          className={`flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs transition ${
+                          className={`flex cursor-pointer items-center justify-between rounded-[8px] border px-3 py-2.5 text-left text-xs transition-colors ${
                             active
-                              ? "border-violet-400 bg-violet-500/20 text-white"
-                              : "border-white/10 bg-black/30 text-slate-200 hover:border-white/25"
+                              ? "border-[#FAFAFA] bg-[#18181B] text-[#FAFAFA]"
+                              : "border-[#1F1F23] bg-[#09090B] text-[#E4E4E7] hover:border-[#2E2E34]"
                           }`}
                         >
                           <div>
-                            <div className="font-bold">Minecraft {v.id}</div>
-                            <div className="text-[10px] text-slate-400">
-                              Java {v.javaMajorVersion} ·{" "}
-                              {v.clientJarExists ? "client.jar listo" : "Solo JSON"}
+                            <div className="font-medium">Minecraft {v.id}</div>
+                            <div className="tabular-nums text-[10px] text-[#71717A]">
+                              Java {v.javaMajorVersion} · {v.clientJarExists ? "Lista" : "Descarga pendiente"}
                             </div>
                           </div>
-                          <Layers className="h-4 w-4 text-violet-300" />
+                          <Layers className="h-4 w-4 text-[#71717A]" />
                         </button>
                       );
                     })}
                 </div>
 
-                <div className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-sky-300">
-                  Catálogo Mojang version_manifest_v2{" "}
-                  {manifest ? `(Última release: ${manifest.latestRelease})` : ""}
+                <div className="pt-2 text-[11px] font-medium text-[#71717A]">
+                  Todas las versiones{manifest ? ` · Última ${manifest.latestRelease}` : ""}
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {filteredRemoteVersions.map((v) => {
@@ -778,26 +728,20 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         key={`remote-${v.id}`}
                         type="button"
                         onClick={() => setSelectedVersionId(v.id)}
-                        className={`flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
+                        className={`flex cursor-pointer items-center justify-between rounded-[8px] border px-3 py-2 text-left text-xs transition-colors ${
                           active
-                            ? "border-sky-400 bg-sky-500/20 text-white"
-                            : "border-white/10 bg-black/25 text-slate-200 hover:border-white/25"
+                            ? "border-[#FAFAFA] bg-[#18181B] text-[#FAFAFA]"
+                            : "border-[#1F1F23] bg-[#09090B] text-[#E4E4E7] hover:border-[#2E2E34]"
                         }`}
                       >
                         <div>
-                          <div className="font-semibold">{v.id}</div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="font-medium">{v.id}</div>
+                          <div className="tabular-nums text-[10px] text-[#71717A]">
                             {v.versionType} · {v.releaseTime.slice(0, 10)}
                           </div>
                         </div>
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] ${
-                            v.installedLocally
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : "bg-white/10 text-slate-300"
-                          }`}
-                        >
-                          {v.installedLocally ? "JSON local" : "Remota"}
+                        <span className="text-[10px] text-[#71717A]">
+                          {v.installedLocally ? "Local" : "Remota"}
                         </span>
                       </button>
                     );
@@ -806,37 +750,31 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               </div>
             </div>
 
-            {/* Derecha: Panel de creación con Vanilla / Fabric / Quilt */}
-            <div className="galaxy-scrollbar flex min-h-0 flex-col justify-between overflow-y-auto rounded-2xl border border-white/10 bg-black/35 p-4 lg:col-span-4">
+            {/* Derecha: Configuración de la nueva instancia */}
+            <div className="galaxy-scrollbar flex min-h-0 flex-col justify-between overflow-y-auto rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-4 lg:col-span-4">
               <div className="space-y-3">
                 <div>
-                  <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-violet-200">
-                    Versión base seleccionada
-                  </span>
-                  <h2 className="mt-1.5 text-2xl font-bold text-white">
+                  <span className="text-[11px] text-[#71717A]">Versión seleccionada</span>
+                  <h2 className="font-display tabular-nums mt-0.5 text-2xl font-semibold text-[#FAFAFA]">
                     Minecraft {selectedVersionId}
                   </h2>
-                  <p className="text-xs text-slate-400">
-                    Requisito Java:{" "}
-                    <strong className="text-slate-200">
-                      Java {selectedLocalMeta?.javaMajorVersion ?? 21}
-                    </strong>
+                  <p className="text-xs text-[#A1A1AA]">
+                    Requiere Java {selectedLocalMeta?.javaMajorVersion ?? 21}
                   </p>
                 </div>
 
-                {/* Selector de Loader */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-slate-300">Loader</span>
+                  <span className="text-[11px] font-medium text-[#A1A1AA]">Loader</span>
                   <div className="grid grid-cols-3 gap-1.5">
                     {(["vanilla", "fabric", "quilt", "forge", "neoforge", "optifine"] as const).map((ldr) => (
                       <button
                         key={ldr}
                         type="button"
                         onClick={() => setSelectedLoader(ldr)}
-                        className={`cursor-pointer rounded-xl border px-2 py-2 text-xs font-semibold capitalize transition ${
+                        className={`cursor-pointer rounded-[7px] border px-2 py-2 text-xs font-medium capitalize transition-colors ${
                           selectedLoader === ldr
-                            ? "border-violet-400 bg-violet-500/30 text-white"
-                            : "border-white/10 bg-black/30 text-slate-300 hover:border-white/25"
+                            ? "border-[#FAFAFA] bg-[#27272A] text-[#FAFAFA]"
+                            : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#2E2E34] hover:text-[#FAFAFA]"
                         }`}
                       >
                         {ldr === "neoforge" ? "NeoForge" : ldr === "optifine" ? "OptiFine" : ldr}
@@ -847,25 +785,25 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
 
                 {selectedLoader !== "vanilla" && (
                   <div className="space-y-1">
-                    <span className="text-[11px] font-semibold text-slate-300">
+                    <span className="text-[11px] font-medium text-[#A1A1AA]">
                       Versión de {selectedLoader}
                     </span>
                     {loadingLoaders ? (
-                      <div className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-[11px] text-slate-400">
-                        Consultando meta API de {selectedLoader}...
+                      <div className="rounded-[7px] border border-[#1F1F23] bg-[#111113] px-3 py-2 text-[11px] text-[#71717A]">
+                        Cargando versiones...
                       </div>
                     ) : loaderError ? (
-                      <div className="rounded-xl border border-rose-400/30 bg-rose-500/15 px-3 py-2 text-[11px] text-rose-100">
+                      <div className="rounded-[7px] border border-[#EF4444]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FCA5A5]">
                         {loaderError}
                       </div>
                     ) : (
                       <select
                         value={selectedLoaderVer}
                         onChange={(e) => setSelectedLoaderVer(e.target.value)}
-                        className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                        className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
                       >
                         {loaderOptions.slice(0, 40).map((opt) => (
-                          <option key={opt.version} value={opt.version} className="bg-[#0b0d1d]">
+                          <option key={opt.version} value={opt.version} className="bg-[#111113]">
                             {opt.version} {opt.stable ? "(estable)" : "(beta)"}
                           </option>
                         ))}
@@ -875,18 +813,18 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 )}
 
                 <label className="block space-y-1">
-                  <span className="text-[11px] text-slate-300">Nombre de instancia (opcional)</span>
+                  <span className="text-[11px] text-[#A1A1AA]">Nombre (opcional)</span>
                   <input
                     type="text"
                     value={instanceNameDraft}
                     onChange={(e) => setInstanceNameDraft(e.target.value)}
                     placeholder={`${selectedLoader.charAt(0).toUpperCase() + selectedLoader.slice(1)} ${selectedVersionId}`}
-                    className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                    className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
                   />
                 </label>
 
                 {selectedLoader === "fabric" && (
-                  <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-100">
+                  <label className="flex cursor-pointer items-start gap-2 rounded-[8px] border border-[#1F1F23] bg-[#111113] px-3 py-2 text-[11px] text-[#A1A1AA]">
                     <input
                       type="checkbox"
                       checked={includeFabricOptPack}
@@ -894,26 +832,26 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       className="galaxy-checkbox mt-0.5"
                     />
                     <span>
-                      Incluir pack de optimización (<strong>Sodium + Lithium + FerriteCore + EntityCulling</strong>)
+                      Incluir optimización (Sodium, Lithium, FerriteCore y EntityCulling)
                     </span>
                   </label>
                 )}
 
                 <label className="block space-y-1">
-                  <span className="text-[11px] text-slate-300">Descripción (opcional)</span>
+                  <span className="text-[11px] text-[#A1A1AA]">Descripción (opcional)</span>
                   <input
                     type="text"
                     maxLength={200}
                     value={instanceDescDraft}
                     onChange={(e) => setInstanceDescDraft(e.target.value)}
-                    placeholder="Ej. Mi survival con shaders"
-                    className="w-full rounded-xl border border-white/10 bg-black/35 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                    placeholder="Survival con amigos"
+                    className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
                   />
                 </label>
 
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <label className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/5 px-2 py-1.5 text-center text-slate-200 hover:border-violet-400/50 hover:bg-white/10">
-                    <span>{instanceIconDraft ? "Ícono listo ✓" : "Subir ícono"}</span>
+                  <label className="obs-btn-secondary flex cursor-pointer items-center justify-center px-2 py-1.5 text-center">
+                    <span>{instanceIconDraft ? "Ícono listo" : "Subir ícono"}</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -924,8 +862,8 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       }}
                     />
                   </label>
-                  <label className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/5 px-2 py-1.5 text-center text-slate-200 hover:border-violet-400/50 hover:bg-white/10">
-                    <span>{instanceBannerDraft ? "Banner listo ✓" : "Subir banner"}</span>
+                  <label className="obs-btn-secondary flex cursor-pointer items-center justify-center px-2 py-1.5 text-center">
+                    <span>{instanceBannerDraft ? "Banner listo" : "Subir banner"}</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -939,29 +877,23 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 </div>
 
                 {javaReport && (
-                  <div
-                    className={`rounded-xl border p-3 text-xs ${
-                      javaReport.compatible
-                        ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100"
-                        : "border-amber-400/35 bg-amber-500/15 text-amber-100"
-                    }`}
-                  >
-                    <div className="mb-1 flex items-center gap-1.5 font-semibold">
+                  <div className="rounded-[8px] border border-[#1F1F23] bg-[#111113] p-3 text-xs">
+                    <div className="mb-1 flex items-center gap-1.5 font-medium text-[#FAFAFA]">
                       {javaReport.compatible ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#22C55E]" />
                       ) : (
-                        <ShieldAlert className="h-4 w-4 text-amber-300" />
+                        <ShieldAlert className="h-3.5 w-3.5 text-[#EF4444]" />
                       )}
                       <span>
-                        {javaReport.compatible ? "Java compatible detectado" : "Java requerido faltante"}
+                        {javaReport.compatible ? "Java compatible" : "Java faltante"}
                       </span>
                     </div>
-                    <p className="text-[11px] leading-relaxed opacity-90">{javaReport.message}</p>
+                    <p className="text-[11px] leading-relaxed text-[#A1A1AA]">{javaReport.message}</p>
                   </div>
                 )}
               </div>
 
-              <div className="mt-4 space-y-2 border-t border-white/10 pt-3">
+              <div className="mt-4 space-y-2 border-t border-[#1F1F23] pt-3">
                 <button
                   type="button"
                   disabled={
@@ -969,12 +901,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     (selectedLoader !== "vanilla" && (!selectedLoaderVer || !!loaderError))
                   }
                   onClick={() => void handleCreateInstance()}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/15 disabled:opacity-50"
+                  className="obs-btn-primary flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold disabled:cursor-not-allowed"
                 >
-                  <FolderPlus className="h-4 w-4 text-violet-300" />
-                  {creatingInstance
-                    ? "Instalando perfil..."
-                    : `Crear instancia ${selectedLoader} ${selectedVersionId}`}
+                  <FolderPlus className="h-4 w-4" />
+                  {creatingInstance ? "Creando..." : `Crear instancia ${selectedVersionId}`}
                 </button>
 
                 {selectedLoader === "vanilla" && (
@@ -987,10 +917,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       (javaReport ? !javaReport.compatible : false)
                     }
                     onClick={() => void onLaunchGame(selectedVersionId, null)}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3 text-xs font-bold text-white shadow-[0_6px_24px_rgba(124,58,237,0.4)] transition-all duration-200 ease-out hover:scale-[1.015] hover:brightness-110 hover:shadow-[0_8px_28px_rgba(139,92,246,0.5)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
+                    className="obs-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-2 text-xs font-medium disabled:opacity-45"
                   >
-                    <Download className="h-4 w-4" />
-                    Descargar SHA-1 y Lanzar Vanilla {selectedVersionId}
+                    <Download className="h-3.5 w-3.5" />
+                    Descargar y lanzar {selectedVersionId}
                   </button>
                 )}
               </div>
@@ -998,54 +928,51 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           </div>
         )}
 
-        {/* TAB 3: JAVA DETECTADO */}
+        {/* TAB 3: JAVA */}
         {subTab === "java" && (
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="mb-3 flex items-center justify-between">
-              <p className="text-xs text-slate-300">
-                Detección automática en Registro de Windows, <code className="text-violet-300">JAVA_HOME</code>, directorios estándar y PATH.
+              <p className="text-xs text-[#A1A1AA]">
+                Instalaciones de Java disponibles en este equipo.
               </p>
               <button
                 type="button"
                 onClick={() => void handleRescanJavas()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/10"
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                Re-escanear Java
+                Volver a buscar
               </button>
             </div>
 
-            <div className="galaxy-scrollbar flex-1 space-y-2.5 overflow-y-auto pr-1">
+            <div className="galaxy-scrollbar flex-1 space-y-2 overflow-y-auto pr-1">
               {javas.length === 0 ? (
-                <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-xs text-amber-100">
-                  No se detectó ninguna instalación de Java en el equipo.
+                <div className="rounded-[8px] border border-dashed border-[#27272A] bg-[#09090B] p-6 text-center text-xs text-[#71717A]">
+                  No se detectó ninguna instalación de Java.
                 </div>
               ) : (
                 javas.map((rt) => (
                   <div
                     key={rt.consolePath}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/30 p-4 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#1F1F23] bg-[#09090B] p-3.5 text-xs"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15">
-                        <Cpu className="h-5 w-5 text-sky-300" />
+                      <div className="flex h-9 w-9 items-center justify-center rounded-[7px] border border-[#27272A] bg-[#18181B]">
+                        <Cpu className="h-4 w-4 text-[#A1A1AA]" />
                       </div>
                       <div>
-                        <div className="font-bold text-white">
+                        <div className="font-medium text-[#FAFAFA]">
                           Java {rt.majorVersion} · {rt.vendor}
                         </div>
-                        <div className="font-mono text-[11px] text-slate-400">{rt.consolePath}</div>
+                        <div className="font-mono text-[11px] text-[#71717A]">{rt.consolePath}</div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 text-[11px]">
-                      <span className="rounded-md bg-white/10 px-2 py-0.5 text-slate-200">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
+                      <span className="tabular-nums rounded-[5px] border border-[#27272A] bg-[#18181B] px-2 py-0.5">
                         v{rt.versionString}
                       </span>
-                      <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-violet-200">
+                      <span className="rounded-[5px] border border-[#27272A] bg-[#18181B] px-2 py-0.5">
                         {rt.arch}
-                      </span>
-                      <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
-                        {rt.source}
                       </span>
                     </div>
                   </div>
@@ -1056,37 +983,34 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
         )}
       </div>
 
-      {/* Modal de gestión de Mods / Share Code / Exportar ZIP */}
+      {/* Modal de gestión de Mods / Cuarentena / Apariencia */}
       {managedInstance && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#04050d]/82 p-4">
-          <div className="galaxy-glass-strong flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#09090B]/82 p-4">
+          <div className="flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#1F1F23] px-5 py-3.5">
               <div>
-                <h2 className="text-sm font-bold text-white">
-                  Gestionar: {managedInstance.name}
-                </h2>
-                <p className="text-[11px] text-slate-400">
-                  {managedInstance.loader} {managedInstance.loaderVersion} · MC{" "}
-                  {managedInstance.mcVersion} · {modsList.length} mods
+                <h2 className="text-sm font-semibold text-[#FAFAFA]">{managedInstance.name}</h2>
+                <p className="tabular-nums text-[11px] text-[#71717A]">
+                  {managedInstance.loader} · {managedInstance.mcVersion} · {modsList.length} mods
                 </p>
               </div>
               <button
                 type="button"
                 aria-label="Cerrar gestión"
                 onClick={() => setManagedInstance(null)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex flex-col gap-2.5 border-b border-white/10 bg-black/25 px-5 py-2.5">
-              <div className="inline-flex w-fit rounded-xl border border-white/10 bg-black/35 p-0.5 text-[11px]">
+            <div className="flex flex-col gap-2.5 border-b border-[#1F1F23] bg-[#09090B] px-5 py-2.5">
+              <div className="inline-flex w-fit rounded-[7px] border border-[#27272A] bg-[#111113] p-0.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setManageTab("mods")}
-                  className={`cursor-pointer rounded-lg px-3 py-1 font-medium transition ${
-                    manageTab === "mods" ? "bg-violet-500/35 text-white" : "text-slate-300 hover:text-white"
+                  className={`cursor-pointer rounded-[5px] px-3 py-1 font-medium transition-colors ${
+                    manageTab === "mods" ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A] hover:text-[#FAFAFA]"
                   }`}
                 >
                   Mods ({modsList.length})
@@ -1094,8 +1018,8 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setManageTab("quarantine")}
-                  className={`cursor-pointer rounded-lg px-3 py-1 font-medium transition ${
-                    manageTab === "quarantine" ? "bg-amber-500/30 text-amber-100" : "text-slate-300 hover:text-white"
+                  className={`cursor-pointer rounded-[5px] px-3 py-1 font-medium transition-colors ${
+                    manageTab === "quarantine" ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A] hover:text-[#FAFAFA]"
                   }`}
                 >
                   Cuarentena ({quarantinedList.length})
@@ -1103,8 +1027,8 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setManageTab("appearance")}
-                  className={`cursor-pointer rounded-lg px-3 py-1 font-medium transition ${
-                    manageTab === "appearance" ? "bg-sky-500/30 text-sky-100" : "text-slate-300 hover:text-white"
+                  className={`cursor-pointer rounded-[5px] px-3 py-1 font-medium transition-colors ${
+                    manageTab === "appearance" ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A] hover:text-[#FAFAFA]"
                   }`}
                 >
                   Apariencia
@@ -1116,26 +1040,26 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     type="button"
                     disabled={busyManage}
                     onClick={() => void handleInstallFpsBoost()}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                    className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
                   >
                     <Zap className="h-3.5 w-3.5" />
-                    FPS Boost (1 clic)
+                    Optimizar FPS
                   </button>
                 )}
                 <button
                   type="button"
                   disabled={busyManage}
                   onClick={() => void handleGenerateShare()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
                 >
                   <Share2 className="h-3.5 w-3.5" />
-                  Share Code
+                  Compartir
                 </button>
                 <button
                   type="button"
                   disabled={busyManage}
                   onClick={() => void handleExportZip()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-500/30 disabled:opacity-50"
+                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
                 >
                   <FileArchive className="h-3.5 w-3.5" />
                   Exportar ZIP
@@ -1147,10 +1071,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       setManageMsg(err instanceof Error ? err.message : String(err))
                     )
                   }
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15"
+                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
                 >
-                  <FolderOpen className="h-3.5 w-3.5 text-amber-200" />
-                  Mods
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Carpeta mods
                 </button>
                 <button
                   type="button"
@@ -1159,44 +1083,43 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       setManageMsg(err instanceof Error ? err.message : String(err))
                     )
                   }
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/15"
+                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
                 >
-                  <FolderOpen className="h-3.5 w-3.5 text-sky-200" />
-                  Instancia
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Carpeta
                 </button>
                 <button
                   type="button"
                   disabled={busyManage}
                   onClick={() => void handleDeleteManagedInstance()}
-                  className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                  className="obs-btn-secondary ml-auto inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium hover:border-[#EF4444]/60 hover:text-[#FCA5A5] disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Eliminar instancia
+                  Eliminar
                 </button>
               </div>
             </div>
 
             {manageMsg && (
-              <div className="mx-5 mt-3 rounded-xl border border-violet-400/30 bg-violet-500/15 px-3 py-2 text-xs text-violet-100">
+              <div className="mx-5 mt-3 rounded-[8px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA]">
                 {manageMsg}
               </div>
             )}
 
             {renderConflicts.length > 0 && manageTab === "mods" && (
-              <div className="mx-5 mt-3 space-y-2 rounded-xl border border-amber-400/40 bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-100">
-                <div className="flex items-center gap-1.5 font-bold text-amber-200">
-                  <ShieldAlert className="h-4 w-4 shrink-0" />
-                  <span>
-                    Aviso: {renderConflicts.length} conflicto(s) de render detectado(s) (no se desactivan automáticamente)
-                  </span>
+              <div className="mx-5 mt-3 space-y-2 rounded-[8px] border border-[#EF4444]/35 bg-[#18181B] px-3.5 py-2.5 text-xs">
+                <div className="flex items-center gap-1.5 font-medium text-[#FAFAFA]">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-[#EF4444]" />
+                  <span>{renderConflicts.length} conflicto(s) detectado(s)</span>
                 </div>
                 {renderConflicts.map((c) => (
                   <div
                     key={c.ruleId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/20 bg-black/30 px-2.5 py-1.5 text-[11px]"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[7px] border border-[#27272A] bg-[#09090B] px-2.5 py-1.5 text-[11px]"
                   >
-                    <span className="min-w-0 flex-1">
-                      <strong>{c.modALabel}</strong> ↔ <strong>{c.modBLabel}</strong>: {c.reason}
+                    <span className="min-w-0 flex-1 text-[#A1A1AA]">
+                      <strong className="text-[#FAFAFA]">{c.modALabel}</strong> ↔{" "}
+                      <strong className="text-[#FAFAFA]">{c.modBLabel}</strong>: {c.reason}
                     </span>
                     <div className="flex shrink-0 gap-1.5">
                       <button
@@ -1206,7 +1129,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             refreshManagedMods(managedInstance.folderName)
                           )
                         }
-                        className="cursor-pointer rounded-md border border-amber-300/35 bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-100 hover:bg-amber-500/35"
+                        className="obs-btn-secondary cursor-pointer px-2 py-0.5 text-[10px]"
                       >
                         Desactivar {c.modALabel}
                       </button>
@@ -1217,7 +1140,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             refreshManagedMods(managedInstance.folderName)
                           )
                         }
-                        className="cursor-pointer rounded-md border border-amber-300/35 bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-100 hover:bg-amber-500/35"
+                        className="obs-btn-secondary cursor-pointer px-2 py-0.5 text-[10px]"
                       >
                         Desactivar {c.modBLabel}
                       </button>
@@ -1228,15 +1151,15 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
             )}
 
             {shareResult && (
-              <div className="mx-5 mt-2 flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-100">
+              <div className="mx-5 mt-2 flex items-center gap-2 rounded-[8px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA]">
                 <code className="flex-1 truncate font-mono text-[11px]">{shareResult.code}</code>
                 <button
                   type="button"
                   onClick={() => {
                     void navigator.clipboard.writeText(shareResult.code);
-                    setManageMsg("Share Code copiado al portapapeles.");
+                    setManageMsg("Código copiado.");
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                  className="obs-btn-primary inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 text-[11px] font-semibold"
                 >
                   <Copy className="h-3 w-3" />
                   Copiar
@@ -1248,29 +1171,29 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               {manageTab === "appearance" ? (
                 <div className="space-y-4 text-xs">
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-semibold text-slate-200">Descripción</span>
+                    <span className="text-[11px] font-medium text-[#A1A1AA]">Descripción</span>
                     <input
                       type="text"
                       maxLength={400}
                       value={editDescDraft}
                       onChange={(e) => setEditDescDraft(e.target.value)}
-                      placeholder="Descripción corta de esta instancia"
-                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                      placeholder="Descripción corta"
+                      className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
                     />
                   </label>
 
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-semibold text-slate-200">Banner</span>
+                    <span className="text-[11px] font-medium text-[#A1A1AA]">Banner</span>
                     <div className="flex flex-wrap items-center gap-2">
                       <input
                         type="text"
                         value={editBannerDraft.startsWith("data:") ? "(Imagen local cargada)" : editBannerDraft}
                         onChange={(e) => setEditBannerDraft(e.target.value)}
-                        placeholder="https://... o sube PNG/JPG/WebP"
-                        className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                        placeholder="https://... o sube una imagen"
+                        className="min-w-[200px] flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
                       />
-                      <label className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-[11px] font-medium text-white hover:bg-white/15">
-                        Subir PNG/JPG
+                      <label className="obs-btn-secondary cursor-pointer px-3 py-2 text-[11px] font-medium">
+                        Subir imagen
                         <input
                           type="file"
                           accept="image/png,image/jpeg,image/webp"
@@ -1285,7 +1208,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         type="button"
                         disabled={busyManage}
                         onClick={() => void handleSaveAppearance("__clear__", undefined)}
-                        className="cursor-pointer rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                        className="obs-btn-secondary cursor-pointer px-3 py-2 text-[11px] disabled:opacity-50"
                       >
                         Restaurar
                       </button>
@@ -1293,16 +1216,16 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-semibold text-slate-200">Ícono</span>
+                    <span className="text-[11px] font-medium text-[#A1A1AA]">Ícono</span>
                     <div className="flex flex-wrap items-center gap-2">
                       <input
                         type="text"
                         value={editIconDraft.startsWith("data:") ? "(Imagen local cargada)" : editIconDraft}
                         onChange={(e) => setEditIconDraft(e.target.value)}
-                        placeholder="https://... o sube PNG/JPG/WebP"
-                        className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                        placeholder="https://... o sube una imagen"
+                        className="min-w-[200px] flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
                       />
-                      <label className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-[11px] font-medium text-white hover:bg-white/15">
+                      <label className="obs-btn-secondary cursor-pointer px-3 py-2 text-[11px] font-medium">
                         Subir ícono
                         <input
                           type="file"
@@ -1318,7 +1241,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         type="button"
                         disabled={busyManage}
                         onClick={() => void handleSaveAppearance(undefined, "__clear__")}
-                        className="cursor-pointer rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                        className="obs-btn-secondary cursor-pointer px-3 py-2 text-[11px] disabled:opacity-50"
                       >
                         Quitar
                       </button>
@@ -1329,53 +1252,48 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     type="button"
                     disabled={busyManage}
                     onClick={() => void handleSaveAppearance()}
-                    className="cursor-pointer rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                    className="obs-btn-primary cursor-pointer px-4 py-2 text-xs font-semibold disabled:opacity-50"
                   >
-                    Guardar apariencia
+                    Guardar cambios
                   </button>
                 </div>
               ) : manageTab === "quarantine" ? (
                 loadingMods ? (
-                  <div className="py-8 text-center text-xs text-slate-400">
-                    Escaneando mods/.quarantine/...
-                  </div>
+                  <div className="py-8 text-center text-xs text-[#71717A]">Cargando...</div>
                 ) : quarantinedList.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/12 bg-black/20 px-6 py-10 text-center">
-                    <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/10">
-                      <ShieldCheck className="h-5 w-5 text-emerald-300" />
-                    </div>
-                    <p className="font-display text-sm font-semibold text-white">Cuarentena despejada</p>
-                    <p className="mt-1 max-w-sm text-xs text-slate-300/80">
-                      Los mods apartados descansan en <code>mods/.quarantine/</code> listos para restaurarse o eliminarse.
+                  <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-[#27272A] bg-[#09090B] px-6 py-10 text-center">
+                    <ShieldCheck className="mb-2 h-6 w-6 text-[#71717A]" />
+                    <p className="text-sm font-medium text-[#FAFAFA]">Sin mods en cuarentena</p>
+                    <p className="mt-1 max-w-sm text-xs text-[#71717A]">
+                      Los mods apartados aparecerán aquí para restaurarlos o borrarlos.
                     </p>
                   </div>
                 ) : (
                   quarantinedList.map((mod) => (
                     <div
                       key={mod.filename}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-50"
+                      className="flex items-center justify-between gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2 text-xs"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="truncate font-mono text-[11px]">{mod.filename}</div>
-                        <div className="text-[10px] text-amber-200/75">
-                          {(mod.sizeBytes / 1024).toFixed(1)} KB · En cuarentena
+                        <div className="truncate font-mono text-[11px] text-[#FAFAFA]">{mod.filename}</div>
+                        <div className="tabular-nums text-[10px] text-[#71717A]">
+                          {(mod.sizeBytes / 1024).toFixed(1)} KB
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {confirmDeleteQuarantined === mod.filename ? (
                           <>
-                            <span className="text-[10px] text-rose-200">¿Borrar?</span>
                             <button
                               type="button"
                               onClick={() => void handleDeleteQuarantinedPermanent(mod)}
-                              className="cursor-pointer rounded-lg bg-rose-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-rose-500"
+                              className="cursor-pointer rounded-[6px] bg-[#EF4444] px-2 py-1 text-[10px] font-semibold text-[#FAFAFA]"
                             >
-                              Sí, borrar
+                              Confirmar
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteQuarantined(null)}
-                              className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2 py-1 text-[10px] text-slate-200"
+                              className="obs-btn-secondary cursor-pointer px-2 py-1 text-[10px]"
                             >
                               Cancelar
                             </button>
@@ -1385,16 +1303,16 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             <button
                               type="button"
                               onClick={() => void handleRestoreQuarantined(mod)}
-                              className="cursor-pointer rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-emerald-500"
+                              className="obs-btn-grid cursor-pointer px-2.5 py-1 text-[10px] font-medium"
                             >
                               Restaurar
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteQuarantined(mod.filename)}
-                              className="cursor-pointer rounded-lg border border-rose-400/35 bg-rose-500/20 px-2.5 py-1 text-[10px] font-semibold text-rose-100 hover:bg-rose-500/30"
+                              className="obs-btn-secondary cursor-pointer px-2.5 py-1 text-[10px] hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
                             >
-                              Eliminar definitivo
+                              Eliminar
                             </button>
                           </>
                         )}
@@ -1403,46 +1321,44 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   ))
                 )
               ) : loadingMods ? (
-                <div className="py-8 text-center text-xs text-slate-400">Escaneando mods/...</div>
+                <div className="py-8 text-center text-xs text-[#71717A]">Cargando...</div>
               ) : modsList.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400">
-                  Esta instancia aún no tiene archivos .jar en <code>mods/</code>.
+                <div className="py-8 text-center text-xs text-[#71717A]">
+                  Esta instancia aún no tiene mods.
                 </div>
               ) : (
                 modsList.map((mod) => (
                   <div
                     key={mod.filename}
-                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
-                      mod.enabled
-                        ? "border-white/10 bg-black/30 text-slate-100"
-                        : "border-white/5 bg-black/20 text-slate-400 line-through"
+                    className={`flex items-center justify-between gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2 text-xs ${
+                      mod.enabled ? "text-[#FAFAFA]" : "text-[#71717A] line-through"
                     }`}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-mono text-[11px]">{mod.filename}</div>
-                      <div className="text-[10px] text-slate-500">
-                        {(mod.sizeBytes / 1024).toFixed(1)} KB · SHA-1 {mod.sha1.slice(0, 10)}…
+                      <div className="tabular-nums text-[10px] text-[#71717A]">
+                        {(mod.sizeBytes / 1024).toFixed(1)} KB
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => void handleToggleMod(mod)}
-                        className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2 py-1 text-[10px] font-semibold text-white hover:bg-white/15"
+                        className="obs-btn-secondary cursor-pointer px-2 py-1 text-[10px] font-medium"
                       >
                         {mod.enabled ? "Desactivar" : "Activar"}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleQuarantineMod(mod)}
-                        className="cursor-pointer rounded-lg border border-amber-400/30 bg-amber-500/15 px-2 py-1 text-[10px] font-semibold text-amber-200 hover:bg-amber-500/25"
+                        className="obs-btn-secondary cursor-pointer px-2 py-1 text-[10px] font-medium"
                       >
-                        Cuarentena
+                        Apartar
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDeleteMod(mod)}
-                        className="cursor-pointer rounded-lg border border-rose-400/30 bg-rose-500/15 p-1 text-rose-200 hover:bg-rose-500/25"
+                        className="obs-btn-secondary cursor-pointer p-1 hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>

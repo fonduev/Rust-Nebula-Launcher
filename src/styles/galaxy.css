@@ -18,49 +18,37 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Obsidiana & Blanco Puro — sistema visual mate, neutro y nativo */
 :root {
-  --galaxy-bg: #050611;
-  --galaxy-surface: rgba(12, 15, 34, 0.78);
-  --galaxy-surface-strong: rgba(11, 14, 30, 0.88);
-  --galaxy-border: rgba(167, 139, 250, 0.28);
-  --galaxy-border-subtle: rgba(255, 255, 255, 0.11);
-  --galaxy-accent: #8b5cf6;
-  --galaxy-accent-2: #38bdf8;
-  --galaxy-nebula-pink: #f472b6;
-  --galaxy-star-cyan: #22d3ee;
-  --galaxy-orbital-teal: #2dd4bf;
-  --galaxy-supernova-amber: #fbbf24;
-  --galaxy-text: #f8fafc;
-  --galaxy-text-muted: rgba(226, 232, 240, 0.72);
-  --galaxy-glow: 0 0 36px rgba(139, 92, 246, 0.35);
+  --galaxy-bg: #09090b;
+  --galaxy-surface: #111113;
+  --galaxy-surface-strong: #111113;
+  --galaxy-surface-2: #18181b;
+  --galaxy-surface-hover: #27272a;
+  --galaxy-border: #1f1f23;
+  --galaxy-border-subtle: #1f1f23;
+  --galaxy-border-hover: #2e2e34;
+  --galaxy-accent: #fafafa;
+  --galaxy-accent-2: #a1a1aa;
+  --galaxy-text: #fafafa;
+  --galaxy-text-muted: #a1a1aa;
+  --galaxy-text-subtle: #71717a;
+  --galaxy-ok: #22c55e;
+  --galaxy-danger: #ef4444;
+  --galaxy-glow: none;
 }
 
 .font-display {
   font-family: "Space Grotesk", "Inter", "Segoe UI", system-ui, sans-serif;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .nebula-grain {
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 180px 180px;
-  opacity: 0.09;
-  mix-blend-mode: overlay;
-}
-
-@keyframes nebulaStarSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  display: none;
 }
 
 .nebula-star-spin {
-  animation: nebulaStarSpin 26s linear infinite;
-  transform-origin: center;
+  animation: none;
 }
 
 html,
@@ -76,53 +64,74 @@ body,
   user-select: none;
 }
 
-/* Superficie redondeada cálida con glassmorphism suave reducido (blur 9–10px + fondo más opaco) */
+/* Superficies mate (Obsidiana #111113 + borde 1px #1F1F23, sin blur ni glow) */
 .galaxy-glass {
   background-color: var(--galaxy-surface);
-  border: 1px solid var(--galaxy-border-subtle);
-  border-radius: 1rem;
-  backdrop-filter: blur(9px);
-  -webkit-backdrop-filter: blur(9px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--galaxy-border);
+  border-radius: 10px;
 }
 
 .galaxy-glass-strong {
   background-color: var(--galaxy-surface-strong);
-  border: 1px solid var(--galaxy-border);
-  border-radius: 1rem;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 20px 50px rgba(0, 0, 0, 0.42);
+  border: 1px solid var(--galaxy-border-hover);
+  border-radius: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.62);
 }
 
-.hud-edge-cyan {
-  border-color: rgba(34, 211, 238, 0.26);
-  box-shadow:
-    inset 0 1px 0 rgba(186, 230, 253, 0.06),
-    inset 0 0 18px rgba(34, 211, 238, 0.04);
-}
-
-.hud-edge-pink {
-  border-color: rgba(244, 114, 182, 0.26);
-  box-shadow:
-    inset 0 1px 0 rgba(251, 207, 232, 0.06),
-    inset 0 0 18px rgba(244, 114, 182, 0.04);
-}
-
-.hud-edge-teal {
-  border-color: rgba(45, 212, 191, 0.26);
-  box-shadow:
-    inset 0 1px 0 rgba(153, 246, 228, 0.06),
-    inset 0 0 18px rgba(45, 212, 191, 0.04);
-}
-
+/* Compatibilidad con clases previas: ahora todas son bordes neutros sin color */
+.hud-edge-cyan,
+.hud-edge-pink,
+.hud-edge-teal,
 .hud-edge-amber {
-  border-color: rgba(251, 191, 36, 0.28);
-  box-shadow:
-    inset 0 1px 0 rgba(254, 243, 199, 0.06),
-    inset 0 0 18px rgba(251, 191, 36, 0.05);
+  border-color: var(--galaxy-border);
+  box-shadow: none;
+}
+
+/* Botones estandarizados */
+.obs-btn-primary {
+  background-color: #fafafa;
+  color: #09090b;
+  border: 1px solid #fafafa;
+  border-radius: 8px;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.obs-btn-primary:hover:not(:disabled) {
+  background-color: #e4e4e7;
+  border-color: #e4e4e7;
+}
+
+.obs-btn-primary:disabled {
+  background-color: #18181b;
+  color: #71717a;
+  border-color: #27272a;
+}
+
+.obs-btn-secondary {
+  background-color: #18181b;
+  color: #fafafa;
+  border: 1px solid #27272a;
+  border-radius: 8px;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.obs-btn-secondary:hover:not(:disabled) {
+  background-color: #27272a;
+  border-color: #3f3f46;
+}
+
+.obs-btn-grid {
+  background-color: #27272a;
+  color: #fafafa;
+  border: 1px solid #27272a;
+  border-radius: 7px;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.obs-btn-grid:hover:not(:disabled) {
+  background-color: #fafafa;
+  color: #09090b;
+  border-color: #fafafa;
 }
 
 .galaxy-scrollbar::-webkit-scrollbar {
@@ -135,8 +144,12 @@ body,
 }
 
 .galaxy-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(167, 139, 250, 0.32);
+  background: #27272a;
   border-radius: 999px;
+}
+
+.galaxy-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
 }
 
 .galaxy-checkbox {
@@ -148,50 +161,39 @@ body,
   width: 0.95rem;
   height: 0.95rem;
   flex-shrink: 0;
-  border-radius: 0.32rem;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(5, 6, 17, 0.72);
+  border-radius: 4px;
+  border: 1px solid #3f3f46;
+  background: #18181b;
   cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .galaxy-checkbox:hover {
-  border-color: rgba(167, 139, 250, 0.65);
+  border-color: #71717a;
 }
 
 .galaxy-checkbox:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.45);
+  box-shadow: 0 0 0 2px rgba(250, 250, 250, 0.25);
 }
 
 .galaxy-checkbox:checked {
-  border-color: rgba(167, 139, 250, 0.95);
-  background-color: #7c3aed;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.2l3 3 6-6.2'/%3E%3C/svg%3E");
+  border-color: #fafafa;
+  background-color: #fafafa;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2309090b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.2l3 3 6-6.2'/%3E%3C/svg%3E");
   background-size: 0.72rem 0.72rem;
   background-position: center;
   background-repeat: no-repeat;
-  box-shadow: 0 0 10px rgba(139, 92, 246, 0.35);
-}
-
-@keyframes nebulaFloat {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
 }
 
 .animate-nebula-float {
-  animation: nebulaFloat 5s ease-in-out infinite;
+  animation: none;
 }
 
 @keyframes nebulaViewEnter {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -200,63 +202,39 @@ body,
 }
 
 .nebula-view-enter {
-  animation: nebulaViewEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: nebulaViewEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes nebulaCardEnter {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.97);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
 .nebula-card-enter {
-  animation: nebulaCardEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: nebulaCardEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-@keyframes nebulaPlayPulse {
-  0%,
-  100% {
-    box-shadow:
-      0 8px 24px rgba(124, 58, 237, 0.42),
-      0 0 0 0 rgba(139, 92, 246, 0.25);
-  }
-  50% {
-    box-shadow:
-      0 10px 36px rgba(139, 92, 246, 0.72),
-      0 0 22px rgba(56, 189, 248, 0.34),
-      0 0 0 4px rgba(139, 92, 246, 0.14);
-  }
-}
-
+/* Cero pulso/glow morado en el botón Jugar */
 .nebula-play-pulse {
-  animation: nebulaPlayPulse 2.8s ease-in-out infinite;
-}
-
-.nebula-play-pulse:hover {
-  animation-play-state: paused;
-  box-shadow:
-    0 12px 40px rgba(139, 92, 246, 0.78),
-    0 0 24px rgba(56, 189, 248, 0.38);
+  animation: none;
 }
 
 .nebula-nav-indicator {
-  transition-property: transform, width, opacity, background-color;
-  transition-duration: 280ms;
+  transition-property: transform, width, opacity;
+  transition-duration: 220ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, width, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .nebula-view-enter,
-  .nebula-card-enter,
-  .nebula-play-pulse,
-  .nebula-star-spin,
-  .animate-nebula-float {
+  .nebula-card-enter {
     animation: none !important;
   }
   .nebula-nav-indicator {

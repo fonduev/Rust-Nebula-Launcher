@@ -8,8 +8,6 @@ import {
   Send,
   UserPlus,
   Users,
-  Wifi,
-  WifiOff,
   X,
 } from "lucide-react";
 import {
@@ -39,30 +37,11 @@ interface SocialViewProps {
   onSwitchAccount?: () => void;
 }
 
-const STATUS_META: Record<
-  SocialPresenceStatus,
-  { label: string; dot: string; badge: string }
-> = {
-  playing: {
-    label: "Jugando",
-    dot: "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]",
-    badge: "border-emerald-400/35 bg-emerald-500/15 text-emerald-200",
-  },
-  online: {
-    label: "En línea",
-    dot: "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]",
-    badge: "border-sky-400/35 bg-sky-500/15 text-sky-200",
-  },
-  away: {
-    label: "Ausente",
-    dot: "bg-amber-400",
-    badge: "border-amber-400/35 bg-amber-500/15 text-amber-200",
-  },
-  offline: {
-    label: "Desconectado",
-    dot: "bg-slate-500",
-    badge: "border-white/15 bg-white/5 text-slate-400",
-  },
+const STATUS_META: Record<SocialPresenceStatus, { label: string; dot: string }> = {
+  playing: { label: "Jugando", dot: "bg-[#22C55E]" },
+  online: { label: "En línea", dot: "bg-[#22C55E]" },
+  away: { label: "Ausente", dot: "bg-[#A1A1AA]" },
+  offline: { label: "Desconectado", dot: "bg-[#71717A]" },
 };
 
 function mergeUniqueMessages(
@@ -136,7 +115,6 @@ export const SocialView: React.FC<SocialViewProps> = ({
     []
   );
 
-  // Inicializar sesión Supabase en memoria desde DPAPI y suscribirse a Realtime + Presence
   useEffect(() => {
     if (!activeNebulaAccount) {
       clientRef.current = null;
@@ -176,7 +154,6 @@ export const SocialView: React.FC<SocialViewProps> = ({
         await refreshRelations(client, session.userId);
         if (cancelled) return;
 
-        // 1. Presence compartido (quién está conectado ahora mismo en el launcher)
         presenceCh = client.channel("nebula:presence", {
           config: { presence: { key: session.userId } },
         });
@@ -202,13 +179,11 @@ export const SocialView: React.FC<SocialViewProps> = ({
                 userId: session.userId,
                 username: session.username,
                 status: isGameRunning ? "playing" : "online",
-                activity: isGameRunning ? "En Minecraft" : "En Nebula Launcher",
+                activity: isGameRunning ? "Jugando" : "En línea",
               } satisfies PresencePayload);
             }
           });
 
-        // 2. Mensajes entrantes en tiempo real en canal dedicado (un solo binding por tabla/canal,
-        //    evita la colisión de filtros múltiples sobre nebula_messages en Supabase Realtime)
         msgInCh = client
           .channel(`nebula:msg-in:${session.userId}`)
           .on(
@@ -236,7 +211,6 @@ export const SocialView: React.FC<SocialViewProps> = ({
             }
           });
 
-        // 3. Cambios de solicitudes/amistades en canal separado
         friendshipsCh = client
           .channel(`nebula:friendships:${session.userId}`)
           .on(
@@ -254,7 +228,6 @@ export const SocialView: React.FC<SocialViewProps> = ({
           )
           .subscribe();
 
-        // Renovar token desde DPAPI antes de que expire el JWT en memoria
         const msUntilRefresh = Math.max(
           60_000,
           session.expiresAtEpochMs - Date.now() - 120_000
@@ -298,7 +271,6 @@ export const SocialView: React.FC<SocialViewProps> = ({
     };
   }, [activeNebulaAccount?.id, refreshRelations]);
 
-  // Actualizar Presence propio cuando cambia el estado
   useEffect(() => {
     const ch = presenceChannelRef.current;
     if (!ch || !myUserId || !myUsername) return;
@@ -308,14 +280,13 @@ export const SocialView: React.FC<SocialViewProps> = ({
       status: selfStatus,
       activity:
         selfStatus === "playing"
-          ? "En Minecraft"
+          ? "Jugando"
           : selfStatus === "away"
-            ? "Ausente en el launcher"
-            : "En Nebula Launcher",
+            ? "Ausente"
+            : "En línea",
     } satisfies PresencePayload);
   }, [selfStatus, myUserId, myUsername]);
 
-  // Cargar historial de conversación al seleccionar un amigo
   useEffect(() => {
     const client = clientRef.current;
     if (!client || !myUserId || !selectedPeerId) {
@@ -366,7 +337,6 @@ export const SocialView: React.FC<SocialViewProps> = ({
             f.activity.toLowerCase().includes(q)
         )
       : enrichedFriends;
-    // Conectados arriba
     const rank: Record<SocialPresenceStatus, number> = {
       playing: 0,
       online: 1,
@@ -443,7 +413,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
       await acceptFriendRequest(client, req.friendshipId);
       await refreshRelations(client, myUserId);
       setSelectedPeerId(req.peerUserId);
-      setFeedback({ ok: true, text: `Ahora ${req.username} está en tu lista de amigos.` });
+      setFeedback({ ok: true, text: `${req.username} ahora está en tu lista.` });
     } catch (err) {
       setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
@@ -465,21 +435,19 @@ export const SocialView: React.FC<SocialViewProps> = ({
   if (!activeNebulaAccount) {
     return (
       <div className="relative z-10 flex flex-1 items-center justify-center p-6">
-        <div className="galaxy-glass flex max-w-md flex-col items-center rounded-3xl px-8 py-8 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-400/35 bg-violet-500/20">
-            <Users className="h-6 w-6 text-violet-200" />
-          </div>
-          <h1 className="font-display text-lg font-bold text-white">Social en tiempo real</h1>
-          <p className="mt-2 text-xs leading-relaxed text-slate-300">
-            Inicia sesión con una <strong>Nebula Account</strong> para agregar amigos por username, ver quién está conectado (Presence) y chatear en tiempo real.
+        <div className="flex max-w-sm flex-col items-center rounded-[10px] border border-[#1F1F23] bg-[#111113] px-8 py-8 text-center">
+          <Users className="mb-3 h-7 w-7 text-[#71717A]" />
+          <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Social</h1>
+          <p className="mt-2 text-xs leading-relaxed text-[#A1A1AA]">
+            Inicia sesión con tu cuenta Nebula para agregar amigos y chatear.
           </p>
           {onSwitchAccount && (
             <button
               type="button"
               onClick={onSwitchAccount}
-              className="mt-5 cursor-pointer rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-500"
+              className="obs-btn-primary mt-5 cursor-pointer px-4 py-2 text-xs font-semibold"
             >
-              Cambiar a Nebula Account
+              Cambiar cuenta
             </button>
           )}
         </div>
@@ -490,68 +458,51 @@ export const SocialView: React.FC<SocialViewProps> = ({
   const selfMeta = STATUS_META[selfStatus];
 
   return (
-    <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 pb-6 pt-3">
-      {/* Cabecera */}
-      <div className="galaxy-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5">
+    <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 pb-6 pt-4">
+      {/* Cabecera minimalista */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] px-5 py-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-violet-400/35 bg-violet-500/20">
-            <Users className="h-4 w-4 text-violet-200" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-lg font-bold text-white">Social y Amigos</h1>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
-                  realtimeState === "live"
-                    ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
-                    : realtimeState === "error"
-                      ? "border-rose-400/35 bg-rose-500/15 text-rose-200"
-                      : "border-sky-400/35 bg-sky-500/15 text-sky-200"
-                }`}
-              >
-                {realtimeState === "live" ? (
-                  <Wifi className="h-3 w-3" />
-                ) : (
-                  <WifiOff className="h-3 w-3" />
-                )}
-                {realtimeState === "live"
-                  ? "Tiempo real activo"
+          <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Social</h1>
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-[#71717A]">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                realtimeState === "live"
+                  ? "bg-[#22C55E]"
                   : realtimeState === "error"
-                    ? "Sin conexión Realtime"
-                    : "Conectando..."}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Supabase Realtime · Amigos, solicitudes, Presence y chat directo (sesión DPAPI)
-            </p>
-          </div>
+                    ? "bg-[#EF4444]"
+                    : "bg-[#71717A]"
+              }`}
+            />
+            {realtimeState === "live"
+              ? "Conectado"
+              : realtimeState === "error"
+                ? "Sin conexión"
+                : "Conectando..."}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] ${selfMeta.badge}`}
-          >
-            <span className={`h-2 w-2 rounded-full ${selfMeta.dot}`} />
-            {myUsername || activeNebulaAccount.username}:
+          <div className="flex items-center gap-1.5 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5 text-[11px]">
+            <span className={`h-1.5 w-1.5 rounded-full ${selfMeta.dot}`} />
+            <span className="text-[#A1A1AA]">{myUsername || activeNebulaAccount.username}</span>
             <select
               value={selfStatus}
               onChange={(e) =>
                 setSelfStatus(e.target.value as Exclude<SocialPresenceStatus, "offline">)
               }
-              className="cursor-pointer bg-transparent font-semibold text-white focus:outline-none"
+              className="cursor-pointer bg-transparent font-medium text-[#FAFAFA] focus:outline-none"
             >
-              <option value="online" className="bg-[#0b0d1d]">En línea</option>
-              <option value="playing" className="bg-[#0b0d1d]">Jugando</option>
-              <option value="away" className="bg-[#0b0d1d]">Ausente</option>
+              <option value="online" className="bg-[#111113]">En línea</option>
+              <option value="playing" className="bg-[#111113]">Jugando</option>
+              <option value="away" className="bg-[#111113]">Ausente</option>
             </select>
-          </span>
+          </div>
 
           <button
             type="button"
             disabled={refreshing || loading}
             onClick={() => void handleManualRefresh()}
-            title="Recargar amigos, solicitudes y mensajes"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-1.5 text-[11px] font-semibold text-slate-100 hover:bg-white/15 disabled:opacity-50"
+            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             Actualizar
@@ -560,17 +511,17 @@ export const SocialView: React.FC<SocialViewProps> = ({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 px-4 py-2 text-xs text-rose-100">
+        <div className="rounded-[8px] border border-[#EF4444]/40 bg-[#111113] px-4 py-2 text-xs text-[#FCA5A5]">
           {error}
         </div>
       )}
 
       {feedback && (
         <div
-          className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-2 text-xs ${
+          className={`flex items-center justify-between gap-2 rounded-[8px] border px-4 py-2 text-xs ${
             feedback.ok
-              ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100"
-              : "border-rose-400/35 bg-rose-500/15 text-rose-100"
+              ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
+              : "border-[#EF4444]/40 bg-[#111113] text-[#FCA5A5]"
           }`}
         >
           <span>{feedback.text}</span>
@@ -578,7 +529,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
             type="button"
             aria-label="Cerrar aviso"
             onClick={() => setFeedback(null)}
-            className="cursor-pointer opacity-75 hover:opacity-100"
+            className="cursor-pointer text-[#71717A] hover:text-[#FAFAFA]"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -588,27 +539,25 @@ export const SocialView: React.FC<SocialViewProps> = ({
       {/* Contenido principal */}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
         {/* Lista de amigos */}
-        <section className="galaxy-glass flex min-h-0 flex-col rounded-2xl p-4 lg:col-span-4">
+        <section className="flex min-h-0 flex-col rounded-[10px] border border-[#1F1F23] bg-[#111113] p-4 lg:col-span-4">
           <div className="relative mb-3">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar amigos..."
-              className="w-full rounded-xl border border-white/10 bg-black/35 py-2 pl-8 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+              className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] py-2 pl-8 pr-3 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
             />
           </div>
 
           <div className="galaxy-scrollbar flex-1 space-y-1.5 overflow-y-auto pr-1">
             {loading ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                Conectando con Supabase...
-              </div>
+              <div className="py-8 text-center text-xs text-[#71717A]">Cargando...</div>
             ) : filteredFriends.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/12 bg-black/20 p-6 text-center text-xs text-slate-300/85">
+              <div className="rounded-[8px] border border-dashed border-[#27272A] bg-[#09090B] px-5 py-8 text-center text-xs text-[#71717A]">
                 {friends.length === 0
-                  ? "Tu constelación está vacía. Envía una solicitud por username en el panel derecho."
+                  ? "Aún no tienes amigos agregados."
                   : "Sin coincidencias."}
               </div>
             ) : (
@@ -620,31 +569,29 @@ export const SocialView: React.FC<SocialViewProps> = ({
                     key={f.friendshipId}
                     type="button"
                     onClick={() => setSelectedPeerId(f.userId)}
-                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border p-2.5 text-left transition ${
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border p-2.5 text-left transition-colors ${
                       active
-                        ? "border-violet-400 bg-violet-500/20"
-                        : "border-white/8 bg-black/25 hover:border-white/20"
+                        ? "border-[#2E2E34] bg-[#27272A]"
+                        : "border-[#1F1F23] bg-[#09090B] hover:border-[#2E2E34] hover:bg-[#18181B]"
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-gradient-to-br from-violet-500/40 to-indigo-600/40 text-xs font-bold text-white">
+                      <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-[#27272A] bg-[#18181B] text-[11px] font-semibold text-[#FAFAFA]">
                         {f.username.slice(0, 2).toUpperCase()}
                         <span
-                          className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0b0d1d] ${meta.dot}`}
+                          className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-[#111113] ${meta.dot}`}
                         />
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-semibold text-white">
+                        <div className="truncate text-xs font-medium text-[#FAFAFA]">
                           {f.username}
                         </div>
-                        <div className="truncate text-[10px] text-slate-400">
+                        <div className="truncate text-[10px] text-[#71717A]">
                           {f.activity}
                         </div>
                       </div>
                     </div>
-                    <span className="shrink-0 text-[10px] text-slate-400">
-                      {meta.label}
-                    </span>
+                    <span className="shrink-0 text-[10px] text-[#71717A]">{meta.label}</span>
                   </button>
                 );
               })
@@ -652,28 +599,24 @@ export const SocialView: React.FC<SocialViewProps> = ({
           </div>
         </section>
 
-        {/* Chat en tiempo real */}
-        <section className="galaxy-glass flex min-h-0 flex-col rounded-2xl p-4 lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+        {/* Chat */}
+        <section className="flex min-h-0 flex-col rounded-[10px] border border-[#1F1F23] bg-[#111113] p-4 lg:col-span-5">
+          <div className="flex items-center justify-between border-b border-[#1F1F23] pb-2.5">
             <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-violet-300" />
+              <MessageSquare className="h-4 w-4 text-[#71717A]" />
               <div>
-                <div className="text-sm font-bold text-white">
-                  {activeFriend ? activeFriend.username : "Selecciona un amigo"}
+                <div className="text-sm font-medium text-[#FAFAFA]">
+                  {activeFriend ? activeFriend.username : "Chat"}
                 </div>
-                <div className="text-[10px] text-slate-400">
+                <div className="text-[10px] text-[#71717A]">
                   {activeFriend
-                    ? `${STATUS_META[activeFriend.status].label} · ${activeFriend.activity}`
-                    : "Elige un contacto para abrir el chat en vivo"}
+                    ? `${STATUS_META[activeFriend.status].label}`
+                    : "Selecciona un amigo"}
                 </div>
               </div>
             </div>
             {activeFriend && (
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                  STATUS_META[activeFriend.status].badge
-                }`}
-              >
+              <span className="inline-flex items-center gap-1.5 text-[10px] text-[#A1A1AA]">
                 <span className={`h-1.5 w-1.5 rounded-full ${STATUS_META[activeFriend.status].dot}`} />
                 {STATUS_META[activeFriend.status].label}
               </span>
@@ -682,16 +625,14 @@ export const SocialView: React.FC<SocialViewProps> = ({
 
           <div className="galaxy-scrollbar my-3 flex-1 space-y-2 overflow-y-auto pr-1 text-xs">
             {loadingMessages ? (
-              <div className="py-10 text-center text-slate-400">
-                Cargando historial...
-              </div>
+              <div className="py-10 text-center text-[#71717A]">Cargando mensajes...</div>
             ) : !activeFriend ? (
-              <div className="py-10 text-center text-slate-400">
-                Acepta o selecciona un amigo para comenzar a chatear.
+              <div className="py-10 text-center text-[#71717A]">
+                Aún no tienes una conversación abierta.
               </div>
             ) : messages.length === 0 ? (
-              <div className="py-10 text-center text-slate-400">
-                Aún sin señales con {activeFriend.username}. ¡Rompe el hielo!
+              <div className="py-10 text-center text-[#71717A]">
+                Aún no hay mensajes con {activeFriend.username}.
               </div>
             ) : (
               messages.map((msg) => {
@@ -702,16 +643,15 @@ export const SocialView: React.FC<SocialViewProps> = ({
                     className={`flex flex-col ${isSelf ? "items-end" : "items-start"}`}
                   >
                     <div
-                      className={`max-w-[82%] break-words rounded-2xl px-3 py-2 ${
+                      className={`max-w-[82%] break-words rounded-[8px] px-3 py-2 ${
                         isSelf
-                          ? "bg-violet-600/85 text-white"
-                          : "border border-white/10 bg-black/35 text-slate-100"
+                          ? "bg-[#27272A] text-[#FAFAFA]"
+                          : "border border-[#1F1F23] bg-[#09090B] text-[#E4E4E7]"
                       }`}
                     >
                       <p>{msg.content}</p>
                     </div>
-                    <span className="mt-0.5 px-1 text-[9px] text-slate-400">
-                      {isSelf ? myUsername || activeNebulaAccount.username : activeFriend.username} ·{" "}
+                    <span className="tabular-nums mt-0.5 px-1 text-[9px] text-[#71717A]">
                       {formatClockTime(msg.created_at)}
                     </span>
                   </div>
@@ -728,27 +668,24 @@ export const SocialView: React.FC<SocialViewProps> = ({
               onChange={(e) => setDraftMsg(e.target.value)}
               disabled={!activeFriend || sendingMsg}
               placeholder="Escribe un mensaje..."
-              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none disabled:opacity-50"
+              className="min-w-0 flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none disabled:opacity-50"
             />
             <button
               type="submit"
               disabled={!activeFriend || !draftMsg.trim() || sendingMsg}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-45"
+              className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed"
             >
               <Send className="h-3.5 w-3.5" />
               Enviar
             </button>
           </form>
-          <p className="mt-1.5 text-[10px] text-slate-400">
-            Solo texto en tiempo real · Sin adjuntos ni indicador de escribiendo todavía.
-          </p>
         </section>
 
         {/* Solicitudes */}
-        <section className="galaxy-glass hud-edge-cyan flex min-h-0 flex-col rounded-2xl p-4 lg:col-span-3">
-          <div className="mb-3 flex items-center gap-2 border-b border-white/10 pb-2.5">
-            <UserPlus className="h-4 w-4 text-cyan-300" />
-            <h2 className="font-display text-base font-bold text-white">
+        <section className="flex min-h-0 flex-col rounded-[10px] border border-[#1F1F23] bg-[#111113] p-4 lg:col-span-3">
+          <div className="mb-3 flex items-center gap-2 border-b border-[#1F1F23] pb-2.5">
+            <UserPlus className="h-4 w-4 text-[#71717A]" />
+            <h2 className="tabular-nums text-sm font-medium text-[#FAFAFA]">
               Solicitudes ({requests.length})
             </h2>
           </div>
@@ -759,38 +696,38 @@ export const SocialView: React.FC<SocialViewProps> = ({
               value={newFriendName}
               onChange={(e) => setNewFriendName(e.target.value)}
               disabled={sendingReq || loading}
-              placeholder="Username Nebula"
-              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/35 px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none disabled:opacity-50"
+              placeholder="Nombre de usuario"
+              className="min-w-0 flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5 text-[11px] text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none disabled:opacity-50"
             />
             <button
               type="submit"
               disabled={!newFriendName.trim() || sendingReq || loading}
-              className="cursor-pointer rounded-xl bg-sky-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500 disabled:opacity-45"
+              className="obs-btn-secondary cursor-pointer px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-45"
             >
-              Enviar
+              Agregar
             </button>
           </form>
 
           <div className="galaxy-scrollbar flex-1 space-y-2 overflow-y-auto pr-1 text-xs">
             {requests.length === 0 ? (
-              <div className="rounded-xl border border-white/10 bg-black/25 p-3 text-center text-[11px] text-slate-400">
-                Sin transmisiones pendientes.
+              <div className="rounded-[8px] border border-dashed border-[#27272A] bg-[#09090B] p-4 text-center text-[11px] text-[#71717A]">
+                Sin solicitudes pendientes.
               </div>
             ) : (
               requests.map((req) => (
                 <div
                   key={req.friendshipId}
-                  className="rounded-xl border border-violet-300/25 bg-[#121633]/85 p-3 shadow-sm"
+                  className="rounded-[8px] border border-[#27272A] bg-[#09090B] p-3"
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="truncate text-[13px] font-semibold text-white">
+                    <span className="truncate text-xs font-medium text-[#FAFAFA]">
                       {req.username}
                     </span>
-                    <span className="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-slate-200">
+                    <span className="text-[9px] font-medium uppercase text-[#71717A]">
                       {req.direction === "incoming" ? "Recibida" : "Enviada"}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[10px] text-slate-400">
+                  <div className="mt-0.5 text-[10px] text-[#71717A]">
                     {formatRelativeTime(req.createdAt)}
                   </div>
                   <div className="mt-2 flex gap-1.5">
@@ -798,7 +735,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleAcceptRequest(req)}
-                        className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-emerald-600/80 py-1 text-[10px] font-semibold text-white hover:bg-emerald-500"
+                        className="obs-btn-grid inline-flex flex-1 cursor-pointer items-center justify-center gap-1 py-1 text-[10px] font-medium"
                       >
                         <Check className="h-3 w-3" />
                         Aceptar
@@ -807,7 +744,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleDeleteFriendship(req.friendshipId, req.username)}
-                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/8 py-1 text-[10px] font-semibold text-slate-200 hover:bg-white/15"
+                      className="obs-btn-secondary inline-flex flex-1 cursor-pointer items-center justify-center gap-1 py-1 text-[10px] font-medium hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
                     >
                       <X className="h-3 w-3" />
                       {req.direction === "incoming" ? "Rechazar" : "Cancelar"}

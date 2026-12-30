@@ -6,8 +6,6 @@ import {
   Package,
   Search,
   Share2,
-  ShieldCheck,
-  Sparkles,
   Upload,
   X,
 } from "lucide-react";
@@ -169,7 +167,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
     setBusyId(item.projectId);
     setFeedback(null);
     try {
-      if (versionModalItem?.projectId === item.projectId && versionModalType === "modpack" || subTab === "modpack") {
+      if ((versionModalItem?.projectId === item.projectId && versionModalType === "modpack") || subTab === "modpack") {
         const res = await installModrinthModpack({
           projectId: item.projectId,
           versionId: explicitVersionId ?? null,
@@ -183,11 +181,11 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         onSelectInstance(res.instanceFolder);
         setFeedback({
           ok: true,
-          text: `Modpack "${res.name}" (${res.loader} ${res.mcVersion}) instalado con ${res.downloadedMods} archivos verificados.`,
+          text: `"${res.name}" (${res.loader} ${res.mcVersion}) instalado con ${res.downloadedMods} archivos.`,
         });
       } else if (subTab === "mod" || subTab === "resourcepack" || subTab === "shader") {
         if (!activeInstance) {
-          throw new Error("Selecciona o crea primero una instancia en Instancias.");
+          throw new Error("Selecciona o crea primero una instancia.");
         }
         const res = await installModrinthProject({
           instanceFolder: activeInstance.folderName,
@@ -200,7 +198,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         setVersionModalItem(null);
         setFeedback({
           ok: true,
-          text: `"${res.fileName}" instalado en ${activeInstance.folderName} (${(res.bytes / 1024).toFixed(1)} KB).`,
+          text: `"${res.fileName}" instalado en ${activeInstance.name}.`,
         });
       }
     } catch (err) {
@@ -222,7 +220,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
       setShareCode("");
       setFeedback({
         ok: true,
-        text: `Share Code canjeado: "${res.name}" (${res.downloadedMods} mods, ${res.extractedOverrides} configs).`,
+        text: `Código importado: "${res.name}" (${res.downloadedMods} mods).`,
       });
     } catch (err) {
       setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -247,7 +245,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
       setCustomImportName("");
       setFeedback({
         ok: true,
-        text: `Importado (${res.format}): "${res.name}" (${res.mcVersion} ${res.loader}).${res.pendingProxyCfFiles > 0 ? ` ${res.pendingProxyCfFiles} archivo(s) CurseForge pendientes del proxy futuro.` : ""}`,
+        text: `Importado "${res.name}" (${res.mcVersion} ${res.loader}).`,
       });
     } catch (err) {
       setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -275,7 +273,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
       onSelectInstance(res.instanceFolder);
       setFeedback({
         ok: true,
-        text: `Archivo "${file.name}" importado como "${res.name}" (${res.format}).`,
+        text: `"${file.name}" importado como "${res.name}".`,
       });
     } catch (err) {
       setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
@@ -289,38 +287,34 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
     { id: "mod", label: "Mods" },
     { id: "resourcepack", label: "Texturas" },
     { id: "shader", label: "Shaders" },
-    { id: "curseforge", label: "CurseForge (Proxy)" },
-    { id: "import", label: "Share Codes / Importar" },
+    { id: "curseforge", label: "CurseForge" },
+    { id: "import", label: "Importar" },
   ];
 
   return (
-    <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3">
-      <div className="galaxy-glass flex flex-1 flex-col overflow-hidden rounded-2xl p-5 shadow-2xl">
-        {/* Cabecera */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
-          <div>
-            <h1 className="font-display text-lg font-bold text-white">
-              Explorar Modrinth, CurseForge y Share Codes
-            </h1>
-            <p className="text-[11px] text-slate-400">
-              Instancia destino:{" "}
-              <strong className="text-violet-200">
-                {activeInstance ? `${activeInstance.name} (${activeInstance.loader} ${activeInstance.mcVersion})` : "Ninguna"}
-              </strong>{" "}
-              · API Modrinth v2 directa con verificación SHA-1
-            </p>
+    <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-4">
+      <div className="flex flex-1 flex-col overflow-hidden rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
+        {/* Cabecera limpia */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#1F1F23] pb-3.5">
+          <div className="flex items-baseline gap-3">
+            <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Explorar</h1>
+            {activeInstance && (
+              <span className="text-xs text-[#71717A]">
+                Destino: <span className="text-[#A1A1AA]">{activeInstance.name}</span>
+              </span>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-black/30 p-1 text-xs">
+          <div className="flex flex-wrap items-center gap-0.5 rounded-[8px] border border-[#27272A] bg-[#09090B] p-0.5 text-xs">
             {subTabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setSubTab(t.id)}
-                className={`cursor-pointer rounded-lg px-3 py-1.5 font-medium transition ${
+                className={`cursor-pointer rounded-[6px] px-3 py-1.5 font-medium transition-colors ${
                   subTab === t.id
-                    ? "bg-violet-500/35 text-white"
-                    : "text-slate-300/80 hover:text-white"
+                    ? "bg-[#27272A] text-[#FAFAFA]"
+                    : "text-[#71717A] hover:text-[#FAFAFA]"
                 }`}
               >
                 {t.label}
@@ -331,10 +325,10 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
         {feedback && (
           <div
-            className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs ${
+            className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-3.5 py-2 text-xs ${
               feedback.ok
-                ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100"
-                : "border-rose-400/35 bg-rose-500/15 text-rose-100"
+                ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
+                : "border-[#EF4444]/40 bg-[#18181B] text-[#FCA5A5]"
             }`}
           >
             <span>{feedback.text}</span>
@@ -342,7 +336,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateInstances}
-                className="cursor-pointer rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
+                className="obs-btn-secondary cursor-pointer px-2.5 py-1 text-[11px] font-medium"
               >
                 Ver en Instancias
               </button>
@@ -350,7 +344,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           </div>
         )}
 
-        {/* MODRINTH SEARCH */}
+        {/* BUSCADOR MODRINTH */}
         {isModrinthTab && (
           <div className="flex min-h-0 flex-1 flex-col">
             <form
@@ -358,49 +352,49 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 e.preventDefault();
                 void runSearch(subTab);
               }}
-              className="mb-3 flex flex-wrap items-center gap-2"
+              className="mb-3.5 flex flex-wrap items-center gap-2"
             >
               <div className="relative min-w-[220px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
                 <input
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={`Buscar ${subTab} en Modrinth (Sodium, BSL, modpacks)...`}
-                  className="w-full rounded-xl border border-white/10 bg-black/35 py-2 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                  placeholder="Buscar mods, modpacks, texturas o shaders..."
+                  className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] py-2 pl-9 pr-3 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
                 />
               </div>
               <input
                 type="text"
                 value={mcFilter}
                 onChange={(e) => setMcFilter(e.target.value)}
-                placeholder="MC (ej. 1.21.1)"
-                className="w-28 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                placeholder="Versión MC"
+                className="w-28 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
               {(subTab === "mod" || subTab === "modpack") && (
                 <select
                   value={loaderFilter}
                   onChange={(e) => setLoaderFilter(e.target.value)}
-                  className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white focus:border-violet-400 focus:outline-none"
+                  className="rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
                 >
-                  <option value="all">Todos los loaders</option>
-                  <option value="fabric">Fabric</option>
-                  <option value="quilt">Quilt</option>
-                  <option value="forge">Forge</option>
-                  <option value="neoforge">NeoForge</option>
+                  <option value="all" className="bg-[#111113]">Todos</option>
+                  <option value="fabric" className="bg-[#111113]">Fabric</option>
+                  <option value="quilt" className="bg-[#111113]">Quilt</option>
+                  <option value="forge" className="bg-[#111113]">Forge</option>
+                  <option value="neoforge" className="bg-[#111113]">NeoForge</option>
                 </select>
               )}
               <button
                 type="submit"
                 disabled={searching}
-                className="cursor-pointer rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
+                className="obs-btn-primary cursor-pointer px-4 py-2 text-xs font-semibold disabled:opacity-50"
               >
                 {searching ? "Buscando..." : "Buscar"}
               </button>
             </form>
 
             {searchError && (
-              <div className="mb-3 rounded-xl border border-rose-400/30 bg-rose-500/15 px-3 py-2 text-xs text-rose-100">
+              <div className="mb-3 rounded-[8px] border border-[#EF4444]/40 bg-[#18181B] px-3 py-2 text-xs text-[#FCA5A5]">
                 {searchError}
               </div>
             )}
@@ -409,37 +403,37 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               {results.map((item) => (
                 <div
                   key={item.projectId}
-                  className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/30 p-4 transition hover:border-violet-400/40"
+                  className="flex flex-col justify-between rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-4 transition-colors hover:border-[#2E2E34]"
                 >
                   <div className="flex gap-3">
                     {item.iconUrl ? (
                       <img
                         src={item.iconUrl}
                         alt={item.title}
-                        className="h-12 w-12 shrink-0 rounded-xl border border-white/10 bg-black/40 object-cover"
+                        className="h-11 w-11 shrink-0 rounded-[8px] border border-[#1F1F23] bg-[#111113] object-cover"
                       />
                     ) : (
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-violet-500/20">
-                        <Package className="h-5 w-5 text-violet-200" />
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] border border-[#1F1F23] bg-[#18181B]">
+                        <Package className="h-5 w-5 text-[#71717A]" />
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-sm font-bold text-white">{item.title}</h3>
-                      <p className="text-[11px] text-slate-400">
-                        por {item.author || "Modrinth"} · {formatDownloads(item.downloads)} descargas
+                      <h3 className="truncate text-sm font-semibold text-[#FAFAFA]">{item.title}</h3>
+                      <p className="tabular-nums text-[11px] text-[#71717A]">
+                        {item.author || "Modrinth"} · {formatDownloads(item.downloads)}
                       </p>
-                      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-300/85">
+                      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#A1A1AA]">
                         {item.description}
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5">
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#1F1F23] pt-2.5">
                     <div className="flex flex-wrap gap-1">
-                      {item.categories.slice(0, 3).map((cat) => (
+                      {item.categories.slice(0, 2).map((cat) => (
                         <span
                           key={cat}
-                          className="rounded-md bg-white/8 px-1.5 py-0.5 text-[10px] text-slate-300"
+                          className="rounded-[5px] border border-[#1F1F23] bg-[#18181B] px-1.5 py-0.5 text-[10px] text-[#71717A]"
                         >
                           {cat}
                         </span>
@@ -450,7 +444,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openVersionModal(item, subTab)}
-                          className="cursor-pointer rounded-lg border border-white/15 bg-white/8 px-2.5 py-1.5 text-[11px] font-medium text-slate-100 transition hover:bg-white/15"
+                          className="obs-btn-secondary cursor-pointer px-2.5 py-1.5 text-[11px] font-medium"
                         >
                           Versiones
                         </button>
@@ -465,9 +459,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                             void handleInstallItem(item);
                           }
                         }}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
+                        className="obs-btn-grid inline-flex shrink-0 cursor-pointer items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-50"
                       >
-                        <Download className="h-3.5 w-3.5" />
+                        <Download className="h-3 w-3" />
                         {busyId === item.projectId
                           ? "Instalando..."
                           : subTab === "modpack"
@@ -482,90 +476,57 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           </div>
         )}
 
-        {/* CURSEFORGE PROXY CONTRACT */}
+        {/* CURSEFORGE */}
         {subTab === "curseforge" && (
           <div className="galaxy-scrollbar flex-1 space-y-4 overflow-y-auto pr-1">
-            <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-5 text-xs text-amber-100">
-              <div className="mb-2 flex items-center gap-2 text-sm font-bold text-amber-200">
-                <ShieldCheck className="h-4 w-4 text-emerald-300" />
-                <span>CurseForge · Contrato desacoplado de Proxy (sin API key embebida)</span>
+            <div className="rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-5 text-xs">
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#FAFAFA]">
+                <AlertTriangle className="h-4 w-4 text-[#A1A1AA]" />
+                <span>CurseForge no está conectado todavía</span>
               </div>
-              <p className="leading-relaxed opacity-90">
+              <p className="leading-relaxed text-[#A1A1AA]">
                 {cfStatus?.statusMessage ||
-                  "La clave API de CurseForge no se guarda en el binario ni en Ajustes. Este cliente está preparado para conectarse a un proxy propio en una fase posterior."}
+                  "Por seguridad, este cliente no incluye claves embebidas de CurseForge. Puedes importar modpacks .zip descargados manualmente desde la pestaña Importar."}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
-                <span className="rounded-md bg-black/30 px-2.5 py-1">
-                  Proxy configurado: <strong>{cfStatus?.configured ? "Sí" : "No"}</strong>
-                </span>
-                <span className="rounded-md bg-black/30 px-2.5 py-1">
-                  API key embebida: <strong>{cfStatus?.embeddedApiKeyPresent ? "Sí" : "No (0 secretos)"}</strong>
-                </span>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-black/30 p-5 text-xs">
-              <h3 className="mb-2 font-bold text-white">Endpoints del contrato de proxy</h3>
-              <ul className="space-y-1.5 font-mono text-[11px] text-sky-200">
-                {(cfStatus?.contractEndpoints ?? [
-                  "GET {proxy}/v1/mods/search?gameId=432&classId=4471&searchFilter={q}&pageSize={n}",
-                  "GET {proxy}/v1/mods/{projectId}/files",
-                  "GET {proxy}/v1/mods/{projectId}/files/{fileId}",
-                  "GET {proxy}/v1/shared-profile/{code}",
-                ]).map((ep) => (
-                  <li key={ep} className="rounded-lg bg-black/40 px-3 py-1.5">
-                    {ep}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-4 flex items-center gap-2 text-[11px] text-slate-300">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
-                <span>
-                  Mientras no exista un proxy propio, puedes importar archivos CurseForge <code>.zip</code> locales desde la pestaña <strong>Share Codes / Importar</strong>.
-                </span>
-              </div>
             </div>
           </div>
         )}
 
-        {/* SHARE CODES & IMPORT LOCAL */}
+        {/* IMPORTAR / COMPARTIR */}
         {subTab === "import" && (
           <div className="galaxy-scrollbar grid flex-1 grid-cols-1 gap-4 overflow-y-auto pr-1 lg:grid-cols-2">
-            <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-black/30 p-5">
+            <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-5">
               <div className="flex items-center gap-2">
-                <Share2 className="h-4 w-4 text-violet-300" />
-                <h2 className="text-sm font-bold text-white">Canjear Código Nebula</h2>
+                <Share2 className="h-4 w-4 text-[#A1A1AA]" />
+                <h2 className="text-sm font-semibold text-[#FAFAFA]">Importar código compartido</h2>
               </div>
-              <p className="text-xs text-slate-400">
-                Acepta códigos cortos en la nube (<code className="text-sky-300">NEBULA-XXXXXX</code> vía bytebin) o códigos locales comprimidos (<code className="text-violet-300">NEBULA:...</code>).
+              <p className="text-xs text-[#71717A]">
+                Pega un código compartido de Nebula para instalar la instancia y sus mods.
               </p>
               <textarea
                 rows={4}
                 value={shareCode}
                 onChange={(e) => setShareCode(e.target.value)}
-                placeholder="Pega aquí tu código NEBULA-... o NEBULA:..."
-                className="w-full rounded-xl border border-white/10 bg-black/40 p-3 font-mono text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                placeholder="Pega aquí tu código..."
+                className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] p-3 font-mono text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
               <button
                 type="button"
                 disabled={importing || !shareCode.trim()}
                 onClick={() => void handleRedeemCode()}
-                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                className="obs-btn-primary inline-flex cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold disabled:cursor-not-allowed"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                {importing ? "Canjeando..." : "Canjear Share Code"}
+                {importing ? "Importando..." : "Importar código"}
               </button>
             </section>
 
-            <section className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-black/30 p-5">
+            <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-5">
               <div className="flex items-center gap-2">
-                <FileArchive className="h-4 w-4 text-sky-300" />
-                <h2 className="text-sm font-bold text-white">
-                  Importar .mrpack o CurseForge .zip local
-                </h2>
+                <FileArchive className="h-4 w-4 text-[#A1A1AA]" />
+                <h2 className="text-sm font-semibold text-[#FAFAFA]">Importar archivo local</h2>
               </div>
-              <p className="text-xs text-slate-400">
-                Extrae <code>overrides/</code> y mods con validación Zip-Slip y SHA-1. Para archivos CurseForge ZIP, los IDs remotos quedan anotados pendientes del proxy futuro.
+              <p className="text-xs text-[#71717A]">
+                Compatible con archivos .mrpack (Modrinth) y .zip (CurseForge).
               </p>
 
               <input
@@ -573,7 +534,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 value={customImportName}
                 onChange={(e) => setCustomImportName(e.target.value)}
                 placeholder="Nombre personalizado (opcional)"
-                className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
 
               <div className="flex gap-2">
@@ -581,22 +542,22 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   type="text"
                   value={localPath}
                   onChange={(e) => setLocalPath(e.target.value)}
-                  placeholder="Ruta absoluta al .mrpack o .zip"
-                  className="flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                  placeholder="Ruta al archivo .mrpack o .zip"
+                  className="flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 font-mono text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={importing || !localPath.trim()}
                   onClick={() => void handleImportByPath()}
-                  className="cursor-pointer rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                  className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs font-medium disabled:opacity-50"
                 >
                   Importar
                 </button>
               </div>
 
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 bg-white/5 px-4 py-3 text-xs font-medium text-slate-200 transition hover:border-violet-400/50 hover:bg-white/10">
-                <Upload className="h-4 w-4 text-violet-300" />
-                <span>O seleccionar archivo .mrpack / .zip desde tu equipo</span>
+              <label className="obs-btn-secondary flex cursor-pointer items-center justify-center gap-2 border-dashed px-4 py-3 text-xs font-medium">
+                <Upload className="h-4 w-4" />
+                <span>Seleccionar .mrpack o .zip</span>
                 <input
                   type="file"
                   accept=".mrpack,.zip"
@@ -609,8 +570,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               </label>
 
               {lastImport && lastImport.warnings.length > 0 && (
-                <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-[11px] text-amber-100">
-                  <div className="mb-1 font-semibold">Avisos de la última importación:</div>
+                <div className="rounded-[8px] border border-[#27272A] bg-[#18181B] p-3 text-[11px] text-[#A1A1AA]">
+                  <div className="mb-1 font-medium text-[#FAFAFA]">Avisos</div>
                   <ul className="list-disc space-y-0.5 pl-4">
                     {lastImport.warnings.map((w, i) => (
                       <li key={i}>{w}</li>
@@ -623,25 +584,25 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         )}
       </div>
 
-      {/* Modal selector de versión Modrinth */}
+      {/* Modal selector de versión */}
       {versionModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#04050d]/82 p-4">
-          <div className="galaxy-glass-strong flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl shadow-2xl">
-            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/82 p-4">
+          <div className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl">
+            <div className="flex items-center justify-between gap-3 border-b border-[#1F1F23] px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-3">
                 {versionModalItem.iconUrl && (
                   <img
                     src={versionModalItem.iconUrl}
                     alt={versionModalItem.title}
-                    className="h-10 w-10 shrink-0 rounded-xl border border-white/10 object-cover"
+                    className="h-9 w-9 shrink-0 rounded-[7px] border border-[#1F1F23] object-cover"
                   />
                 )}
                 <div className="min-w-0">
-                  <h2 className="truncate text-sm font-bold text-white">
-                    Elegir versión · {versionModalItem.title}
+                  <h2 className="truncate text-sm font-semibold text-[#FAFAFA]">
+                    {versionModalItem.title}
                   </h2>
-                  <p className="text-[11px] text-slate-400">
-                    por {versionModalItem.author} · {versionList.length} versión(es) listada(s)
+                  <p className="tabular-nums text-[11px] text-[#71717A]">
+                    {versionModalItem.author} · {versionList.length} versiones
                   </p>
                 </div>
               </div>
@@ -649,27 +610,27 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 type="button"
                 onClick={() => setVersionModalItem(null)}
                 aria-label="Cerrar selector"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/25 px-5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] bg-[#09090B] px-5 py-2.5 text-xs">
               {versionModalType === "modpack" ? (
                 <input
                   type="text"
                   value={packNameDraft}
                   onChange={(e) => setPackNameDraft(e.target.value)}
-                  placeholder="Nombre de la nueva instancia"
-                  className="min-w-[200px] flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
+                  placeholder="Nombre de la instancia"
+                  className="min-w-[200px] flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
                 />
               ) : (
-                <span className="text-[11px] text-slate-300">
-                  Destino: <strong>{activeInstance?.name ?? "Ninguna instancia"}</strong>
+                <span className="text-[11px] text-[#A1A1AA]">
+                  Destino: <strong className="text-[#FAFAFA]">{activeInstance?.name ?? "Ninguna"}</strong>
                 </span>
               )}
-              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-200">
+              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[#A1A1AA]">
                 <input
                   type="checkbox"
                   checked={showAllVersions}
@@ -680,22 +641,20 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   }}
                   className="galaxy-checkbox"
                 />
-                Mostrar todas las versiones
+                Mostrar todas
               </label>
             </div>
 
             <div className="galaxy-scrollbar flex-1 space-y-2 overflow-y-auto p-5 text-xs">
               {loadingVersions ? (
-                <div className="py-10 text-center text-slate-400">
-                  Consultando versiones en Modrinth...
-                </div>
+                <div className="py-10 text-center text-[#71717A]">Cargando versiones...</div>
               ) : versionError ? (
-                <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 p-3 text-rose-100">
+                <div className="rounded-[8px] border border-[#EF4444]/40 bg-[#18181B] p-3 text-[#FCA5A5]">
                   {versionError}
                 </div>
               ) : versionList.length === 0 ? (
-                <div className="rounded-xl border border-white/10 bg-black/25 py-8 text-center text-slate-400">
-                  No hay versiones para este filtro. Marca "Mostrar todas las versiones".
+                <div className="rounded-[8px] border border-dashed border-[#27272A] bg-[#09090B] py-8 text-center text-[#71717A]">
+                  Sin versiones para este filtro. Marca &ldquo;Mostrar todas&rdquo;.
                 </div>
               ) : (
                 versionList.slice(0, 50).map((ver) => {
@@ -703,39 +662,23 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   return (
                     <div
                       key={ver.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/30 p-3"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[#1F1F23] bg-[#09090B] p-3"
                     >
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-white">{ver.versionNumber}</span>
-                          <span
-                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                              ver.versionType === "release"
-                                ? "bg-emerald-500/20 text-emerald-200"
-                                : ver.versionType === "beta"
-                                  ? "bg-amber-500/20 text-amber-200"
-                                  : "bg-rose-500/20 text-rose-200"
-                            }`}
-                          >
+                          <span className="font-medium text-[#FAFAFA]">{ver.versionNumber}</span>
+                          <span className="rounded-[5px] border border-[#27272A] bg-[#18181B] px-1.5 py-0.5 text-[10px] capitalize text-[#A1A1AA]">
                             {ver.versionType}
                           </span>
-                          <span className="text-[10px] text-slate-400">
+                          <span className="tabular-nums text-[10px] text-[#71717A]">
                             {ver.datePublished.slice(0, 10)}
                           </span>
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-300">
-                          <span>MC: {ver.gameVersions.slice(0, 4).join(", ")}</span>
-                          {ver.loaders.length > 0 && (
-                            <>
-                              <span className="text-slate-600">·</span>
-                              <span className="text-sky-200">{ver.loaders.join(", ")}</span>
-                            </>
-                          )}
+                        <div className="tabular-nums flex flex-wrap items-center gap-1.5 text-[10px] text-[#71717A]">
+                          <span>MC {ver.gameVersions.slice(0, 4).join(", ")}</span>
+                          {ver.loaders.length > 0 && <span>· {ver.loaders.join(", ")}</span>}
                           {primary && primary.size > 0 && (
-                            <>
-                              <span className="text-slate-600">·</span>
-                              <span>{(primary.size / 1024).toFixed(0)} KB</span>
-                            </>
+                            <span>· {(primary.size / 1024).toFixed(0)} KB</span>
                           )}
                         </div>
                       </div>
@@ -745,7 +688,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                         onClick={() =>
                           void handleInstallItem(versionModalItem, ver.id, packNameDraft)
                         }
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                        className="obs-btn-grid inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
                       >
                         <Download className="h-3.5 w-3.5" />
                         {busyId === versionModalItem.projectId ? "Instalando..." : "Instalar"}

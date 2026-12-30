@@ -170,38 +170,36 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
   if (!open) return null;
 
   const isRunning = gameState?.status === "running";
-  const isPreparing = gameState?.status === "preparing";
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#04050d]/82 p-4">
-      <div className="galaxy-glass-strong flex h-[80vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl shadow-[0_24px_80px_rgba(0,0,0,0.72)]">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#09090B]/84 p-4">
+      <div className="flex h-[80vh] w-full max-w-5xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-[#1F1F23] px-5 py-3.5">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/20">
-              <Terminal className="h-4 w-4 text-violet-200" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-[7px] border border-[#27272A] bg-[#18181B]">
+              <Terminal className="h-4 w-4 text-[#A1A1AA]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-white">Consola en Vivo · Minecraft</h2>
+                <h2 className="text-sm font-semibold text-[#FAFAFA]">Consola</h2>
                 {gameState && (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                      isRunning
-                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
-                        : isPreparing
-                          ? "bg-sky-500/20 text-sky-300 border border-sky-400/30"
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isRunning
+                          ? "bg-[#22C55E]"
                           : gameState.status === "error"
-                            ? "bg-rose-500/20 text-rose-200 border border-rose-400/30"
-                            : "bg-white/10 text-slate-300 border border-white/15"
-                    }`}
-                  >
+                            ? "bg-[#EF4444]"
+                            : "bg-[#71717A]"
+                      }`}
+                    />
                     {gameState.status}
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-400">
-                {gameState?.message || "Esperando lanzamiento de Minecraft en el sandbox"}
+              <p className="text-[11px] text-[#71717A]">
+                {gameState?.message || "Esperando lanzamiento"}
               </p>
             </div>
           </div>
@@ -212,54 +210,44 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                 type="button"
                 onClick={onStopGame}
                 disabled={isStopping}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-rose-600/90 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-60"
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium hover:border-[#EF4444] hover:bg-[#EF4444] hover:text-[#FAFAFA] disabled:opacity-60"
               >
-                <Square className="h-3.5 w-3.5 fill-white" />
-                <span>{isStopping ? "Deteniendo..." : "Detener juego"}</span>
+                <Square className="h-3.5 w-3.5 fill-current" />
+                <span>{isStopping ? "Deteniendo..." : "Detener"}</span>
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
               aria-label="Cerrar consola"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/15 hover:text-white"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#71717A] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Banner de diagnóstico de crash (solo sugerencia, sin arreglos automáticos) */}
+        {/* Banner de diagnóstico de crash */}
         {crashReport && (
-          <div className="border-b border-rose-400/35 bg-rose-950/45 px-5 py-3 text-xs">
+          <div className="border-b border-[#EF4444]/35 bg-[#18181B] px-5 py-3 text-xs">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-rose-100">Crash detectado</span>
-                    <span
-                      className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                        crashReport.category === "openGlGpu"
-                          ? "border-amber-400/40 bg-amber-500/20 text-amber-200"
-                          : crashReport.category === "ram"
-                            ? "border-sky-400/40 bg-sky-500/20 text-sky-200"
-                            : crashReport.category === "modConflict"
-                              ? "border-fuchsia-400/40 bg-fuchsia-500/20 text-fuchsia-200"
-                              : "border-white/20 bg-white/10 text-slate-200"
-                      }`}
-                    >
+                    <span className="font-semibold text-[#FAFAFA]">Error al cerrar</span>
+                    <span className="rounded-[5px] border border-[#27272A] bg-[#111113] px-2 py-0.5 text-[10px] font-medium text-[#A1A1AA]">
                       {crashReport.categoryLabel}
                     </span>
                     {crashReport.exitCode != null && (
-                      <span className="font-mono text-[10px] text-rose-200/80">
+                      <span className="tabular-nums font-mono text-[10px] text-[#71717A]">
                         exit {crashReport.exitCode}
                       </span>
                     )}
                   </div>
-                  <p className="text-rose-50">{crashReport.summary}</p>
-                  <p className="text-[11px] text-rose-100/80">
-                    <strong>Sugerencia:</strong> {crashReport.suggestion}
+                  <p className="text-[#E4E4E7]">{crashReport.summary}</p>
+                  <p className="text-[11px] text-[#A1A1AA]">
+                    {crashReport.suggestion}
                   </p>
                 </div>
               </div>
@@ -268,7 +256,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowCrashDetails((v) => !v)}
-                  className="cursor-pointer rounded-lg border border-rose-300/35 bg-rose-500/20 px-3 py-1.5 text-[11px] font-semibold text-rose-100 transition hover:bg-rose-500/30"
+                  className="obs-btn-secondary cursor-pointer px-3 py-1.5 text-[11px] font-medium"
                 >
                   {showCrashDetails ? "Ocultar detalles" : "Ver detalles"}
                 </button>
@@ -277,7 +265,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                     type="button"
                     onClick={onDismissCrash}
                     aria-label="Cerrar diagnóstico"
-                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] hover:bg-[#27272A] hover:text-[#FAFAFA]"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -286,21 +274,21 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
             </div>
 
             {showCrashDetails && (
-              <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/50 p-3">
+              <div className="mt-3 space-y-2 rounded-[8px] border border-[#27272A] bg-[#09090B] p-3">
                 {crashReport.hsErrPath && (
-                  <div className="font-mono text-[10px] text-amber-200">
-                    Archivo hs_err: {crashReport.hsErrPath}
+                  <div className="font-mono text-[10px] text-[#A1A1AA]">
+                    {crashReport.hsErrPath}
                   </div>
                 )}
                 {crashReport.duplicateMods.length > 0 && (
-                  <div className="text-[11px] text-fuchsia-200">
-                    <strong>Duplicados en mods/:</strong>{" "}
+                  <div className="text-[11px] text-[#FCA5A5]">
+                    <strong>Duplicados:</strong>{" "}
                     {crashReport.duplicateMods
                       .map((d) => `${d.modKey} (${d.files.join(", ")})`)
                       .join(" · ")}
                   </div>
                 )}
-                <pre className="galaxy-scrollbar max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[10.5px] leading-relaxed text-rose-100/90 select-text">
+                <pre className="galaxy-scrollbar max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[10.5px] leading-relaxed text-[#E4E4E7] select-text">
                   {crashReport.logExcerpt || "Sin fragmento adicional de log."}
                 </pre>
               </div>
@@ -308,13 +296,13 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
           </div>
         )}
 
-        {/* Barra de progreso de descarga y verificación SHA-1 */}
+        {/* Barra de progreso */}
         {progress && progress.stage !== "ready" && (
-          <div className="border-b border-white/10 bg-violet-950/25 px-5 py-3">
+          <div className="border-b border-[#1F1F23] bg-[#09090B] px-5 py-3">
             <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-              <span className="truncate font-medium text-violet-200">{progress.message}</span>
+              <span className="truncate font-medium text-[#FAFAFA]">{progress.message}</span>
               <div className="flex shrink-0 items-center gap-2">
-                <span className="font-mono text-[11px] text-slate-300">
+                <span className="tabular-nums font-mono text-[11px] text-[#A1A1AA]">
                   {progress.completed}/{progress.total}
                   {progress.totalBytes > 0
                     ? ` · ${formatBytes(progress.bytesDownloaded)} / ${formatBytes(progress.totalBytes)}`
@@ -326,16 +314,16 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                   <button
                     type="button"
                     onClick={onCancelDownload}
-                    className="cursor-pointer rounded-md border border-rose-400/40 bg-rose-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/35"
+                    className="obs-btn-secondary cursor-pointer px-2.5 py-0.5 text-[11px] hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
                   >
-                    Cancelar descarga
+                    Cancelar
                   </button>
                 )}
               </div>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+            <div className="h-1 w-full overflow-hidden rounded-full bg-[#27272A]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-sky-400 transition-all duration-200"
+                className="h-full rounded-full bg-[#FAFAFA] transition-all duration-200"
                 style={{ width: `${Math.max(2, Math.min(100, progress.percent))}%` }}
               />
             </div>
@@ -343,17 +331,17 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
         )}
 
         {/* Controles y filtros */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/25 px-5 py-2.5 text-xs">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] bg-[#09090B] px-5 py-2.5 text-xs">
+          <div className="flex items-center gap-1">
             {(["all", "stdout", "stderr", "system"] as const).map((stream) => (
               <button
                 key={stream}
                 type="button"
                 onClick={() => setStreamFilter(stream)}
-                className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                className={`cursor-pointer rounded-[6px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   streamFilter === stream
-                    ? "bg-violet-500/30 text-white border border-violet-400/40"
-                    : "text-slate-400 hover:bg-white/10 hover:text-slate-200 border border-transparent"
+                    ? "bg-[#27272A] text-[#FAFAFA]"
+                    : "text-[#71717A] hover:text-[#FAFAFA]"
                 }`}
               >
                 {stream === "all" ? `Todos (${logs.length})` : stream}
@@ -363,45 +351,45 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
 
           <div className="flex items-center gap-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
               <input
                 type="text"
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
-                placeholder="Filtrar logs..."
-                className="w-48 rounded-lg border border-white/10 bg-black/35 py-1 pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-400/50 focus:outline-none"
+                placeholder="Filtrar..."
+                className="w-44 rounded-[7px] border border-[#27272A] bg-[#18181B] py-1 pl-8 pr-2.5 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
             </div>
 
             <button
               type="button"
               onClick={() => setShowRawXml((v) => !v)}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] border px-2.5 py-1 text-[11px] transition-colors ${
                 showRawXml
-                  ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
-                  : "border-white/10 bg-white/5 text-slate-400"
+                  ? "border-[#FAFAFA]/40 bg-[#27272A] text-[#FAFAFA]"
+                  : "border-[#27272A] bg-[#18181B] text-[#71717A]"
               }`}
             >
-              XML crudo
+              Raw
             </button>
 
             <button
               type="button"
               onClick={() => setAutoScroll((v) => !v)}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-[7px] border px-2.5 py-1 text-[11px] transition-colors ${
                 autoScroll
-                  ? "border-sky-400/40 bg-sky-500/15 text-sky-200"
-                  : "border-white/10 bg-white/5 text-slate-400"
+                  ? "border-[#FAFAFA]/40 bg-[#27272A] text-[#FAFAFA]"
+                  : "border-[#27272A] bg-[#18181B] text-[#71717A]"
               }`}
             >
               <ArrowDownToLine className="h-3 w-3" />
-              Auto-scroll
+              Seguir
             </button>
 
             <button
               type="button"
               onClick={onClearLogs}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 transition hover:bg-white/10 hover:text-white"
+              className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 text-[11px]"
             >
               <Trash2 className="h-3 w-3" />
               Limpiar
@@ -412,25 +400,25 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
         {/* Salida de consola */}
         <div
           ref={scrollRef}
-          className="galaxy-scrollbar flex-1 overflow-y-auto bg-[#04050e]/85 p-4 font-mono text-[11.5px] leading-relaxed select-text"
+          className="galaxy-scrollbar flex-1 overflow-y-auto bg-[#09090B] p-4 font-mono text-[11.5px] leading-relaxed select-text"
         >
           {filteredLogs.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-slate-500">
-              No hay líneas registradas todavía. Lanza Minecraft Vanilla para ver stdout/stderr en tiempo real.
+            <div className="flex h-full items-center justify-center text-[#71717A]">
+              No hay líneas registradas todavía.
             </div>
           ) : (
             filteredLogs.map((entry) => {
               const colorClass =
                 entry.stream === "stderr"
-                  ? "text-rose-300"
+                  ? "text-[#FCA5A5]"
                   : entry.stream === "system"
-                    ? "text-violet-300"
+                    ? "text-[#A1A1AA]"
                     : entry.level === "WARN"
-                      ? "text-amber-200"
-                      : "text-slate-200";
+                      ? "text-[#E4E4E7]"
+                      : "text-[#D4D4D8]";
               return (
                 <div key={entry.key} className="flex gap-2 py-0.5">
-                  <span className="shrink-0 text-[10px] uppercase text-slate-500">
+                  <span className="shrink-0 text-[10px] uppercase text-[#52525B]">
                     [{entry.stream}]
                   </span>
                   <span className={`break-all whitespace-pre-wrap ${colorClass}`}>

@@ -104,15 +104,15 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col items-center justify-center overflow-hidden">
-      {/* Placa de jugador flotante sobre la skin (oculta en modo compacto) */}
+      {/* Placa discreta de jugador sobre la skin */}
       {!compact && (
-        <div className="galaxy-glass z-10 mb-1 flex items-center gap-2 rounded-full px-3.5 py-1 text-xs shadow-lg">
-          <span className="h-2 w-2 rounded-full bg-violet-400 shadow-[0_0_10px_#a78bfa]" />
-          <span className="font-semibold tracking-wide text-white">{playerName}</span>
+        <div className="z-10 mb-1 flex items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#111113]/90 px-3 py-1 text-xs">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
+          <span className="font-medium text-[#FAFAFA]">{playerName}</span>
           {accountStatus && (
             <>
-              <span className="text-slate-400">·</span>
-              <span className="text-[11px] text-slate-300/85">{accountStatus}</span>
+              <span className="text-[#71717A]">·</span>
+              <span className="tabular-nums text-[11px] text-[#A1A1AA]">{accountStatus}</span>
             </>
           )}
         </div>
@@ -126,8 +126,8 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
         }`}
       >
         {webglError ? (
-          <div className="galaxy-glass max-w-xs rounded-2xl p-4 text-center text-xs text-slate-300">
-            Visor 3D no disponible en este entorno gráfico ({webglError}).
+          <div className="max-w-xs rounded-[10px] border border-[#1F1F23] bg-[#111113] p-4 text-center text-xs text-[#A1A1AA]">
+            Visor 3D no disponible ({webglError}).
           </div>
         ) : (
           <canvas
@@ -138,8 +138,8 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
         )}
       </div>
 
-      {/* Controles discretos de pose debajo del personaje */}
-      <div className="galaxy-glass z-10 mt-1 flex items-center gap-1.5 rounded-full p-1 text-[11px]">
+      {/* Barra mate de pose: #111113 + borde #1F1F23 + botón activo blanco */}
+      <div className="z-10 mt-1 flex items-center gap-1 rounded-[8px] border border-[#1F1F23] bg-[#111113] p-1 text-[11px]">
         {POSE_OPTIONS.map((option) => {
           const active = pose === option.id;
           return (
@@ -147,19 +147,19 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
               key={option.id}
               type="button"
               onClick={() => onChangePose(option.id)}
-              className={`rounded-full px-2.5 py-1 font-medium transition cursor-pointer ${
+              className={`cursor-pointer rounded-[6px] px-2.5 py-1 font-medium transition-colors ${
                 active
-                  ? "bg-violet-500/30 text-white border border-violet-400/45 shadow-[0_0_14px_rgba(139,92,246,0.28)]"
-                  : "text-slate-300/75 hover:bg-white/10 hover:text-white border border-transparent"
+                  ? "bg-[#FAFAFA] text-[#09090B]"
+                  : "text-[#A1A1AA] hover:bg-[#18181B] hover:text-[#FAFAFA]"
               }`}
             >
               {option.label}
             </button>
           );
         })}
-        <span className="hidden sm:inline-flex items-center gap-1 border-l border-white/10 pl-2 pr-2 text-[10px] text-slate-400">
+        <span className="hidden items-center gap-1 border-l border-[#1F1F23] pl-2 pr-2 text-[10px] text-[#71717A] sm:inline-flex">
           <RotateCw className="h-3 w-3" />
-          Arrastra para rotar
+          Arrastra
         </span>
       </div>
     </div>

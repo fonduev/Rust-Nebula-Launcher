@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
-  BarChart3,
-  Clock,
   Cpu,
   HardDrive,
   MemoryStick,
@@ -152,27 +150,17 @@ export const StatsView: React.FC = () => {
   const primaryGpu = hardware?.gpus?.[0] ?? null;
 
   return (
-    <div className="galaxy-scrollbar relative z-10 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6 pt-3">
+    <div className="galaxy-scrollbar relative z-10 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6 pt-4">
       {/* Encabezado */}
-      <div className="galaxy-glass hud-edge-cyan flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-cyan-400/35 bg-cyan-500/15 shadow-[0_0_20px_rgba(34,211,238,0.18)]">
-            <BarChart3 className="h-5 w-5 text-cyan-200" />
-          </div>
-          <div>
-            <h1 className="font-display text-lg font-bold text-white">Estadísticas y Limpiador</h1>
-            <p className="text-[11px] text-slate-400">
-              Hardware en vivo (<code>sysinfo</code>), registro local en <code>stats.json</code> y limpieza segura de sandbox
-            </p>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] px-5 py-3.5">
+        <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Estadísticas</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={loading}
             onClick={() => void loadAll()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/15 disabled:opacity-50"
+            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Actualizar
@@ -180,15 +168,14 @@ export const StatsView: React.FC = () => {
           <button
             type="button"
             onClick={() => setConfirmResetOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/25"
+            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            Reiniciar estadísticas
+            Reiniciar
           </button>
           <button
             type="button"
             onClick={() => void openCleanerPreview()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 py-2 text-xs font-semibold text-white shadow-[0_0_16px_rgba(245,158,11,0.3)] transition hover:brightness-110"
+            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Limpiador
@@ -197,154 +184,144 @@ export const StatsView: React.FC = () => {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 px-4 py-2 text-xs text-rose-100">
+        <div className="rounded-[8px] border border-[#EF4444]/40 bg-[#111113] px-4 py-2 text-xs text-[#FCA5A5]">
           {error}
         </div>
       )}
 
       {/* Hardware del sistema */}
       <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <div className="galaxy-glass hud-edge-cyan rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-[10px] border border-[#1F1F23] bg-[#111113] p-4">
+          <div className="flex items-center justify-between text-xs text-[#71717A]">
             <span className="flex items-center gap-1.5">
-              <Cpu className="h-3.5 w-3.5 text-cyan-300" />
+              <Cpu className="h-3.5 w-3.5" />
               CPU
             </span>
-            <span className="font-mono text-cyan-200">
+            <span className="tabular-nums text-[#A1A1AA]">
               {hardware ? `${hardware.cpuUsagePercent.toFixed(1)}%` : "—"}
             </span>
           </div>
-          <div className="mt-2 truncate text-[15px] font-semibold text-white" title={hardware?.cpuName}>
-            {hardware?.cpuName ?? "Sondeando hardware..."}
+          <div className="mt-2 truncate text-sm font-medium text-[#FAFAFA]" title={hardware?.cpuName}>
+            {hardware?.cpuName ?? "Cargando..."}
           </div>
-          <div className="mt-1 text-[11px] text-slate-400">
+          <div className="tabular-nums mt-1 text-[11px] text-[#71717A]">
             {hardware
-              ? `${hardware.cpuPhysicalCores ?? "?"} núcleos físicos · ${hardware.cpuCores} hilos · ${hardware.cpuFrequencyMhz} MHz`
+              ? `${hardware.cpuPhysicalCores ?? "?"} núcleos · ${hardware.cpuCores} hilos`
               : "—"}
           </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-[#1F1F23]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-sky-400 transition-all"
+              className="h-full rounded-full bg-[#FAFAFA] transition-all"
               style={{ width: `${Math.min(100, hardware?.cpuUsagePercent ?? 0)}%` }}
             />
           </div>
         </div>
 
-        <div className="galaxy-glass rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-[10px] border border-[#1F1F23] bg-[#111113] p-4">
+          <div className="flex items-center justify-between text-xs text-[#71717A]">
             <span className="flex items-center gap-1.5">
-              <Monitor className="h-3.5 w-3.5 text-sky-300" />
+              <Monitor className="h-3.5 w-3.5" />
               GPU
             </span>
-            <span className="font-mono text-sky-200">
-              {primaryGpu?.vramMb ? `${(primaryGpu.vramMb / 1024).toFixed(1)} GB VRAM` : hardware?.gpus.length ? `${hardware.gpus.length} adapt.` : "—"}
+            <span className="tabular-nums text-[#A1A1AA]">
+              {primaryGpu?.vramMb ? `${(primaryGpu.vramMb / 1024).toFixed(1)} GB` : "—"}
             </span>
           </div>
-          <div className="mt-2 truncate text-[15px] font-semibold text-white" title={primaryGpu?.name}>
-            {primaryGpu?.name ?? (loading ? "Sondeando hardware..." : "No detectada")}
+          <div className="mt-2 truncate text-sm font-medium text-[#FAFAFA]" title={primaryGpu?.name}>
+            {primaryGpu?.name ?? (loading ? "Cargando..." : "No detectada")}
           </div>
-          <div className="mt-1 truncate text-[11px] text-slate-400">
+          <div className="mt-1 truncate text-[11px] text-[#71717A]">
             {hardware && hardware.gpus.length > 1
               ? `+ ${hardware.gpus.slice(1).map((g) => g.name).join(", ")}`
               : hardware?.osVersion ?? "Windows"}
           </div>
         </div>
 
-        <div className="galaxy-glass rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-[10px] border border-[#1F1F23] bg-[#111113] p-4">
+          <div className="flex items-center justify-between text-xs text-[#71717A]">
             <span className="flex items-center gap-1.5">
-              <MemoryStick className="h-3.5 w-3.5 text-teal-300" />
+              <MemoryStick className="h-3.5 w-3.5" />
               RAM
             </span>
-            <span className="font-mono text-teal-200">
+            <span className="tabular-nums text-[#A1A1AA]">
               {hardware ? `${hardware.ramUsagePercent.toFixed(1)}%` : "—"}
             </span>
           </div>
-          <div className="mt-2 text-[15px] font-semibold text-white">
+          <div className="tabular-nums mt-2 text-sm font-medium text-[#FAFAFA]">
             {hardware
               ? `${(hardware.ramUsedMb / 1024).toFixed(1)} / ${(hardware.ramTotalMb / 1024).toFixed(1)} GB`
-              : "Sondeando hardware..."}
+              : "Cargando..."}
           </div>
-          <div className="mt-1 text-[11px] text-slate-400">
-            {hardware ? `${hardware.ramUsedMb} MB en uso de ${hardware.ramTotalMb} MB` : "—"}
+          <div className="tabular-nums mt-1 text-[11px] text-[#71717A]">
+            {hardware ? `${hardware.ramUsedMb} MB en uso` : "—"}
           </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-[#1F1F23]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-teal-300 transition-all"
+              className="h-full rounded-full bg-[#FAFAFA] transition-all"
               style={{ width: `${Math.min(100, hardware?.ramUsagePercent ?? 0)}%` }}
             />
           </div>
         </div>
 
-        <div className="galaxy-glass rounded-xl p-4">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="rounded-[10px] border border-[#1F1F23] bg-[#111113] p-4">
+          <div className="flex items-center justify-between text-xs text-[#71717A]">
             <span className="flex items-center gap-1.5">
-              <Activity className="h-3.5 w-3.5 text-amber-300" />
-              Uptime del sistema
+              <Activity className="h-3.5 w-3.5" />
+              Encendido
             </span>
-            <span className="font-mono text-amber-200">{hardware?.cpuArch ?? "—"}</span>
+            <span className="text-[#A1A1AA]">{hardware?.cpuArch ?? "—"}</span>
           </div>
-          <div className="mt-2 text-[15px] font-semibold text-white">
-            {hardware ? formatUptime(hardware.uptimeSeconds) : "Sondeando hardware..."}
+          <div className="tabular-nums mt-2 text-sm font-medium text-[#FAFAFA]">
+            {hardware ? formatUptime(hardware.uptimeSeconds) : "Cargando..."}
           </div>
-          <div className="mt-1 truncate text-[11px] text-slate-400">
+          <div className="mt-1 truncate text-[11px] text-[#71717A]">
             {hardware?.osVersion ?? "—"}
           </div>
         </div>
       </section>
 
-      {/* KPIs de juego FLOTANTES (sin caja/card alrededor: tipografía display gigante sobre el fondo) */}
-      <section className="grid grid-cols-2 gap-6 px-2 py-3 lg:grid-cols-4">
-        <div className="border-b border-cyan-400/35 pb-3">
-          <div className="font-display text-4xl font-bold leading-none tracking-tight text-white drop-shadow-[0_0_24px_rgba(34,211,238,0.2)] xl:text-5xl">
+      {/* KPIs principales */}
+      <section className="grid grid-cols-2 gap-4 px-1 py-2 lg:grid-cols-4">
+        <div className="border-b border-[#1F1F23] pb-3">
+          <div className="font-display tabular-nums text-4xl font-semibold leading-none tracking-tight text-[#FAFAFA] xl:text-5xl">
             {stats ? formatMinutes(stats.totalPlayTimeMinutes) : "—"}
           </div>
-          <div className="mt-2 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-300">
-            <Clock className="h-3 w-3" />
-            Tiempo total jugado
-          </div>
+          <div className="mt-2 text-xs text-[#71717A]">Tiempo total</div>
         </div>
 
-        <div className="border-b border-violet-400/35 pb-3">
-          <div className="font-display text-4xl font-bold leading-none tracking-tight text-white xl:text-5xl">
+        <div className="border-b border-[#1F1F23] pb-3">
+          <div className="font-display tabular-nums text-4xl font-semibold leading-none tracking-tight text-[#FAFAFA] xl:text-5xl">
             {stats ? stats.totalSessions : "—"}
           </div>
-          <div className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-violet-300">
-            Sesiones totales
-          </div>
+          <div className="mt-2 text-xs text-[#71717A]">Sesiones</div>
         </div>
 
-        <div className="border-b border-teal-400/35 pb-3">
-          <div className="font-display text-4xl font-bold leading-none tracking-tight text-cyan-300 drop-shadow-[0_0_24px_rgba(34,211,238,0.25)] xl:text-5xl">
+        <div className="border-b border-[#1F1F23] pb-3">
+          <div className="font-display tabular-nums text-4xl font-semibold leading-none tracking-tight text-[#FAFAFA] xl:text-5xl">
             {stats ? formatMinutes(stats.last7DaysMinutes) : "—"}
           </div>
-          <div className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-300">
+          <div className="tabular-nums mt-2 text-xs text-[#71717A]">
             Últimos 7 días{stats ? ` · ${stats.last7DaysSessions} ses.` : ""}
           </div>
         </div>
 
-        <div className="border-b border-pink-400/35 pb-3">
-          <div className="font-display text-3xl font-bold leading-none tracking-tight text-white xl:text-4xl">
+        <div className="border-b border-[#1F1F23] pb-3">
+          <div className="font-display text-3xl font-semibold leading-none tracking-tight text-[#FAFAFA] xl:text-4xl">
             {stats ? formatIsoShort(stats.lastPlayedDate) : "—"}
           </div>
-          <div className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-pink-300">
-            Última partida · desde {stats ? formatIsoShort(stats.firstLaunchDate) : "—"}
+          <div className="mt-2 text-xs text-[#71717A]">
+            Última partida{stats?.firstLaunchDate ? ` · desde ${formatIsoShort(stats.firstLaunchDate)}` : ""}
           </div>
         </div>
       </section>
 
-      {/* Gráfica 7 días + Top versiones */}
+      {/* Gráfica 7 días + Top instancias */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="galaxy-glass hud-edge-cyan flex flex-col rounded-2xl p-5 lg:col-span-7">
+        <div className="flex flex-col rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-base font-bold text-white">Actividad de los últimos 7 días</h2>
-              <p className="text-[11px] text-slate-400">
-                Minutos jugados y número de sesiones registrados al cerrar Minecraft
-              </p>
-            </div>
-            <span className="rounded-md border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-1 text-[10px] text-cyan-100">
-              {stats ? `${stats.last7DaysMinutes} min / ${stats.last7DaysSessions} ses.` : "—"}
+            <h2 className="text-sm font-medium text-[#FAFAFA]">Últimos 7 días</h2>
+            <span className="tabular-nums text-[11px] text-[#71717A]">
+              {stats ? `${stats.last7DaysMinutes} min · ${stats.last7DaysSessions} sesiones` : "—"}
             </span>
           </div>
 
@@ -354,25 +331,23 @@ export const StatsView: React.FC = () => {
               return (
                 <div
                   key={day.dateKey}
-                  className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                  className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
                   title={`${day.dateKey}: ${day.minutes} min (${day.sessions} sesiones)`}
                 >
-                  <span className="font-mono text-[10px] text-slate-300">
+                  <span className="tabular-nums text-[10px] text-[#A1A1AA]">
                     {day.minutes > 0 ? `${day.minutes}m` : ""}
                   </span>
-                  <div className="flex w-full flex-1 items-end">
+                  <div className="flex w-full flex-1 items-end justify-center">
                     <div
-                      className={`w-full rounded-t-lg border transition-all ${
-                        day.minutes > 0
-                          ? "border-cyan-300/40 bg-gradient-to-t from-sky-700/80 via-cyan-500/85 to-teal-300/90 shadow-[0_0_16px_rgba(34,211,238,0.26)]"
-                          : "border-white/5 bg-white/8"
+                      className={`w-full max-w-[52px] rounded-t-[5px] transition-all ${
+                        day.minutes > 0 ? "bg-[#FAFAFA]" : "bg-[#1F1F23]"
                       }`}
                       style={{ height: `${pct}%` }}
                     />
                   </div>
                   <div className="text-center leading-tight">
-                    <div className="font-mono text-[10px] text-slate-200">{day.label}</div>
-                    <div className="text-[9px] text-slate-500">{day.sessions} ses.</div>
+                    <div className="text-[10px] text-[#A1A1AA]">{day.label}</div>
+                    <div className="tabular-nums text-[9px] text-[#71717A]">{day.sessions}</div>
                   </div>
                 </div>
               );
@@ -380,11 +355,8 @@ export const StatsView: React.FC = () => {
           </div>
         </div>
 
-        <div className="galaxy-glass flex flex-col rounded-3xl p-5 lg:col-span-5">
-          <h2 className="text-base font-bold text-white">Instancias más jugadas</h2>
-          <p className="mb-3 text-[11px] text-slate-400">
-            Acumulado histórico leído de <code>stats.json</code>
-          </p>
+        <div className="flex flex-col rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-5">
+          <h2 className="mb-3 text-sm font-medium text-[#FAFAFA]">Instancias más jugadas</h2>
 
           <div className="flex flex-1 flex-col gap-2">
             {stats && stats.topVersions.length > 0 ? (
@@ -392,16 +364,16 @@ export const StatsView: React.FC = () => {
                 const maxVer = Math.max(1, stats.topVersions[0].playTimeMinutes);
                 const wPct = Math.max(4, (ver.playTimeMinutes / maxVer) * 100);
                 return (
-                  <div key={ver.name} className="rounded-xl border border-white/8 bg-black/25 px-3 py-2">
+                  <div key={ver.name} className="rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="truncate text-[13px] font-medium text-white">{ver.name}</span>
-                      <span className="shrink-0 font-mono text-[11px] text-violet-200">
-                        {formatMinutes(ver.playTimeMinutes)} · {ver.sessions} ses.
+                      <span className="truncate font-medium text-[#FAFAFA]">{ver.name}</span>
+                      <span className="tabular-nums shrink-0 text-[11px] text-[#A1A1AA]">
+                        {formatMinutes(ver.playTimeMinutes)} · {ver.sessions}
                       </span>
                     </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                    <div className="mt-2 h-1 overflow-hidden rounded-full bg-[#1F1F23]">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-violet-500 to-sky-400"
+                        className="h-full rounded-full bg-[#FAFAFA]"
                         style={{ width: `${wPct}%` }}
                       />
                     </div>
@@ -409,24 +381,22 @@ export const StatsView: React.FC = () => {
                 );
               })
             ) : (
-              <div className="flex flex-1 items-center justify-center rounded-xl border border-white/10 bg-black/20 p-4 text-xs text-slate-400">
-                Aún sin vuelos registrados.
+              <div className="flex flex-1 items-center justify-center rounded-[8px] border border-dashed border-[#27272A] bg-[#09090B] p-4 text-xs text-[#71717A]">
+                Aún no hay partidas registradas.
               </div>
             )}
           </div>
         </div>
       </section>
 
-      {/* Historial de sesiones (stats.history) + Analizador de espacio en disco */}
+      {/* Historial + Espacio en disco */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="galaxy-glass flex flex-col rounded-3xl p-5 lg:col-span-6">
+        <div className="flex flex-col rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-6">
           <div className="mb-3 flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-base font-bold text-white">Historial de sesiones</h2>
-              <p className="text-[11px] text-slate-400">
-                Últimas {stats?.recentSessions.length ?? 0} partidas guardadas en <code>stats.history</code>
-              </p>
-            </div>
+            <h2 className="text-sm font-medium text-[#FAFAFA]">Historial reciente</h2>
+            <span className="tabular-nums text-[11px] text-[#71717A]">
+              {stats?.recentSessions.length ?? 0} partidas
+            </span>
           </div>
 
           <div className="galaxy-scrollbar max-h-60 flex-1 space-y-1.5 overflow-y-auto pr-1 text-xs">
@@ -439,34 +409,32 @@ export const StatsView: React.FC = () => {
                 return (
                   <div
                     key={`${ses.startTime}-${ses.version}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/25 px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2"
                   >
                     <div className="min-w-0">
-                      <div className="truncate font-semibold text-white">{ses.version || "Vanilla"}</div>
-                      <div className="text-[10px] text-slate-400">{ses.date}</div>
+                      <div className="truncate font-medium text-[#FAFAFA]">{ses.version || "Vanilla"}</div>
+                      <div className="tabular-nums text-[10px] text-[#71717A]">{ses.date}</div>
                     </div>
-                    <span className="shrink-0 rounded-md bg-violet-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-violet-200">
+                    <span className="tabular-nums shrink-0 rounded-[5px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-[#E4E4E7]">
                       {durText}
                     </span>
                   </div>
                 );
               })
             ) : (
-              <div className="rounded-lg border border-white/10 bg-black/20 p-4 text-center text-slate-400">
-                Sin registros de vuelo recientes.
+              <div className="rounded-[8px] border border-dashed border-[#27272A] bg-[#09090B] p-4 text-center text-[#71717A]">
+                Sin partidas recientes.
               </div>
             )}
           </div>
         </div>
 
-        <div className="galaxy-glass flex flex-col rounded-3xl p-5 lg:col-span-6">
+        <div className="flex flex-col rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-6">
           <div className="mb-3 flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-base font-bold text-white">Espacio en disco por instancia</h2>
-              <p className="text-[11px] text-slate-400">
-                Total: {formatBytes(diskUsage.reduce((acc, i) => acc + i.totalBytes, 0))} · Mundos / Mods / Otros
-              </p>
-            </div>
+            <h2 className="text-sm font-medium text-[#FAFAFA]">Espacio en disco</h2>
+            <span className="tabular-nums text-[11px] text-[#71717A]">
+              {formatBytes(diskUsage.reduce((acc, i) => acc + i.totalBytes, 0))}
+            </span>
           </div>
 
           <div className="galaxy-scrollbar max-h-60 flex-1 space-y-2 overflow-y-auto pr-1 text-xs">
@@ -476,50 +444,50 @@ export const StatsView: React.FC = () => {
                 return diskUsage.map((item) => {
                   const pct = Math.max(2, (item.totalBytes / maxDisk) * 100);
                   return (
-                    <div key={item.folderName} className="rounded-xl border border-white/8 bg-black/25 px-3 py-2">
+                    <div key={item.folderName} className="rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-semibold text-white">{item.name}</span>
-                        <span className="shrink-0 font-mono text-[11px] text-sky-200">
+                        <span className="truncate font-medium text-[#FAFAFA]">{item.name}</span>
+                        <span className="tabular-nums shrink-0 text-[11px] text-[#A1A1AA]">
                           {formatBytes(item.totalBytes)}
                         </span>
                       </div>
-                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+                      <div className="mt-2 h-1 overflow-hidden rounded-full bg-[#1F1F23]">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-500"
+                          className="h-full rounded-full bg-[#FAFAFA]"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-3 text-[10px] text-slate-400">
-                        <span>Mundos: {formatBytes(item.savesBytes)}</span>
-                        <span>Mods: {formatBytes(item.modsBytes)}</span>
-                        <span>Otros: {formatBytes(item.otherBytes)}</span>
+                      <div className="tabular-nums mt-1.5 flex flex-wrap gap-3 text-[10px] text-[#71717A]">
+                        <span>Mundos {formatBytes(item.savesBytes)}</span>
+                        <span>Mods {formatBytes(item.modsBytes)}</span>
+                        <span>Otros {formatBytes(item.otherBytes)}</span>
                       </div>
                     </div>
                   );
                 });
               })()
             ) : (
-              <div className="rounded-xl border border-white/10 bg-black/20 p-4 text-center text-slate-400">
-                No se encontraron instancias para analizar.
+              <div className="rounded-[8px] border border-dashed border-[#27272A] bg-[#09090B] p-4 text-center text-[#71717A]">
+                Sin instancias para analizar.
               </div>
             )}
           </div>
         </div>
       </section>
 
-      {/* Modal de confirmación Reiniciar estadísticas */}
+      {/* Modal confirmar reinicio */}
       {confirmResetOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#04050d]/82 p-4">
-          <div className="galaxy-glass-strong w-full max-w-md space-y-4 rounded-3xl border border-rose-400/35 p-5 shadow-2xl">
-            <h2 className="text-base font-bold text-white">¿Reiniciar todas las estadísticas?</h2>
-            <p className="text-xs leading-relaxed text-slate-300">
-              Se pondrán en cero el tiempo total jugado, las sesiones, el historial y los datos por instancia en <code>stats.json</code>. Esta acción no se puede deshacer.
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/82 p-4">
+          <div className="w-full max-w-md space-y-4 rounded-[10px] border border-[#2E2E34] bg-[#111113] p-5 shadow-2xl">
+            <h2 className="text-base font-semibold text-[#FAFAFA]">¿Reiniciar estadísticas?</h2>
+            <p className="text-xs leading-relaxed text-[#A1A1AA]">
+              Se borrarán el tiempo total jugado, las sesiones y el historial local. Esta acción no se puede deshacer.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmResetOpen(false)}
-                className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs text-slate-200 hover:bg-white/15"
+                className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs font-medium"
               >
                 Cancelar
               </button>
@@ -527,74 +495,68 @@ export const StatsView: React.FC = () => {
                 type="button"
                 disabled={resetBusy}
                 onClick={() => void handleConfirmResetStats()}
-                className="cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                className="cursor-pointer rounded-[8px] bg-[#EF4444] px-4 py-2 text-xs font-semibold text-[#FAFAFA] hover:opacity-90 disabled:opacity-50"
               >
-                {resetBusy ? "Reiniciando..." : "Sí, reiniciar"}
+                {resetBusy ? "Reiniciando..." : "Reiniciar"}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal del Limpiador */}
+      {/* Modal Limpiador */}
       {cleanerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#04050d]/82 p-4">
-          <div className="galaxy-glass flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/82 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#1F1F23] px-5 py-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-500/20">
-                  <HardDrive className="h-4 w-4 text-amber-200" />
-                </div>
+                <HardDrive className="h-4 w-4 text-[#A1A1AA]" />
                 <div>
-                  <h2 className="text-base font-bold text-white">Limpiador seguro del sandbox</h2>
-                  <p className="text-[11px] text-slate-400">
-                    Vista previa de <code>cache/</code>, <code>.cache/</code> y temporales antes de borrar
+                  <h2 className="text-sm font-semibold text-[#FAFAFA]">Limpiador</h2>
+                  <p className="text-[11px] text-[#71717A]">
+                    Vista previa de cachés y temporales antes de borrar
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setCleanerOpen(false)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5 text-xs">
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/12 px-3 py-2 text-emerald-100">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" />
-                <span>
-                  Protegidos siempre: <code>saves/</code>, <code>mods/</code>, <code>config/</code> (el limpiador nunca toca esas carpetas).
-                </span>
+              <div className="flex items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2 text-[#A1A1AA]">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[#22C55E]" />
+                <span>Tus mundos, mods y configuraciones están protegidos y nunca se tocan.</span>
               </div>
 
               {cleanerError && (
-                <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-2 text-rose-100">
+                <div className="rounded-[8px] border border-[#EF4444]/40 bg-[#18181B] px-3 py-2 text-[#FCA5A5]">
                   {cleanerError}
                 </div>
               )}
 
               {cleanerResult && (
-                <div className="rounded-xl border border-sky-400/35 bg-sky-500/15 px-3 py-2 text-sky-100">
-                  Limpieza completada: <strong>{cleanerResult.deletedFiles}</strong> archivos borrados (
-                  <strong>{formatBytes(cleanerResult.freedBytes)}</strong> liberados).
-                  {cleanerResult.rejectedPaths.length > 0 &&
-                    ` Rechazados por seguridad: ${cleanerResult.rejectedPaths.length}.`}
+                <div className="rounded-[8px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-[#FAFAFA]">
+                  Limpieza completada: <strong className="tabular-nums">{cleanerResult.deletedFiles}</strong> archivos borrados (
+                  <strong className="tabular-nums">{formatBytes(cleanerResult.freedBytes)}</strong> liberados).
                 </div>
               )}
 
               {cleanerBusy && !cleanerPreview ? (
-                <div className="py-8 text-center text-slate-400">Escaneando sandbox...</div>
+                <div className="py-8 text-center text-[#71717A]">Analizando archivos...</div>
               ) : cleanerPreview && cleanerPreview.totalFiles === 0 ? (
-                <div className="rounded-xl border border-white/10 bg-black/25 py-8 text-center text-slate-300">
-                  No hay archivos de caché ni temporales para limpiar en el sandbox.
+                <div className="rounded-[8px] border border-dashed border-[#27272A] bg-[#09090B] py-8 text-center text-[#71717A]">
+                  No hay archivos temporales ni caché para limpiar.
                 </div>
               ) : cleanerPreview ? (
                 <>
-                  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5">
-                    <span className="text-slate-300">Total a liberar</span>
-                    <span className="font-mono text-sm font-bold text-amber-200">
+                  <div className="flex items-center justify-between rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3.5 py-2.5">
+                    <span className="text-[#A1A1AA]">Total a liberar</span>
+                    <span className="tabular-nums text-sm font-semibold text-[#FAFAFA]">
                       {cleanerPreview.totalFiles} archivos · {formatBytes(cleanerPreview.totalBytes)}
                     </span>
                   </div>
@@ -603,25 +565,25 @@ export const StatsView: React.FC = () => {
                     {cleanerPreview.byScope.map((g) => (
                       <div
                         key={g.scope}
-                        className="flex items-center justify-between rounded-lg border border-white/8 bg-white/5 px-3 py-1.5"
+                        className="flex items-center justify-between rounded-[7px] border border-[#1F1F23] bg-[#09090B] px-3 py-1.5"
                       >
-                        <span className="font-medium text-white">{g.scope}</span>
-                        <span className="font-mono text-[11px] text-slate-300">
+                        <span className="font-medium text-[#FAFAFA]">{g.scope}</span>
+                        <span className="tabular-nums text-[11px] text-[#A1A1AA]">
                           {g.fileCount} arch. · {formatBytes(g.sizeBytes)}
                         </span>
                       </div>
                     ))}
                   </div>
 
-                  <div className="space-y-1 rounded-xl border border-white/10 bg-black/35 p-2.5 font-mono text-[10px] text-slate-300">
+                  <div className="space-y-1 rounded-[8px] border border-[#1F1F23] bg-[#09090B] p-2.5 font-mono text-[10px] text-[#A1A1AA]">
                     {cleanerPreview.items.slice(0, 60).map((item) => (
                       <div key={item.relPath} className="flex items-center justify-between gap-2">
                         <span className="truncate">{item.relPath}</span>
-                        <span className="shrink-0 text-slate-400">{formatBytes(item.sizeBytes)}</span>
+                        <span className="tabular-nums shrink-0 text-[#71717A]">{formatBytes(item.sizeBytes)}</span>
                       </div>
                     ))}
                     {cleanerPreview.items.length > 60 && (
-                      <div className="pt-1 text-slate-500">
+                      <div className="pt-1 text-[#71717A]">
                         … y {cleanerPreview.items.length - 60} archivos más.
                       </div>
                     )}
@@ -630,11 +592,11 @@ export const StatsView: React.FC = () => {
               ) : null}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-white/10 px-5 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-[#1F1F23] px-5 py-3">
               <button
                 type="button"
                 onClick={() => setCleanerOpen(false)}
-                className="cursor-pointer rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-medium text-white hover:bg-white/15"
+                className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs font-medium"
               >
                 Cerrar
               </button>
@@ -642,10 +604,10 @@ export const StatsView: React.FC = () => {
                 type="button"
                 disabled={cleanerBusy || !cleanerPreview || cleanerPreview.totalFiles === 0}
                 onClick={() => void handleConfirmCleanup()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                {cleanerBusy ? "Limpiando..." : "Confirmar limpieza"}
+                {cleanerBusy ? "Limpiando..." : "Limpiar"}
               </button>
             </div>
           </div>
