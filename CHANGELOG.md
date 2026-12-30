@@ -1,5 +1,13 @@
 # Changelog — Nebula Launcher (Rust)
 
+## v0.1.4 — 2026-12-30
+
+- **Taller de mods por instancia** con switches en vivo confirmados, estados pendientes y **Nebula Client** (Fabric opt-in para Minecraft Java 1.21.11 / 26.x).
+- **Selector de instancia o versión MC al entrar a un servidor** desde la vista **Servidores** (permite elegir cualquier instancia compatible o versión Vanilla instalada antes de lanzar).
+- **Soporte Linux** (Secret Service, runtimes nativos, `.AppImage` y `.deb` publicados junto a Windows en GitHub Releases con `latest.json` dual-platform).
+- Pulido adicional en vistas Obsidiana, navegación con teclado (`Escape` y flechas en menús portal), feedback y safeguards de instancias.
+- Retirados los avisos de SignPath y actualizada la nota de **Windows SmartScreen** con verificación **SHA-256** (`SHA256SUMS.txt`).
+
 ## v0.1.3 — 2026-12-29
 
 - Instalador personalizado **NebulaSetup.exe** (Win32 + GDI+, estética Obsidiana, pantalla de bienvenida con términos y selector de carpeta, verificación de firma **Ed25519** e instalación silenciosa `/S`).
