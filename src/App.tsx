@@ -5,19 +5,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelDownload,
   consumePendingAutoLaunch,
+  consumePendingEmailVerified,
   downloadAdoptiumJava,
   getAppBootstrap,
   getVersionPanoramas,
   launchGame,
-  loadLocalSkin,
   listenAuthProgress,
   listenAutoLaunchInstance,
   listenCloseRequestedAsk,
+  listenEmailVerified,
   listenGameCrash,
   listenGameLog,
   listenGameState,
   listenJavaDownloadProgress,
   listenLaunchProgress,
+  loadLocalSkin,
   performCloseAction,
   selectActiveAccount,
   stopGame,
@@ -410,6 +412,15 @@ export function App() {
         setClosePromptRemember(false);
         setClosePromptOpen(true);
       });
+      const u9 = await listenEmailVerified(() => {
+        if (disposed) return;
+        notify({ ok: true, text: "Correo verificado. Ya puedes iniciar sesión." });
+      });
+      void consumePendingEmailVerified().then((pending) => {
+        if (!disposed && pending) {
+          notify({ ok: true, text: "Correo verificado. Ya puedes iniciar sesión." });
+        }
+      });
 
       if (disposed) {
         u1();
@@ -420,8 +431,9 @@ export function App() {
         u6();
         u7();
         u8();
+        u9();
       } else {
-        unlisteners.push(u1, u2, u3, u4, u5, u6, u7, u8);
+        unlisteners.push(u1, u2, u3, u4, u5, u6, u7, u8, u9);
       }
     };
 

@@ -296,7 +296,7 @@ pub async fn start_microsoft_pkce_login(
             eprintln!("[auth] Tiempo de espera agotado (180s) esperando callback en puerto {port}.");
             return Err("Tiempo de espera agotado (3 min) esperando respuesta de Microsoft en el navegador.".to_string());
         }
-        res = wait_for_loopback_code(&v4_listener, v6_listener.as_ref(), &expected_state) => {
+        res = wait_for_loopback_code(&v4_listener, v6_listener.as_ref(), &expected_state, Some(app)) => {
             res?
         }
     };
@@ -405,6 +405,12 @@ fn render_oauth_callback_html(success: bool, cancelled: bool) -> String {
         M88 96L75 103.5L37 81.5L37 48.5L48 55L48 73.5L88 96Z\
         M64 52Q66 62 76 64Q66 66 64 76Q62 66 52 64Q62 62 64 52Z'/></svg>";
 
+    let auto_close_script = if success {
+        "<script>setTimeout(function(){try{window.close();}catch(_){}},900);</script>"
+    } else {
+        ""
+    };
+
     format!(
         "<!doctype html><html lang='es'><head><meta charset='utf-8'>\
         <meta name='viewport' content='width=device-width,initial-scale=1'>\
@@ -412,6 +418,7 @@ fn render_oauth_callback_html(success: bool, cancelled: bool) -> String {
         <meta name='color-scheme' content='dark'>\
         <title>Nebula Launcher</title>\
         <script>if(window.history&&window.history.replaceState){{window.history.replaceState(null,'',window.location.pathname||'/');}}</script>\
+        {auto_close_script}\
         <style>\
         *{{box-sizing:border-box}}\
         html,body{{margin:0;padding:0;min-height:100vh;background:#09090B;color:#FAFAFA;font-family:Inter,'Segoe UI',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}}\
@@ -438,6 +445,7 @@ async fn wait_for_loopback_code(
     v4_listener: &TcpListener,
     v6_listener: Option<&TcpListener>,
     expected_state: &str,
+    focus_app: Option<&AppHandle>,
 ) -> Result<String, String> {
     loop {
         let (mut socket, peer) = accept_any_loopback(v4_listener, v6_listener).await?;
@@ -490,6 +498,11 @@ async fn wait_for_loopback_code(
         }
 
         let parse_res = parse_oauth_callback_request(&raw_req, expected_state);
+        if parse_res.is_ok() {
+            if let Some(app) = focus_app {
+                crate::focus_main_window(app);
+            }
+        }
         let (status_line, html) = match &parse_res {
             Ok(_) => ("HTTP/1.1 200 OK", render_oauth_callback_html(true, false)),
             Err(err) => {
@@ -1263,7 +1276,7 @@ mod tests {
     #[test]
     fn oauth_callback_html_uses_obsidiana_palette_and_strips_query_without_reflecting_secrets() {
         let ok_html = render_oauth_callback_html(true, false);
-        for expected in ["#09090B", "#111113", "#1F1F23", "#FAFAFA", "#A1A1AA", "history.replaceState", "<svg", "Autenticaci&oacute;n completada"] {
+        for expected in ["#09090B", "#111113", "#1F1F23", "#FAFAFA", "#A1A1AA", "history.replaceState", "window.close()", "<svg", "Autenticaci&oacute;n completada"] {
             assert!(ok_html.contains(expected), "missing {expected} in success HTML");
         }
         for forbidden in ["gradient", "c4b5fd", "a78bfa", "050611", "http://", "https://", "code=", "state=", "token"] {
@@ -1301,7 +1314,7 @@ mod tests {
     async fn loopback_ignores_empty_and_stray_requests_then_accepts_ipv4_and_ipv6() {
         let (v4, v6, port) = bind_loopback_listeners().await.unwrap();
         let server_v4 = tokio::spawn(async move {
-            wait_for_loopback_code(&v4, v6.as_ref(), "st_v4").await
+            wait_for_loopback_code(&v4, v6.as_ref(), "st_v4", None).await
         });
 
         // 1. Preconnect vacío (EOF inmediato)
@@ -1339,7 +1352,7 @@ mod tests {
         let (v4_b, v6_b, port_b) = bind_loopback_listeners().await.unwrap();
         if v6_b.is_some() {
             let server_v6 = tokio::spawn(async move {
-                wait_for_loopback_code(&v4_b, v6_b.as_ref(), "st_v6").await
+                wait_for_loopback_code(&v4_b, v6_b.as_ref(), "st_v6", None).await
             });
             let mut s6 = tokio::net::TcpStream::connect(("::1", port_b))
                 .await

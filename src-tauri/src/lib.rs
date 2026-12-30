@@ -18,14 +18,63 @@ use tokio::sync::Mutex;
 
 pub struct AppExitFlag(pub AtomicBool);
 
+pub struct PendingEmailVerified(pub AtomicBool);
+
 #[derive(Default)]
 pub struct PendingAutoLaunch(pub Mutex<Option<String>>);
 
-fn focus_main_window(app: &AppHandle) {
+pub fn is_valid_email_verified_deep_link(raw: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(raw.trim()) else {
+        return false;
+    };
+    if parsed.scheme() != "nebula"
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.port().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return false;
+    }
+    matches!(
+        (parsed.host_str(), parsed.path()),
+        (Some("verified"), "" | "/") | (Some("auth"), "/verified" | "/verified/")
+    )
+}
+
+pub fn focus_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
-        let _ = window.set_focus();
+        #[cfg(windows)]
+        {
+            let _ = window.set_always_on_top(true);
+            let _ = window.set_focus();
+            let _ = window.set_always_on_top(false);
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = window.set_focus();
+        }
+    }
+}
+
+fn handle_email_verified_deep_links(
+    app: &AppHandle,
+    urls: &[url::Url],
+    queue_if_startup: bool,
+) {
+    if urls
+        .iter()
+        .any(|u| is_valid_email_verified_deep_link(u.as_str()))
+    {
+        focus_main_window(app);
+        if queue_if_startup {
+            app.state::<PendingEmailVerified>()
+                .0
+                .store(true, Ordering::SeqCst);
+        }
+        let _ = app.emit("nebula://email-verified", ());
     }
 }
 
@@ -39,17 +88,19 @@ pub fn run() {
     let initial_auto_launch = parse_launch_instance_arg(&startup_args).ok().flatten();
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             focus_main_window(app);
             if let Ok(Some(folder)) = parse_launch_instance_arg(&argv) {
                 emit_auto_launch(app, folder);
             }
         }))
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
         .manage(LauncherState::default())
         .manage(AuthFlowState::default())
         .manage(AppExitFlag(AtomicBool::new(false)))
+        .manage(PendingEmailVerified(AtomicBool::new(false)))
         .manage(PendingAutoLaunch(Mutex::new(initial_auto_launch)))
         .on_window_event(|window, event| {
             if window.label() != "main" {
@@ -84,8 +135,21 @@ pub fn run() {
         })
         .setup(|app| {
             #[cfg(desktop)]
-            app.handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())?;
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+                if let Err(err) = app.deep_link().register_all() {
+                    eprintln!("[deep-link] Aviso: no se pudo registrar el esquema nebula://: {err}");
+                }
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    handle_email_verified_deep_links(app.handle(), &urls, true);
+                }
+                let dl_handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    handle_email_verified_deep_links(&dl_handle, &event.urls(), false);
+                });
+            }
             let mc_dir = resolve_sandbox_mc_dir();
             let data_dir = resolve_launcher_data_dir(&mc_dir);
             let cfg = load_launcher_config(&data_dir);
@@ -224,6 +288,7 @@ pub fn run() {
             commands::execute_cleanup_cmd,
             commands::get_social_snapshot_cmd,
             commands::consume_pending_auto_launch_cmd,
+            commands::consume_pending_email_verified_cmd,
             commands::check_for_updates_cmd,
             commands::nebula_signup_cmd,
             commands::nebula_login_cmd,
@@ -245,4 +310,37 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Nebula Launcher");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_valid_email_verified_deep_link;
+
+    #[test]
+    fn deep_link_validator_accepts_only_verified_nebula_urls() {
+        assert!(is_valid_email_verified_deep_link("nebula://verified"));
+        assert!(is_valid_email_verified_deep_link("nebula://verified/"));
+        assert!(is_valid_email_verified_deep_link("nebula://auth/verified"));
+        assert!(is_valid_email_verified_deep_link("nebula://auth/verified/"));
+        assert!(is_valid_email_verified_deep_link("NEBULA://verified"));
+
+        for invalid in [
+            "https://nebuladevstudios.com/verified.html",
+            "http://verified",
+            "javascript:alert(1)",
+            "nebula://evil",
+            "nebula://auth/other",
+            "nebula://verified/extra",
+            "nebula://verified?access_token=secret",
+            "nebula://verified#token=abc",
+            "nebula://user:pass@verified",
+            "nebula://verified:1234",
+            "",
+        ] {
+            assert!(
+                !is_valid_email_verified_deep_link(invalid),
+                "should reject invalid deep link: {invalid}"
+            );
+        }
+    }
 }

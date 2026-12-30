@@ -266,9 +266,7 @@
     (function () {
       "use strict";
 
-      // El launcher aún no registra un esquema deep-link (p. ej. nebula://).
-      // Cuando se registre, cambia null por la URI correspondiente (ej. "nebula://verified").
-      var LAUNCHER_SCHEME = null;
+      var LAUNCHER_SCHEME = "nebula://verified";
       var SITE_URL = "https://nebuladevstudios.com";
       var LANG_KEY = "nebula_lang";
 
@@ -281,8 +279,8 @@
           okCtaSite: "Ir a nebuladevstudios.com",
           okCtaLaunch: "Abrir Nebula Launcher",
           okHintNoScheme: "Puedes cerrar esta pestaña y regresar a la ventana de Nebula Launcher.",
-          okHintScheme: "Si el navegador pide confirmación o no se abre solo, pulsa el botón de arriba.",
-          okCountdown: "Abriendo Nebula Launcher en {s} s…",
+          okHintScheme: "Si el navegador pide confirmación o no se cierra solo, pulsa el botón o cierra esta pestaña.",
+          okCountdown: "Abriendo Nebula Launcher…",
           errTitle: "Enlace expirado o ya utilizado",
           errSub: "Por tu seguridad, este enlace ya no es válido. Vuelve a Nebula Launcher y solicita uno nuevo.",
           errCta: "Ir a nebuladevstudios.com",
@@ -298,8 +296,8 @@
           okCtaSite: "Go to nebuladevstudios.com",
           okCtaLaunch: "Open Nebula Launcher",
           okHintNoScheme: "You can close this tab and return to the Nebula Launcher window.",
-          okHintScheme: "If your browser asks for confirmation or doesn't open automatically, click the button above.",
-          okCountdown: "Opening Nebula Launcher in {s}s…",
+          okHintScheme: "If your browser asks for confirmation or doesn't close automatically, click the button or close this tab.",
+          okCountdown: "Opening Nebula Launcher…",
           errTitle: "Link expired or already used",
           errSub: "For your security, this link is no longer valid. Return to Nebula Launcher and request a new one.",
           errCta: "Go to nebuladevstudios.com",
@@ -425,22 +423,21 @@
 
       render();
 
-      // 4. Solo intenta abrir el launcher automáticamente si existe esquema registrado y no hubo error.
+      // 4. Solo intenta abrir el launcher y cerrar la pestaña si no hubo error.
       if (!hasError && LAUNCHER_SCHEME) {
-        var tick = window.setInterval(function () {
-          remainingSec = Math.max(0, remainingSec - 1);
-          render();
-          if (remainingSec === 0) window.clearInterval(tick);
-        }, 750);
         timerId = window.setTimeout(function () {
-          window.clearInterval(tick);
           remainingSec = 0;
           render();
           window.location.href = LAUNCHER_SCHEME;
+        }, 600);
+        var closeTimerId = window.setTimeout(function () {
+          try {
+            window.close();
+          } catch (_) {}
         }, 1500);
         elCta.addEventListener("click", function () {
           if (timerId !== null) window.clearTimeout(timerId);
-          window.clearInterval(tick);
+          window.clearTimeout(closeTimerId);
           remainingSec = 0;
           render();
         });

@@ -1103,6 +1103,16 @@ export async function consumePendingAutoLaunch(): Promise<string | null> {
   return invoke<string | null>("consume_pending_auto_launch_cmd");
 }
 
+export async function consumePendingEmailVerified(): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  return invoke<boolean>("consume_pending_email_verified_cmd");
+}
+
+export async function listenEmailVerified(handler: () => void): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen("nebula://email-verified", () => handler());
+}
+
 export async function listenAutoLaunchInstance(
   handler: (payload: AutoLaunchInstanceEvent) => void
 ): Promise<UnlistenFn> {
