@@ -93,10 +93,11 @@ export const FloatingMenu: React.FC<FloatingMenuProps> = ({
       }
     };
     window.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
+    // Capture before the portal stops key events from reaching the parent card.
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open, anchorEl, onClose]);
 
