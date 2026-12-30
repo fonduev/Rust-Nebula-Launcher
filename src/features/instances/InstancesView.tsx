@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { FloatingMenu } from "../../components/ui/FloatingMenu";
+import { ClientPanel } from "./ClientPanel";
 import { ModWorkshop } from "./ModWorkshop";
 import { WorldsOptionsModal } from "./WorldsOptionsModal";
 import {
@@ -107,7 +108,8 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [deleteTarget, setDeleteTarget] = useState<SandboxInstance | null>(null);
 
   const [managedInstance, setManagedInstance] = useState<SandboxInstance | null>(null);
-  const [manageTab, setManageTab] = useState<"mods" | "appearance">("mods");
+  const [manageTab, setManageTab] = useState<"mods" | "client" | "appearance">("mods");
+  const [catalogQuery, setCatalogQuery] = useState("");
   const [worldsInstance, setWorldsInstance] = useState<SandboxInstance | null>(null);
   const [editDescDraft, setEditDescDraft] = useState("");
   const [editBannerDraft, setEditBannerDraft] = useState("");
@@ -135,6 +137,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
 
   const openManageModal = (inst: SandboxInstance) => {
     setManagedInstance(inst);
+    setCatalogQuery("");
     setManageTab("mods");
     setShareResult(null);
     setEditDescDraft(inst.description ?? "");
@@ -983,10 +986,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 <p className="mt-1 truncate text-[11px] text-[#A1A1AA]">{managedInstance.name} · {managedInstance.loader} · {managedInstance.mcVersion}</p>
               </div>
               <div className="flex gap-1 rounded-[9px] border border-[#27272A] bg-[#09090B] p-0.5">
-                {(["mods", "appearance"] as const).map(id =>
-                  <button key={id} disabled={busyManage} aria-pressed={id === manageTab} onClick={() => setManageTab(id)}
+                {(["mods", "client", "appearance"] as const).map(id =>
+                  <button key={id} disabled={busyManage} aria-pressed={id === manageTab} onClick={() => {setCatalogQuery(""); setManageTab(id);}}
                     className="rounded-md px-3 py-1.5 font-medium text-[#A1A1AA] hover:text-[#FAFAFA] aria-pressed:bg-[#27272A] aria-pressed:text-[#FAFAFA]">
-                    {id === "mods" ? "Mods" : "Apariencia"}
+                    {id === "mods" ? "Mods" : id === "client" ? "Nebula Client" : "Apariencia"}
                   </button>)}
               </div>
               <div className="mx-1 h-5 w-px bg-[#27272A]" />
@@ -1016,8 +1019,12 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 <button aria-label="Ocultar código" onClick={() => setShareResult(null)}><X size={13} /></button>
               </div>
             )}
-            {manageTab === "mods" ?
-              <ModWorkshop key={managedInstance.folderName} instance={managedInstance}
+            {manageTab === "client" ?
+              <ClientPanel key={managedInstance.folderName} folder={managedInstance.folderName}
+                busy={busyManage} setBusy={setBusyManage} preparing={isPreparing}
+                findApi={() => { setCatalogQuery("Fabric API"); setManageTab("mods"); }} />
+              : manageTab === "mods" ?
+              <ModWorkshop initialQuery={catalogQuery} key={managedInstance.folderName} instance={managedInstance}
                 busy={busyManage} setBusy={setBusyManage} running={isGameRunning} preparing={isPreparing}
                 onCreate={() => { if (!busyManage) { setManagedInstance(null); setSubTab("versions"); } }} />
               : <div className="galaxy-scrollbar min-h-0 flex-1 overflow-y-auto p-5">

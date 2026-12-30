@@ -596,7 +596,7 @@ fn collect_zip_dir_recursive(base: &Path, dir: &Path, prefix: &str, out: &mut Ve
     for entry in rd.flatten() {
         let p = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
-        if name == ".nebula-pending-mods.json" || name == ".quarantine" || name == "saves" || name == "logs" || name == "crash-reports" {
+        if name == ".nebula-client" || name == ".nebula-pending-mods.json" || name == ".quarantine" || name == "saves" || name == "logs" || name == "crash-reports" {
             continue;
         }
         let rel = if prefix.is_empty() {

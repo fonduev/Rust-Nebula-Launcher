@@ -444,6 +444,36 @@ pub async fn redeem_share_code_cmd(code: String) -> Result<ModpackImportResult, 
 }
 
 #[tauri::command]
+pub async fn nebula_client_cmd(
+    state: State<'_, LauncherState>,
+    instance_folder: String,
+    action: String,
+    module: Option<String>,
+    enabled: Option<bool>,
+) -> Result<crate::core::live_client::ClientState, String> {
+    use crate::core::live_client;
+    let root = resolve_sandbox_mc_dir();
+    let runs = state.active_runs.lock().await;
+    let pid = runs
+        .values()
+        .find(|run| run.instance_folder == instance_folder)
+        .map(|run| run.pid);
+    match action.as_str() {
+        "status" => live_client::status(&root, &instance_folder, pid),
+        "install" if pid.is_none() => live_client::install(&root, &instance_folder),
+        "install" => Err("Cierra Minecraft para instalar el cliente.".into()),
+        "set" => live_client::set(
+            &root,
+            &instance_folder,
+            pid,
+            module.as_deref().ok_or("Falta un módulo.")?,
+            enabled.ok_or("Falta el estado.")?,
+        ),
+        _ => Err("Acción de cliente desconocida.".into()),
+    }
+}
+
+#[tauri::command]
 pub async fn import_instance_mod_cmd(request: tauri::ipc::Request<'_>) -> Result<InstalledModEntry, String> {
     use crate::core::workshop::{import_jar, MAX_JAR_BYTES};
     use base64::{engine::general_purpose::STANDARD, Engine};

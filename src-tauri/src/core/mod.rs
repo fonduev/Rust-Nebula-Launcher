@@ -9,6 +9,7 @@ pub mod gpu_perf;
 pub mod http;
 pub mod java;
 pub mod launcher;
+pub mod live_client;
 pub mod loaders;
 pub mod manifest;
 pub mod migration;

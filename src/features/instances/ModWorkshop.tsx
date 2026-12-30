@@ -27,9 +27,10 @@ interface Props {
   busy: boolean;
   setBusy: (value: boolean) => void;
   onCreate: () => void;
+  initialQuery?: string;
 }
 
-export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCreate }: Props) {
+export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCreate, initialQuery = "" }: Props) {
   const folder = instance.folderName;
   const [mods, setMods] = useState<Mod[]>([]);
   const [quarantine, setQuarantine] = useState<Mod[]>([]);
@@ -172,7 +173,7 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
         <div className="workshop-notice" role="status">
           <Clock3 size={14} />
           {preparing ? "Espera a que termine de iniciar Minecraft." : running
-            ? "Puedes cambiar los interruptores durante la partida. Los cambios de la instancia en uso se aplican al salir del juego."
+            ? "Los cambios de archivos se aplican al salir del juego. Para módulos en vivo, abre Nebula Client."
             : "Quedan cambios pendientes. Puedes cancelarlos con el interruptor antes del próximo inicio."}
           {pending > 0 && <button onClick={() => {setFilter("pending"); setQuery("");}}>{pending === 1 ? "1 pendiente" : pending + " pendientes"}</button>}
         </div>
@@ -281,7 +282,7 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
             </div>
           </div>
         </section>
-        <ModCatalog instance={instance} mods={mods} quarantine={quarantine} locked={locked}
+        <ModCatalog initialQuery={initialQuery} instance={instance} mods={mods} quarantine={quarantine} locked={locked}
           setBusy={setBusy} onCreate={onCreate} onInstalled={async () => {resetLocal(); await refresh();}} />
       </div>
     </div>

@@ -184,6 +184,7 @@ pub fn run() {
             commands::redeem_share_code_cmd,
             commands::list_instance_mods_cmd,
             commands::import_instance_mod_cmd,
+            commands::nebula_client_cmd,
             commands::toggle_instance_mod_cmd,
             commands::quarantine_instance_mod_cmd,
             commands::delete_instance_mod_cmd,

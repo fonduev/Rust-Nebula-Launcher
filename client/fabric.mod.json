@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "nebula_client",
+  "version": "0.1.0",
+  "name": "Nebula Client",
+  "description": "Live client modules controlled by the Nebula Launcher workshop.",
+  "environment": "client",
+  "license": "MIT",
+  "entrypoints": { "client": ["studio.nebula.client.NebulaClient::initialize"] },
+  "depends": { "fabricloader": ">=0.18.0", "minecraft": ">=1.21.11", "java": ">=21" },
+  "suggests": { "fabric-rendering-v1": "*" }
+}

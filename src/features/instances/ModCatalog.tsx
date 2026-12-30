@@ -25,12 +25,13 @@ interface Props {
   setBusy: (state: boolean) => void;
   onInstalled: () => Promise<void>;
   onCreate: () => void;
+  initialQuery?: string;
 }
 
-export function ModCatalog({ instance, mods, quarantine, locked, setBusy, onInstalled, onCreate }: Props) {
+export function ModCatalog({ instance, mods, quarantine, locked, setBusy, onInstalled, onCreate, initialQuery = "" }: Props) {
   const loader = instance.loader.trim().toLowerCase();
   const compatible = ["fabric", "quilt", "forge", "neoforge"].includes(loader);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [sort, setSort] = useState<ModrinthSearchRequest["index"]>("relevance");
   const [retry, setRetry] = useState(0);
   const [hits, setHits] = useState<ModrinthProjectSummary[]>([]);

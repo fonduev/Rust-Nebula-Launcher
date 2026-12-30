@@ -853,6 +853,19 @@ export async function redeemShareCode(code: string): Promise<ModpackImportResult
   return invoke<ModpackImportResult>("redeem_share_code_cmd", { code });
 }
 
+export interface ClientState {
+  installed: boolean;
+  disabled: boolean;
+  connected: boolean;
+  running: boolean;
+  hud: "ready" | "missing" | "unsupported" | "";
+  modules: { id: string; title: string; active: boolean | null; desired: boolean }[];
+}
+
+export function nebulaClient(instanceFolder: string, action: "status" | "install" | "set", module?: string, enabled?: boolean) {
+  return invoke<ClientState>("nebula_client_cmd", { instanceFolder, action, module: module ?? null, enabled: enabled ?? null });
+}
+
 export async function importInstanceMod(instanceFolder: string, file: File): Promise<InstalledModEntry> {
   if (file.size > 256 * 1024 * 1024) throw new Error("El mod supera los 256 MB.");
   const encode = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));

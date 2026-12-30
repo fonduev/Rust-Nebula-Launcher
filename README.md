@@ -25,7 +25,11 @@ Open **Instancias → Taller** on a Fabric, Forge, NeoForge or Quilt instance. F
 
 While Minecraft is running, a switch for the active instance records a pending change. Toggle it again to cancel. Nebula renames the files after that game process exits, or before the next launch if the launcher closed first. The current game keeps its loaded mods until restart. Pending changes and quarantine files are excluded from ZIP exports.
 
+**Nebula Client (beta)** adds live switches for FPS, coordinates, local time and opt-in mods on compatible Fabric instances. See [installation, supported versions and the module API](client/README.md).
+
 ## Development
+
+Install a JDK 17+ on PATH to build the bundled Fabric extension. CI uses JDK 21.
 
 ```bash
 npm install

@@ -26,6 +26,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -39,6 +43,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends build-essential curl wget file pkg-config \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev \
             libgtk-3-dev libdbus-1-dev dbus-x11 gnome-keyring libxdo-dev libfuse2 patchelf xdg-utils
+      - name: Test Nebula Client live switches
+        run: |
+          javac --release 17 -encoding UTF-8 -d client-test client/LiveModule.java client/Switchboard.java client/Test.java
+          java -cp client-test studio.nebula.client.Test
       - run: npm ci
       - run: npm run build
       - run: node scripts/check_i18n.js
