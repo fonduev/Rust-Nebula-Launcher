@@ -1,5 +1,6 @@
 use reqwest::{Certificate, Client};
 use sha1::{Digest, Sha1};
+use sha2::Sha512;
 use std::path::Path;
 use std::time::Duration;
 use tokio::fs;
@@ -41,6 +42,30 @@ pub fn compute_sha1_bytes(bytes: &[u8]) -> String {
     let mut hasher = Sha1::new();
     hasher.update(bytes);
     hex::encode(hasher.finalize())
+}
+
+pub fn compute_sha512_bytes(bytes: &[u8]) -> String {
+    let mut hasher = Sha512::new();
+    hasher.update(bytes);
+    hex::encode(hasher.finalize())
+}
+
+pub fn compute_sha512_file_sync(path: &Path) -> Result<String, String> {
+    use std::io::Read;
+    let mut file =
+        std::fs::File::open(path).map_err(|e| format!("Error abriendo {}: {e}", path.display()))?;
+    let mut hasher = Sha512::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let n = file
+            .read(&mut buf)
+            .map_err(|e| format!("Error leyendo {}: {e}", path.display()))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(hex::encode(hasher.finalize()))
 }
 
 pub fn compute_sha1_file_sync(path: &Path) -> Result<String, String> {
@@ -96,7 +121,20 @@ pub async fn download_verified_file(
     expected_sha1: Option<&str>,
     expected_size: Option<u64>,
 ) -> Result<(u64, bool), String> {
-    if let Some(existing_size) = file_matches_expected(dest, expected_sha1, expected_size).await {
+    download_verified_file_with_hashes(client, url, dest, expected_sha1, None, expected_size).await
+}
+
+pub async fn download_verified_file_with_hashes(
+    client: &Client,
+    url: &str,
+    dest: &Path,
+    expected_sha1: Option<&str>,
+    expected_sha512: Option<&str>,
+    expected_size: Option<u64>,
+) -> Result<(u64, bool), String> {
+    if let Some(existing_size) =
+        file_matches_expected_with_hashes(dest, expected_sha1, expected_sha512, expected_size).await
+    {
         return Ok((existing_size, false));
     }
 
@@ -110,7 +148,17 @@ pub async fn download_verified_file(
     let mut last_err = String::new();
 
     for attempt in 1..=3 {
-        match download_once(client, url, &tmp_path, dest, expected_sha1, expected_size).await {
+        match download_once(
+            client,
+            url,
+            &tmp_path,
+            dest,
+            expected_sha1,
+            expected_sha512,
+            expected_size,
+        )
+        .await
+        {
             Ok(bytes) => return Ok((bytes, true)),
             Err(err) => {
                 last_err = err;
@@ -127,12 +175,33 @@ pub async fn download_verified_file(
     ))
 }
 
+pub async fn file_matches_expected_with_hashes(
+    path: &Path,
+    expected_sha1: Option<&str>,
+    expected_sha512: Option<&str>,
+    expected_size: Option<u64>,
+) -> Option<u64> {
+    let size = file_matches_expected(path, expected_sha1, expected_size).await?;
+    if let Some(exp_sha512) = expected_sha512 {
+        let path_owned = path.to_path_buf();
+        let actual = tokio::task::spawn_blocking(move || compute_sha512_file_sync(&path_owned))
+            .await
+            .ok()?
+            .ok()?;
+        if !actual.eq_ignore_ascii_case(exp_sha512.trim()) {
+            return None;
+        }
+    }
+    Some(size)
+}
+
 async fn download_once(
     client: &Client,
     url: &str,
     tmp_path: &Path,
     dest: &Path,
     expected_sha1: Option<&str>,
+    expected_sha512: Option<&str>,
     expected_size: Option<u64>,
 ) -> Result<u64, String> {
     use futures_util::StreamExt;
@@ -152,12 +221,14 @@ async fn download_once(
         .map_err(|e| format!("No se pudo crear {}: {e}", tmp_path.display()))?;
 
     let mut hasher = Sha1::new();
+    let mut sha512_hasher = Sha512::new();
     let mut total_written: u64 = 0;
     let mut stream = response.bytes_stream();
 
     while let Some(chunk_res) = stream.next().await {
         let chunk = chunk_res.map_err(|e| format!("Error leyendo stream: {e}"))?;
         hasher.update(&chunk);
+        sha512_hasher.update(&chunk);
         total_written += chunk.len() as u64;
         file.write_all(&chunk)
             .await
@@ -182,6 +253,15 @@ async fn download_once(
         if !actual_sha1.eq_ignore_ascii_case(exp_sha1.trim()) {
             return Err(format!(
                 "SHA-1 inválido (esperado {exp_sha1}, obtenido {actual_sha1})"
+            ));
+        }
+    }
+
+    if let Some(exp_sha512) = expected_sha512 {
+        let actual_sha512 = hex::encode(sha512_hasher.finalize());
+        if !actual_sha512.eq_ignore_ascii_case(exp_sha512.trim()) {
+            return Err(format!(
+                "SHA-512 inválido (esperado {exp_sha512}, obtenido {actual_sha512})"
             ));
         }
     }

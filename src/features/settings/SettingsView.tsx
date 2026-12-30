@@ -605,7 +605,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="flex items-center gap-2.5">
               <KeyRound className="h-4 w-4 text-[#A1A1AA]" />
               <div>
-                <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Cuentas</h2>
+                <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
+                {isEn ? "Accounts" : "Cuentas"}
+              </h2>
                 <p className="text-[11px] text-[#71717A]">
                   {bootstrap.platform === "linux"
                     ? bootstrap.sessionStorageFallback
@@ -772,8 +774,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setForgetConfirmId(acc.id)}
-                          aria-label="Olvidar cuenta"
-                          title="Olvidar cuenta"
+                          aria-label={isEn ? "Forget account" : "Olvidar cuenta"}
+                          title={isEn ? "Forget account" : "Olvidar cuenta"}
                           className="obs-btn-secondary cursor-pointer p-1.5 hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -788,7 +790,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {/* Perfil Nebula activo */}
           <div className="mt-1 space-y-2.5 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-4 text-xs">
-            <div className="text-sm font-medium text-[#FAFAFA]">Perfil Nebula</div>
+            <div className="text-sm font-medium text-[#FAFAFA]">
+              {isEn ? "Nebula Profile" : "Perfil Nebula"}
+            </div>
             {nebulaAccount ? (
               <div className="space-y-2">
                 <div className="text-[11px] text-[#71717A]">
@@ -839,7 +843,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium"
               >
                 <Download className="h-3.5 w-3.5" />
-                Exportar perfil
+                {isEn ? "Export profile" : "Exportar perfil"}
               </button>
               {nebulaAccount && (
                 <button
@@ -850,7 +854,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className="obs-btn-secondary cursor-pointer px-3 py-1.5 text-[11px] font-medium hover:border-[#FAFAFA]/60"
                 >
-                  Eliminar cuenta Nebula
+                  {isEn ? "Delete Nebula account" : "Eliminar cuenta Nebula"}
                 </button>
               )}
             </div>
@@ -876,7 +880,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* Apariencia (selector de tema/wallpaper movido desde TopNav) */}
           <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
             <div className="border-b border-[#1F1F23] pb-3">
-              <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Apariencia</h2>
+              <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
+                {isEn ? "Appearance" : "Apariencia"}
+              </h2>
               <p className="text-[11px] text-[#71717A]">
                 Obsidiana es el tema mate predeterminado.
               </p>
@@ -930,7 +936,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setLaunchIntroOn(next);
                 setLaunchIntroEnabled(next);
               }}
-              label={<span className="text-left text-[#FAFAFA]">Animación de inicio</span>}
+              label={
+                <span className="text-left text-[#FAFAFA]">
+                  {isEn ? "Startup animation" : "Animación de inicio"}
+                </span>
+              }
               className="w-full rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2.5 text-xs"
             />
           </section>
@@ -1090,7 +1100,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex items-center gap-2.5">
                 <Gamepad2 className="h-4 w-4 text-[#A1A1AA]" />
                 <div>
-                  <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Preferencias</h2>
+                  <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
+                    {isEn ? "Preferences" : "Preferencias"}
+                  </h2>
                   <p className="text-[11px] text-[#71717A]">
                     Ajustes generales del juego y la ventana.
                   </p>
@@ -1720,7 +1732,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
             <div className="flex items-center gap-2.5">
               <Trash2 className="h-4 w-4 text-[#A1A1AA]" />
-              <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Limpieza y cachés</h2>
+              <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
+                {isEn ? "Cleanup & caches" : "Limpieza y cachés"}
+              </h2>
             </div>
             <span className="text-[11px] text-[#71717A]">
               Nunca toca mundos, opciones ni sesiones guardadas.

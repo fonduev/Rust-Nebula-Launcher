@@ -173,6 +173,8 @@ export interface ModrinthInstallResult {
   targetDir: string;
   bytes: number;
   downloaded: boolean;
+  dependenciesInstalled?: string[];
+  dependenciesSkipped?: string[];
 }
 
 export interface ModpackImportResult {
@@ -806,6 +808,7 @@ export async function installModrinthProject(params: {
   versionId?: string | null;
   mcVersion?: string | null;
   loader?: string | null;
+  installDeps?: boolean;
 }): Promise<ModrinthInstallResult> {
   return invoke<ModrinthInstallResult>("install_modrinth_project_cmd", {
     instanceFolder: params.instanceFolder,
@@ -814,6 +817,7 @@ export async function installModrinthProject(params: {
     versionId: params.versionId ?? null,
     mcVersion: params.mcVersion ?? null,
     loader: params.loader ?? null,
+    installDeps: params.installDeps ?? true,
   });
 }
 
@@ -1326,6 +1330,118 @@ export async function pickDirectory(initialDir?: string | null): Promise<string 
 
 export async function openDirectory(path: string): Promise<string> {
   return invoke<string>("open_directory_cmd", { path });
+}
+
+export interface DetectedExternalInstance {
+  id: string;
+  source: string;
+  sourceLabel: string;
+  name: string;
+  path: string;
+  mcVersion?: string | null;
+  hasWorlds: boolean;
+  hasMods: boolean;
+  hasResourcepacks: boolean;
+  hasShaders: boolean;
+  hasOptions: boolean;
+}
+
+export interface ImportSelection {
+  worlds: boolean;
+  mods: boolean;
+  resourcepacks: boolean;
+  shaders: boolean;
+  options: boolean;
+}
+
+export interface ImportInstanceResult {
+  instanceFolder: string;
+  instanceName: string;
+  worldsCopied: number;
+  modsCopied: number;
+  resourcepacksCopied: number;
+  shadersCopied: number;
+  optionsCopied: boolean;
+  skippedExisting: number;
+  warnings: string[];
+}
+
+export interface ModUpdateEntry {
+  currentFilename: string;
+  projectId: string;
+  currentVersion: string;
+  latestVersion: string;
+  latestVersionId: string;
+  latestFilename: string;
+  downloadUrl: string;
+  size: number;
+  sha1: string;
+  sha512?: string | null;
+}
+
+export interface ModBulkUpdateResult {
+  updated: string[];
+  skipped: string[];
+  failed?: string | null;
+  rolledBack: boolean;
+}
+
+export async function detectExternalInstances(): Promise<DetectedExternalInstance[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<DetectedExternalInstance[]>("detect_external_instances_cmd");
+}
+
+export async function importExternalInstance(params: {
+  sourcePath: string;
+  targetName: string;
+  mcVersion: string;
+  loader: string;
+  loaderVersion?: string | null;
+  selection: ImportSelection;
+  overwriteExisting?: boolean;
+}): Promise<ImportInstanceResult> {
+  return invoke<ImportInstanceResult>("import_external_instance_cmd", {
+    sourcePath: params.sourcePath,
+    targetName: params.targetName,
+    mcVersion: params.mcVersion,
+    loader: params.loader,
+    loaderVersion: params.loaderVersion ?? null,
+    selection: params.selection,
+    overwriteExisting: params.overwriteExisting ?? false,
+  });
+}
+
+export async function checkInstanceModUpdates(
+  instanceFolder: string,
+  mcVersion: string,
+  loader: string
+): Promise<ModUpdateEntry[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<ModUpdateEntry[]>("check_instance_mod_updates_cmd", {
+    instanceFolder,
+    mcVersion,
+    loader,
+  });
+}
+
+export async function updateInstanceMods(
+  instanceFolder: string,
+  updates: ModUpdateEntry[]
+): Promise<ModBulkUpdateResult> {
+  return invoke<ModBulkUpdateResult>("update_instance_mods_cmd", {
+    instanceFolder,
+    updates,
+  });
+}
+
+export async function exportInstanceMrpack(
+  instanceFolder: string,
+  includeOverrides = true
+): Promise<ExportInstanceZipResult> {
+  return invoke<ExportInstanceZipResult>("export_instance_mrpack_cmd", {
+    instanceFolder,
+    includeOverrides,
+  });
 }
 
 export async function listenGameCrash(

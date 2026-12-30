@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { FloatingMenu } from "../../components/ui/FloatingMenu";
 import { ClientPanel } from "./ClientPanel";
+import { ImportInstanceModal } from "./ImportInstanceModal";
 import { ModWorkshop } from "./ModWorkshop";
 import { WorldsOptionsModal } from "./WorldsOptionsModal";
 import {
@@ -31,10 +32,12 @@ import {
   createVanillaInstance,
   deleteInstance,
   detectJavas,
+  exportInstanceMrpack,
   exportInstanceZip,
   fetchLoaderVersions,
   fetchVanillaVersions,
   generateShareCode,
+  importLocalModpackBase64,
   installLoaderInstance,
   openInstanceFolder,
   updateInstanceAppearance,
@@ -116,9 +119,16 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [editIconDraft, setEditIconDraft] = useState("");
   const [shareResult, setShareResult] = useState<ShareCodeResult | null>(null);
   const [busyManage, setBusyManage] = useState(false);
-  useEscape(!!deleteTarget || !!managedInstance, () => {
-    if (busyManage) return;
-    if (deleteTarget) setDeleteTarget(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [mrpackModalOpen, setMrpackModalOpen] = useState(false);
+  const [mrpackIncludeOverrides, setMrpackIncludeOverrides] = useState(true);
+  const [mrpackBusy, setMrpackBusy] = useState(false);
+  const [mrpackStatus, setMrpackStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  useEscape(!!deleteTarget || !!managedInstance || importModalOpen || mrpackModalOpen, () => {
+    if (busyManage || mrpackBusy) return;
+    if (mrpackModalOpen) setMrpackModalOpen(false);
+    else if (importModalOpen) setImportModalOpen(false);
+    else if (deleteTarget) setDeleteTarget(null);
     else setManagedInstance(null);
   });
   const [cardMenuState, setCardMenuState] = useState<{
@@ -177,6 +187,48 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusyManage(false);
+    }
+  };
+
+  const handleExportMrpack = async () => {
+    if (!managedInstance) return;
+    setMrpackBusy(true);
+    setMrpackStatus(null);
+    try {
+      const res = await exportInstanceMrpack(managedInstance.folderName, mrpackIncludeOverrides);
+      setMrpackStatus({
+        ok: true,
+        text: `.mrpack guardado en ${res.outputPath} (${res.entriesCount} arch., ${(res.sizeBytes / 1024).toFixed(1)} KB).`,
+      });
+    } catch (err) {
+      setMrpackStatus({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setMrpackBusy(false);
+    }
+  };
+
+  const handleImportMrpackFile = async (file: File | undefined) => {
+    if (!file) return;
+    setMrpackBusy(true);
+    setMrpackStatus(null);
+    try {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      const res = await importLocalModpackBase64(btoa(binary), null);
+      await onRefreshBootstrap();
+      onSelectInstance(res.instanceFolder);
+      setMrpackStatus({
+        ok: true,
+        text: `Modpack "${res.name}" (${res.loader} ${res.mcVersion}) importado con ${res.downloadedMods} archivos.`,
+      });
+    } catch (err) {
+      setMrpackStatus({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setMrpackBusy(false);
     }
   };
   const handleGenerateShare = async (target = managedInstance) => {
@@ -383,6 +435,14 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               <kbd className="text-[10px]">Ctrl K</kbd>
             </label>
           )}
+          <button
+            type="button"
+            onClick={() => setImportModalOpen(true)}
+            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Importar</span>
+          </button>
           <button
             type="button"
             onClick={() => setSubTab("versions")}
@@ -995,6 +1055,8 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               <div className="mx-1 h-5 w-px bg-[#27272A]" />
               <button aria-label="Compartir código" title="Compartir código" className="workshop-small"
                 disabled={busyManage} onClick={() => void handleGenerateShare()}><Share2 size={15} /></button>
+              <button aria-label="Importar o exportar .mrpack" title="Importar / exportar .mrpack" className="workshop-small"
+                disabled={busyManage} onClick={() => { setMrpackStatus(null); setMrpackModalOpen(true); }}><Download size={15} /></button>
               <button aria-label="Exportar ZIP" title="Exportar ZIP" className="workshop-small"
                 disabled={busyManage} onClick={() => void handleExportZip()}><FileArchive size={16} /></button>
               <button type="button" aria-label="Cerrar taller" title="Cerrar taller (Esc)" disabled={busyManage}
@@ -1143,6 +1205,100 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
             }
           }}
         />
+      )}
+      <ImportInstanceModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onImported={async (res) => {
+          await onRefreshBootstrap();
+          onSelectInstance(res.instanceFolder);
+        }}
+      />
+
+      {mrpackModalOpen && managedInstance && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Importar y exportar .mrpack"
+          className="fixed inset-0 z-[195] flex items-center justify-center bg-[#09090B]/88 p-4"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-[12px] border border-[#27272A] bg-[#111113] p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-2 border-b border-[#1F1F23] pb-3">
+              <div>
+                <h3 className="font-display text-base font-semibold text-[#FAFAFA]">
+                  Modpack .mrpack
+                </h3>
+                <p className="text-[11px] text-[#71717A]">{managedInstance.name}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerrar"
+                onClick={() => setMrpackModalOpen(false)}
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 rounded-[9px] border border-[#1F1F23] bg-[#09090B] p-3.5 text-xs">
+              <div className="font-medium text-[#FAFAFA]">Exportar esta instancia</div>
+              <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#A1A1AA]">
+                <input
+                  type="checkbox"
+                  checked={mrpackIncludeOverrides}
+                  onChange={(e) => setMrpackIncludeOverrides(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#FAFAFA]"
+                />
+                <span>Incluir configuraciones y packs locales (overrides)</span>
+              </label>
+              <p className="text-[10.5px] text-[#71717A]">
+                Excluye logs, crash-reports, capturas, cachés y sesiones automáticamente.
+              </p>
+              <button
+                type="button"
+                disabled={mrpackBusy}
+                onClick={() => void handleExportMrpack()}
+                className="obs-btn-primary cursor-pointer px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
+              >
+                {mrpackBusy ? "Exportando..." : "Exportar .mrpack"}
+              </button>
+            </div>
+
+            <div className="space-y-2 rounded-[9px] border border-[#1F1F23] bg-[#09090B] p-3.5 text-xs">
+              <div className="font-medium text-[#FAFAFA]">Importar un archivo .mrpack</div>
+              <p className="text-[11px] text-[#71717A]">
+                Valida dominios permitidos de Modrinth, hashes de integridad y rutas seguras antes de instalar.
+              </p>
+              <label className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium">
+                <FolderPlus className="h-3.5 w-3.5" />
+                <span>Elegir .mrpack</span>
+                <input
+                  type="file"
+                  accept=".mrpack,.zip"
+                  hidden
+                  disabled={mrpackBusy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    void handleImportMrpackFile(f);
+                  }}
+                />
+              </label>
+            </div>
+
+            {mrpackStatus && (
+              <div
+                className={`rounded-[8px] border px-3 py-2 text-[11px] ${
+                  mrpackStatus.ok
+                    ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
+                    : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
+                }`}
+              >
+                {mrpackStatus.text}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

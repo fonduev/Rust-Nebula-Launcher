@@ -8,6 +8,7 @@ pub mod discord_rpc;
 pub mod downloader;
 pub mod gpu_perf;
 pub mod http;
+pub mod importer;
 pub mod java;
 pub mod launcher;
 pub mod live_client;

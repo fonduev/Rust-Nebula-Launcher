@@ -57,6 +57,7 @@ import { TopNav } from "./components/layout/TopNav";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
 import { OnboardingModal, type OnboardingSaveValues } from "./components/onboarding/OnboardingModal";
 import { SidebarWalkthrough } from "./components/onboarding/SidebarWalkthrough";
+import { ImportInstanceModal } from "./features/instances/ImportInstanceModal";
 import { HomeView } from "./features/home/HomeView";
 import { AccountGateView } from "./features/accounts/AccountGateView";
 import { InstancesView } from "./features/instances/InstancesView";
@@ -166,6 +167,7 @@ export function App() {
   const [closePromptRemember, setClosePromptRemember] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
+  const [globalImportOpen, setGlobalImportOpen] = useState(false);
   const onboardingCheckedRef = useRef(false);
   const [javaDownloadProgress, setJavaDownloadProgress] = useState<JavaDownloadProgressEvent | null>(null);
   const [javaDownloadingMajor, setJavaDownloadingMajor] = useState<number | null>(null);
@@ -1235,6 +1237,20 @@ export function App() {
         javaDownloadError={javaDownloadError}
         onSkip={() => void handleOnboardingSave()}
         onComplete={(vals) => void handleOnboardingSave(vals)}
+        onOpenImporter={() => {
+          setWalkthroughOpen(false);
+          setActiveTab("instances");
+          setGlobalImportOpen(true);
+        }}
+      />
+
+      <ImportInstanceModal
+        open={globalImportOpen}
+        onClose={() => setGlobalImportOpen(false)}
+        onImported={async (res) => {
+          await refreshBootstrap();
+          setSelectedInstanceFolder(res.instanceFolder);
+        }}
       />
 
       <SidebarWalkthrough

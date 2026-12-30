@@ -23,15 +23,18 @@ use crate::core::migration::{
     ElectronMigrationResult, ElectronMigrationStatus, LauncherConfig,
 };
 use crate::core::modpacks::{
-    delete_instance_in_sandbox, delete_instance_mod, delete_quarantined_mod, export_instance_zip,
+    delete_instance_in_sandbox, delete_instance_mod, delete_quarantined_mod,
+    export_instance_mrpack, export_instance_zip,
     generate_share_code, import_local_modpack_bytes, import_local_modpack_path,
     install_modrinth_modpack, list_instance_mods, list_quarantined_mods, quarantine_instance_mod,
     redeem_share_code, restore_quarantined_mod, ExportInstanceZipResult,
     InstalledModEntry, ModpackImportResult, ShareCodeResult,
 };
 use crate::core::modrinth::{
-    get_modrinth_project_versions, install_modrinth_project_to_instance, search_modrinth,
-    ModrinthInstallResult, ModrinthProjectSummary, ModrinthSearchRequest, ModrinthVersionEntry,
+    check_instance_mod_updates, get_modrinth_project_versions,
+    install_modrinth_project_with_deps, search_modrinth, update_instance_mods,
+    ModBulkUpdateResult, ModUpdateEntry, ModrinthInstallResult, ModrinthProjectSummary,
+    ModrinthSearchRequest, ModrinthVersionEntry,
 };
 use crate::core::options::{
     apply_fps_preset, get_game_options, save_game_options, GameOptions,
@@ -367,9 +370,10 @@ pub async fn install_modrinth_project_cmd(
     version_id: Option<String>,
     mc_version: Option<String>,
     loader: Option<String>,
+    install_deps: Option<bool>,
 ) -> Result<ModrinthInstallResult, String> {
     let mc_dir = resolve_sandbox_mc_dir();
-    install_modrinth_project_to_instance(
+    install_modrinth_project_with_deps(
         &mc_dir,
         &instance_folder,
         &project_id,
@@ -377,8 +381,69 @@ pub async fn install_modrinth_project_cmd(
         version_id.as_deref(),
         mc_version.as_deref(),
         loader.as_deref(),
+        install_deps.unwrap_or(true),
     )
     .await
+}
+
+#[tauri::command]
+pub async fn check_instance_mod_updates_cmd(
+    instance_folder: String,
+    mc_version: String,
+    loader: String,
+) -> Result<Vec<ModUpdateEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    check_instance_mod_updates(&mc_dir, &instance_folder, &mc_version, &loader).await
+}
+
+#[tauri::command]
+pub async fn update_instance_mods_cmd(
+    instance_folder: String,
+    updates: Vec<ModUpdateEntry>,
+) -> Result<ModBulkUpdateResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    update_instance_mods(&mc_dir, &instance_folder, &updates).await
+}
+
+#[tauri::command]
+pub async fn export_instance_mrpack_cmd(
+    instance_folder: String,
+    include_overrides: Option<bool>,
+) -> Result<ExportInstanceZipResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    export_instance_mrpack(&mc_dir, &instance_folder, include_overrides.unwrap_or(true)).await
+}
+
+#[tauri::command]
+pub fn detect_external_instances_cmd() -> Vec<crate::core::importer::DetectedExternalInstance> {
+    crate::core::importer::detect_external_instances()
+}
+
+#[tauri::command]
+pub async fn import_external_instance_cmd(
+    source_path: String,
+    target_name: String,
+    mc_version: String,
+    loader: String,
+    loader_version: Option<String>,
+    selection: crate::core::importer::ImportSelection,
+    overwrite_existing: Option<bool>,
+) -> Result<crate::core::importer::ImportInstanceResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    tokio::task::spawn_blocking(move || {
+        crate::core::importer::import_external_instance(
+            &mc_dir,
+            &source_path,
+            &target_name,
+            &mc_version,
+            &loader,
+            loader_version.as_deref().unwrap_or(""),
+            &selection,
+            overwrite_existing.unwrap_or(false),
+        )
+    })
+    .await
+    .map_err(|e| format!("Error importando instancia: {e}"))?
 }
 
 #[tauri::command]
@@ -1266,6 +1331,22 @@ pub async fn clean_unused_versions_cmd(ids: Vec<String>) -> Result<CleanerResult
         .map_err(|e| format!("Error limpiando versiones sin usar: {e}"))?
 }
 
+fn format_picker_unavailable_message() -> String {
+    "Selector gráfico no disponible. Escribe la ruta manualmente.".to_string()
+}
+
+fn validate_open_directory_path(raw: &str) -> Result<std::path::PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("La ruta de carpeta está vacía.".to_string());
+    }
+    let dir = std::path::PathBuf::from(trimmed);
+    if !dir.exists() || !dir.is_dir() {
+        return Err("La carpeta aún no existe en este equipo.".to_string());
+    }
+    Ok(dir)
+}
+
 #[tauri::command]
 pub async fn pick_directory_cmd(initial_dir: Option<String>) -> Result<Option<String>, String> {
     tokio::task::spawn_blocking(move || {
@@ -1290,9 +1371,9 @@ pub async fn pick_directory_cmd(initial_dir: Option<String>) -> Result<Option<St
                 .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", &script])
                 .creation_flags(CREATE_NO_WINDOW)
                 .output()
-                .map_err(|e| format!("No se pudo abrir el selector de carpetas: {e}"))?;
+                .map_err(|_| format_picker_unavailable_message())?;
             if !output.status.success() {
-                return Err("No se pudo abrir el selector de carpetas. Escribe la ruta manualmente.".to_string());
+                return Err(format_picker_unavailable_message());
             }
             let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
             if selected.is_empty() {
@@ -1334,23 +1415,16 @@ pub async fn pick_directory_cmd(initial_dir: Option<String>) -> Result<Option<St
                     return Ok(None);
                 }
             }
-            Err("Selector gráfico no disponible. Escribe la ruta manualmente.".to_string())
+            Err(format_picker_unavailable_message())
         }
     })
     .await
-    .map_err(|e| format!("Error abriendo el selector de carpetas: {e}"))?
+    .map_err(|_| format_picker_unavailable_message())?
 }
 
 #[tauri::command]
 pub fn open_directory_cmd(path: String) -> Result<String, String> {
-    let trimmed = path.trim();
-    if trimmed.is_empty() {
-        return Err("La ruta de carpeta está vacía.".to_string());
-    }
-    let dir = std::path::PathBuf::from(trimmed);
-    if !dir.exists() || !dir.is_dir() {
-        return Err("La carpeta aún no existe en este equipo.".to_string());
-    }
+    let dir = validate_open_directory_path(&path)?;
     #[cfg(windows)]
     let display = dir.to_string_lossy().replace('/', "\\");
     #[cfg(not(windows))]
@@ -1360,14 +1434,14 @@ pub fn open_directory_cmd(path: String) -> Result<String, String> {
         std::process::Command::new("explorer.exe")
             .arg(&display)
             .spawn()
-            .map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
+            .map_err(|_| "No se pudo abrir la carpeta en el sistema.".to_string())?;
     }
     #[cfg(not(windows))]
     {
         std::process::Command::new("xdg-open")
             .arg(&dir)
             .spawn()
-            .map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
+            .map_err(|_| "No se encontró un gestor de archivos (xdg-open) para abrir la carpeta.".to_string())?;
     }
     Ok(display)
 }
@@ -1393,5 +1467,15 @@ mod tests {
         assert!(resolve_safe_instance_folder(&sandbox, "../outside", "instance", None).is_err());
         assert!(resolve_safe_instance_folder(&sandbox, "Pack", "unknown", None).is_err());
         let _ = std::fs::remove_dir_all(&sandbox);
+    }
+
+    #[test]
+    fn directory_helpers_return_clean_messages_without_panicking() {
+        let msg = format_picker_unavailable_message();
+        assert!(msg.contains("ruta manualmente"));
+        assert!(validate_open_directory_path("   ").is_err());
+        assert!(validate_open_directory_path("Z:/definitely_missing_nebula_dir_xyz").is_err());
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(validate_open_directory_path(tmp.path().to_str().unwrap()).is_ok());
     }
 }

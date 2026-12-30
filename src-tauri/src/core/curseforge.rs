@@ -305,7 +305,11 @@ pub fn build_curseforge_provider(config: &CurseForgeProxyConfig) -> Box<dyn Curs
 }
 
 pub fn get_default_curseforge_status() -> CurseForgeProxyStatus {
-    build_curseforge_provider(&CurseForgeProxyConfig::default()).status()
+    let proxy_base_url = std::env::var("NEBULA_CURSEFORGE_PROXY_URL")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    build_curseforge_provider(&CurseForgeProxyConfig { proxy_base_url }).status()
 }
 
 #[cfg(test)]

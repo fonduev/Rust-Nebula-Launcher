@@ -115,13 +115,14 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
   };
 
   useEffect(() => {
+    void getCurseForgeProxyStatus()
+      .then(setCfStatus)
+      .catch(() => setCfStatus(null));
+  }, []);
+
+  useEffect(() => {
     if (isModrinthTab) {
       void runSearch(subTab);
-    }
-    if (subTab === "curseforge" && !cfStatus) {
-      void getCurseForgeProxyStatus()
-        .then(setCfStatus)
-        .catch(() => setCfStatus(null));
     }
     return () => { searchId.current++; };
   }, [subTab]);
@@ -207,11 +208,17 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           versionId: explicitVersionId ?? null,
           mcVersion: mcFilter.trim() || activeInstance.mcVersion,
           loader: subTab === "mod" ? activeInstance.loader : null,
+          installDeps: true,
         });
         setVersionModalItem(null);
+        const depsAdded = res.dependenciesInstalled?.length ?? 0;
+        const depsSkipped = res.dependenciesSkipped?.length ?? 0;
+        const depNote = depsAdded || depsSkipped
+          ? ` (+${depsAdded} dep., ${depsSkipped} ya instaladas)`
+          : "";
         setFeedback({
           ok: true,
-          text: `"${res.fileName}" instalado en ${activeInstance.name}.`,
+          text: `"${res.fileName}" instalado en ${activeInstance.name}${depNote}.`,
         });
       }
     } catch (err) {
@@ -300,7 +307,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
     { id: "mod", label: "Mods" },
     { id: "resourcepack", label: "Texturas" },
     { id: "shader", label: "Shaders" },
-    { id: "curseforge", label: "CurseForge" },
+    ...(cfStatus?.configured ? [{ id: "curseforge" as DiscoverSubTab, label: "CurseForge" }] : []),
     { id: "import", label: "Importar" },
   ];
 

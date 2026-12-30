@@ -48,6 +48,7 @@ interface OnboardingModalProps {
   javaDownloadError?: string | null;
   onSkip: () => void;
   onComplete: (values: OnboardingSaveValues) => void;
+  onOpenImporter?: () => void;
 }
 
 const CompactSwitch: React.FC<{
@@ -100,6 +101,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   javaDownloadError = null,
   onSkip,
   onComplete,
+  onOpenImporter,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [language, setLanguage] = useState(initialLanguage === "en" ? "en" : "es");
@@ -584,10 +586,24 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </p>
 
               {detectedNames.length > 0 && (
-                <div className="rounded-[8px] border border-[#27272A] bg-[#18181B] px-3 py-2.5 text-[11px] text-[#A1A1AA]">
-                  {isEn
-                    ? `Detected on this PC (read-only): ${detectedNames.join(", ")}. Import tools will arrive in a future update without modifying those folders.`
-                    : `Detectado en este equipo (solo lectura): ${detectedNames.join(", ")}. En una próxima actualización podrás importar sus mundos y mods sin modificar esas carpetas.`}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#27272A] bg-[#18181B] px-3 py-2.5 text-[11px] text-[#A1A1AA]">
+                  <span>
+                    {isEn
+                      ? `Detected on this PC (read-only): ${detectedNames.join(", ")}. Copy worlds and mods without modifying those folders.`
+                      : `Detectado en este equipo (solo lectura): ${detectedNames.join(", ")}. Copia mundos y mods sin modificar esas carpetas.`}
+                  </span>
+                  {onOpenImporter && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleFinish();
+                        onOpenImporter();
+                      }}
+                      className="obs-btn-secondary shrink-0 cursor-pointer px-2.5 py-1 text-[11px] font-medium text-[#FAFAFA]"
+                    >
+                      {isEn ? "Import now" : "Importar ahora"}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

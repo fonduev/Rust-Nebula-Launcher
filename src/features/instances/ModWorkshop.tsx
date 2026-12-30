@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArchiveRestore, ChevronDown, Clock3, FolderOpen, LoaderCircle, MoreHorizontal, Package, RefreshCw,
+  ArchiveRestore, ArrowUpCircle, ChevronDown, Clock3, FolderOpen, LoaderCircle, MoreHorizontal, Package, RefreshCw,
   Search, ShieldAlert, ShieldCheck, Trash2, Upload, X, Zap,
 } from "lucide-react";
 import { EmptyState, notify, Skeletons } from "../../components/ui/Feedback";
 import { FloatingMenu } from "../../components/ui/FloatingMenu";
 import {
-  deleteInstanceMod, deleteQuarantinedMod, detectRenderModConflicts, importInstanceMod, installFabricFpsBoost,
-  listInstanceMods, listQuarantinedMods, openInstanceFolder, quarantineInstanceMod, restoreQuarantinedMod,
-  toggleInstanceMod, type InstalledModEntry, type RenderModConflict, type SandboxInstance,
+  checkInstanceModUpdates, deleteInstanceMod, deleteQuarantinedMod, detectRenderModConflicts, importInstanceMod,
+  installFabricFpsBoost, listInstanceMods, listQuarantinedMods, openInstanceFolder, quarantineInstanceMod,
+  restoreQuarantinedMod, toggleInstanceMod, updateInstanceMods,
+  type InstalledModEntry, type ModUpdateEntry, type RenderModConflict, type SandboxInstance,
 } from "../../lib/tauri";
 import { ModCatalog, ModIcon } from "./ModCatalog";
 import "./workshop.css";
@@ -42,6 +43,9 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
   const [menu, setMenu] = useState<{ mod: Mod; anchor: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState<Mod | null>(null);
   const [progress, setProgress] = useState("");
+  const [updates, setUpdates] = useState<ModUpdateEntry[]>([]);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [showUpdatesPanel, setShowUpdatesPanel] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const pending = mods.filter(mod => mod.pending).length;
@@ -166,6 +170,45 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
     });
   }
 
+  async function scanUpdates() {
+    if (!canAdd || checkingUpdates || busy) return;
+    setCheckingUpdates(true);
+    try {
+      const list = await checkInstanceModUpdates(folder, instance.mcVersion, instance.loader);
+      setUpdates(list);
+      setShowUpdatesPanel(list.length > 0);
+      notify({
+        ok: true,
+        text: list.length === 0
+          ? "Todos tus mods compatibles están al día."
+          : `${list.length} actualizaciones disponibles.`,
+      });
+    } catch (e) {
+      reportError(e);
+    } finally {
+      setCheckingUpdates(false);
+    }
+  }
+
+  function applyAllUpdates() {
+    if (locked || !updates.length) return;
+    void run(async () => {
+      setProgress(`Actualizando ${updates.length} mods…`);
+      const res = await updateInstanceMods(folder, updates);
+      await refresh();
+      if (res.failed) {
+        notify({
+          ok: false,
+          text: `${res.rolledBack ? "Cambios revertidos: " : ""}${res.failed}`,
+        });
+      } else {
+        setUpdates([]);
+        setShowUpdatesPanel(false);
+        notify({ ok: true, text: `${res.updated.length} mods actualizados.` });
+      }
+    });
+  }
+
   const conflictList = conflicts.filter(c => !mods.some(m => m.pending && [c.modAFile, c.modBFile].includes(m.filename)));
   return (
     <div className="workshop-body">
@@ -185,6 +228,17 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
             <div className="flex items-center gap-2">
               <button className="workshop-small" disabled={busy || loading} aria-label="Actualizar lista" title="Actualizar lista"
                 onClick={() => { setLoading(true); void refresh(); }}><RefreshCw size={14} className={loading ? "animate-spin" : ""} /></button>
+              {canAdd && (
+                <button
+                  className="obs-btn-secondary workshop-action"
+                  disabled={locked || checkingUpdates || mods.length === 0}
+                  onClick={() => void (updates.length ? setShowUpdatesPanel(v => !v) : scanUpdates())}
+                  title="Comprobar actualizaciones compatibles en Modrinth"
+                >
+                  {checkingUpdates ? <LoaderCircle size={13} className="animate-spin" /> : <ArrowUpCircle size={13} />}
+                  {updates.length ? `Actualizar todo (${updates.length})` : "Buscar actualizaciones"}
+                </button>
+              )}
               {canAdd && <button className="obs-btn-primary workshop-action" onClick={() => fileInput.current?.click()}
                 disabled={locked} title="Selecciona uno o varios mods .jar de confianza"><Upload size={14} />Importar .jar</button>}
               <input ref={fileInput} type="file" multiple accept=".jar" hidden onChange={e => {
@@ -213,6 +267,28 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
             </label>
           </div>
           <div className="workshop-scroll">
+            {showUpdatesPanel && updates.length > 0 && (
+              <div className="workshop-result mb-2 space-y-2" role="region" aria-label="Actualizaciones disponibles">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="flex items-center gap-1.5"><ArrowUpCircle size={14} />{updates.length} actualizaciones listas</h4>
+                  <div className="flex items-center gap-1.5">
+                    <button disabled={locked} className="obs-btn-primary workshop-action" onClick={applyAllUpdates}>
+                      Actualizar todo ({updates.length})
+                    </button>
+                    <button className="workshop-small" aria-label="Cerrar actualizaciones" onClick={() => setShowUpdatesPanel(false)}><X size={13} /></button>
+                  </div>
+                </div>
+                <div className="max-h-28 space-y-1 overflow-y-auto text-[11px] text-[#A1A1AA]">
+                  {updates.map(u => (
+                    <div key={u.currentFilename} className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[#FAFAFA]">{u.currentFilename}</span>
+                      <span className="shrink-0 tabular-nums">{u.currentVersion} → {u.latestVersion}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10.5px] text-[#71717A]">Los archivos actuales se respaldan hasta completar todas las descargas.</p>
+              </div>
+            )}
             {!isolated && conflictList.map(c => <div className="workshop-result mb-2" key={c.ruleId}>
               <h4 className="flex items-center gap-2"><ShieldAlert size={14} />{c.modALabel} y {c.modBLabel}</h4>
               <p className="my-2 text-[#A1A1AA]">{c.reason}</p>

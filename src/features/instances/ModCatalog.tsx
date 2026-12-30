@@ -109,11 +109,20 @@ export function ModCatalog({ instance, mods, quarantine, locked, setBusy, onInst
       const result = await installModrinthProject({
         projectId: hit.projectId, versionId: selected, projectType: "mod",
         instanceFolder: instance.folderName, mcVersion: instance.mcVersion, loader,
+        installDeps: true,
       });
       setKnownFiles(prev => ({ ...prev, [hit.projectId]: keyOf(result.fileName) }));
       setExpanded("");
       await onInstalled();
-      notify({ ok: true, text: result.downloaded ? hit.title + " instalado en " + instance.name + "." : "Ya tienes esta versión." });
+      const depsAdded = result.dependenciesInstalled?.length ?? 0;
+      const depsSkipped = result.dependenciesSkipped?.length ?? 0;
+      const depNote = depsAdded || depsSkipped
+        ? ` (+${depsAdded} dep., ${depsSkipped} ya instaladas)`
+        : "";
+      notify({
+        ok: true,
+        text: (result.downloaded ? hit.title + " instalado en " + instance.name : "Ya tienes esta versión") + depNote + ".",
+      });
     } catch (e) {
       notify({ ok: false, text: String(e) });
     } finally {
@@ -198,7 +207,7 @@ export function ModCatalog({ instance, mods, quarantine, locked, setBusy, onInst
                           {installing === hit.projectId ? "Instalando" : "Instalar"}
                         </button>
                       </div>
-                      <p className="text-[11px] text-[#A1A1AA]">Las dependencias se instalan por separado.</p>
+                      <p className="text-[11px] text-[#A1A1AA]">Las dependencias requeridas se instalan automáticamente.</p>
                     </>}
                 </div>}
               </article>

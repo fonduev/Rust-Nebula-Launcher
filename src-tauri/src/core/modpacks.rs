@@ -1,4 +1,7 @@
-use crate::core::http::{build_http_client, compute_sha1_bytes, download_verified_file};
+use crate::core::http::{
+    build_http_client, compute_sha1_bytes, compute_sha512_bytes, download_verified_file,
+    download_verified_file_with_hashes,
+};
 use crate::core::loaders::ensure_loader_profile_json;
 use crate::core::modrinth::{get_modrinth_project_versions, get_modrinth_version_by_id, lookup_modrinth_by_sha1};
 use crate::core::zip_extract::{build_zip_bytes, read_zip_entries_bytes, ZipWriteEntry};
@@ -69,9 +72,61 @@ pub struct ShareCodeResult {
     pub config_files: usize,
 }
 
+const ALLOWED_MRPACK_HOSTS: &[&str] = &[
+    "cdn.modrinth.com",
+    "cdn-raw.modrinth.com",
+    "api.modrinth.com",
+    "maven.modrinth.com",
+];
+const MAX_MRPACK_OVERRIDES_FILES: usize = 5_000;
+const MAX_MRPACK_OVERRIDES_BYTES: usize = 512 * 1024 * 1024;
+
+pub fn is_allowed_mrpack_url(raw: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(raw.trim()) else {
+        return false;
+    };
+    if parsed.scheme() != "https" {
+        return false;
+    }
+    let Some(host) = parsed.host_str().map(|h| h.to_ascii_lowercase()) else {
+        return false;
+    };
+    ALLOWED_MRPACK_HOSTS.iter().any(|allowed| host == *allowed)
+}
+
+pub fn should_exclude_from_mrpack_override(rel_path: &str) -> bool {
+    let norm = rel_path.replace('\\', "/").to_ascii_lowercase();
+    let first = norm.split('/').next().unwrap_or("");
+    matches!(
+        first,
+        "logs"
+            | "crash-reports"
+            | "screenshots"
+            | "cache"
+            | "webcache"
+            | "webcache2"
+            | "saves"
+            | ".nebula-client"
+            | ".nebula-pending-mods.json"
+            | ".quarantine"
+            | ".update-backup"
+            | "accounts.json"
+            | "vault"
+            | "sessions"
+            | "instance.json"
+    ) || norm.ends_with(".log")
+        || norm.ends_with(".log.gz")
+        || norm.ends_with(".tmp")
+        || norm.ends_with(".part")
+        || norm.contains("accounts.json")
+        || norm.contains("/vault/")
+        || norm.contains("/sessions/")
+}
+
 #[derive(Debug, Deserialize)]
 struct MrpackHashes {
     sha1: Option<String>,
+    sha512: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -242,37 +297,29 @@ pub async fn install_mrpack_bytes(
         .map_err(|e| format!("modrinth.index.json inválido: {e}"))?;
 
     let (mc_version, loader, loader_version) = detect_mrpack_loader(&index.dependencies);
-    let base_name = sanitize_instance_name(
-        custom_name.unwrap_or(&index.name),
-        "Modrinth Modpack",
-    );
-    let folder = allocate_unique_folder(mc_dir, &base_name);
-    let inst_dir = mc_dir.join("instances").join(&folder);
-    fs::create_dir_all(inst_dir.join("mods"))
-        .await
-        .map_err(|e| format!("Error creando instancia {}: {e}", inst_dir.display()))?;
 
-    let mut extracted_overrides = 0usize;
+    // Validar estrictamente rutas, dominios permitidos, límites de overrides y hashes ANTES de crear nada
+    let mut overrides_to_write: Vec<(PathBuf, Vec<u8>)> = Vec::new();
+    let mut total_override_bytes = 0usize;
     for entry in &entries {
         let rel = entry
             .path
             .strip_prefix("overrides/")
             .or_else(|| entry.path.strip_prefix("client-overrides/"));
         if let Some(sub) = rel {
-            let safe = require_safe_relative_subpath(sub)?;
-            let dest = inst_dir.join(safe);
-            if let Some(parent) = dest.parent() {
-                let _ = fs::create_dir_all(parent).await;
+            if overrides_to_write.len() >= MAX_MRPACK_OVERRIDES_FILES {
+                return Err("El archivo .mrpack supera el límite máximo de archivos en overrides.".to_string());
             }
-            fs::write(&dest, &entry.data)
-                .await
-                .map_err(|e| format!("Error extrayendo override {}: {e}", dest.display()))?;
-            extracted_overrides += 1;
+            total_override_bytes = total_override_bytes.saturating_add(entry.data.len());
+            if total_override_bytes > MAX_MRPACK_OVERRIDES_BYTES {
+                return Err("El contenido extraído de overrides supera el límite permitido (512 MB).".to_string());
+            }
+            let safe = require_safe_relative_subpath(sub)?;
+            overrides_to_write.push((safe, entry.data.clone()));
         }
     }
 
-    // Validar estrictamente rutas y hashes SHA-1 de TODOS los archivos del .mrpack ANTES de crear/descargar
-    let mut dl_tasks: Vec<(PathBuf, Vec<String>, String, Option<u64>)> = Vec::new();
+    let mut dl_tasks: Vec<(PathBuf, Vec<String>, String, Option<String>, Option<u64>)> = Vec::new();
     for f in &index.files {
         let is_client = f
             .env
@@ -288,31 +335,81 @@ pub async fn install_mrpack_bytes(
             f.hashes.as_ref().and_then(|h| h.sha1.as_deref()).unwrap_or(""),
             &f.path,
         )?;
+        let sha512 = f
+            .hashes
+            .as_ref()
+            .and_then(|h| h.sha512.as_deref())
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .map(|s| {
+                if s.len() != 128 || !s.chars().all(|c| c.is_ascii_hexdigit()) {
+                    Err(format!("SHA-512 inválido en .mrpack para '{}'.", f.path))
+                } else {
+                    Ok(s.to_ascii_lowercase())
+                }
+            })
+            .transpose()?;
         if f.downloads.is_empty() {
             return Err(format!("Archivo .mrpack '{}' no define URL de descarga.", f.path));
         }
         for u in &f.downloads {
-            if !u.starts_with("https://") {
-                return Err(format!("URL no HTTPS rechazada en .mrpack para '{}': {u}", f.path));
+            if !is_allowed_mrpack_url(u) {
+                return Err(format!(
+                    "Dominio no permitido en .mrpack para '{}': {u}",
+                    f.path
+                ));
             }
         }
         dl_tasks.push((
-            inst_dir.join(safe),
+            safe,
             f.downloads.clone(),
             sha1,
+            sha512,
             if f.file_size > 0 { Some(f.file_size) } else { None },
         ));
+    }
+
+    let base_name = sanitize_instance_name(
+        custom_name.unwrap_or(&index.name),
+        "Modrinth Modpack",
+    );
+    let folder = allocate_unique_folder(mc_dir, &base_name);
+    let inst_dir = mc_dir.join("instances").join(&folder);
+    fs::create_dir_all(inst_dir.join("mods"))
+        .await
+        .map_err(|e| format!("Error creando instancia {}: {e}", inst_dir.display()))?;
+
+    let mut extracted_overrides = 0usize;
+    for (safe, data) in overrides_to_write {
+        let dest = inst_dir.join(safe);
+        if let Some(parent) = dest.parent() {
+            let _ = fs::create_dir_all(parent).await;
+        }
+        fs::write(&dest, &data)
+            .await
+            .map_err(|e| format!("Error extrayendo override {}: {e}", dest.display()))?;
+        extracted_overrides += 1;
     }
 
     let client = build_http_client()?;
     let mut warnings = Vec::new();
     let results: Vec<Result<(), String>> = stream::iter(dl_tasks.into_iter().map(
-        |(dest, urls, sha1, size)| {
+        |(safe, urls, sha1, sha512, size)| {
+            let dest = inst_dir.join(safe);
             let client = client.clone();
             async move {
                 let mut last_err = String::new();
                 for url in &urls {
-                    match download_verified_file(&client, url, &dest, Some(&sha1), size).await {
+                    match download_verified_file_with_hashes(
+                        &client,
+                        url,
+                        &dest,
+                        Some(&sha1),
+                        sha512.as_deref(),
+                        size,
+                    )
+                    .await
+                    {
                         Ok(_) => return Ok(()),
                         Err(e) => last_err = e,
                     }
@@ -610,6 +707,186 @@ fn collect_zip_dir_recursive(base: &Path, dir: &Path, prefix: &str, out: &mut Ve
             out.push(ZipWriteEntry { path: rel, data });
         }
     }
+}
+
+fn collect_mrpack_overrides(dir: &Path, prefix: &str, out: &mut Vec<ZipWriteEntry>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in rd.flatten() {
+        let p = entry.path();
+        if std::fs::symlink_metadata(&p)
+            .map(|m| m.file_type().is_symlink())
+            .unwrap_or(true)
+        {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        let rel = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}/{name}")
+        };
+        if should_exclude_from_mrpack_override(&rel) {
+            continue;
+        }
+        if p.is_dir() {
+            collect_mrpack_overrides(&p, &rel, out);
+        } else if let Ok(data) = std::fs::read(&p) {
+            out.push(ZipWriteEntry {
+                path: format!("overrides/{rel}"),
+                data,
+            });
+        }
+    }
+}
+
+pub async fn export_instance_mrpack(
+    mc_dir: &Path,
+    instance_folder: &str,
+    include_overrides: bool,
+) -> Result<ExportInstanceZipResult, String> {
+    let safe = validate_instance_folder(instance_folder)?;
+    let inst_dir = mc_dir.join("instances").join(&safe);
+    if !inst_dir.is_dir() {
+        return Err(format!("La instancia '{safe}' no existe."));
+    }
+
+    let meta_raw = std::fs::read_to_string(inst_dir.join("instance.json")).unwrap_or_default();
+    let meta: serde_json::Value = serde_json::from_str(&meta_raw).unwrap_or_default();
+    let pack_name = meta
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or(&safe)
+        .to_string();
+    let mc_version = meta
+        .get("mcVersion")
+        .and_then(|v| v.as_str())
+        .unwrap_or("1.21.1")
+        .to_string();
+    let loader = meta
+        .get("loader")
+        .and_then(|v| v.as_str())
+        .unwrap_or("vanilla")
+        .to_lowercase();
+    let loader_version = meta
+        .get("loaderVersion")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let mods_dir = inst_dir.join("mods");
+    let mut local_mods: Vec<(String, Vec<u8>, String, String)> = Vec::new();
+    if mods_dir.is_dir() {
+        if let Ok(rd) = std::fs::read_dir(&mods_dir) {
+            for entry in rd.flatten() {
+                let p = entry.path();
+                if !p.is_file() || p.is_symlink() {
+                    continue;
+                }
+                let fname = entry.file_name().to_string_lossy().to_string();
+                if !fname.ends_with(".jar") {
+                    continue;
+                }
+                if let Ok(bytes) = std::fs::read(&p) {
+                    let sha1 = compute_sha1_bytes(&bytes);
+                    let sha512 = compute_sha512_bytes(&bytes);
+                    local_mods.push((fname, bytes, sha1, sha512));
+                }
+            }
+        }
+    }
+
+    let sha1s: Vec<String> = local_mods.iter().map(|m| m.2.clone()).collect();
+    let online_map = lookup_modrinth_by_sha1(&sha1s).await.unwrap_or_default();
+
+    let mut files_json: Vec<serde_json::Value> = Vec::new();
+    let mut entries: Vec<ZipWriteEntry> = Vec::new();
+    for (fname, bytes, sha1, sha512) in local_mods {
+        if let Some(hit) = online_map.get(&sha1) {
+            if is_allowed_mrpack_url(&hit.url) {
+                files_json.push(serde_json::json!({
+                    "path": format!("mods/{fname}"),
+                    "hashes": { "sha1": sha1, "sha512": sha512 },
+                    "env": { "client": "required", "server": "optional" },
+                    "downloads": [hit.url],
+                    "fileSize": bytes.len()
+                }));
+                continue;
+            }
+        }
+        if include_overrides {
+            entries.push(ZipWriteEntry {
+                path: format!("overrides/mods/{fname}"),
+                data: bytes,
+            });
+        }
+    }
+
+    if include_overrides {
+        for top in ["config", "resourcepacks", "shaderpacks", "options.txt"] {
+            let p = inst_dir.join(top);
+            if p.is_file() && !should_exclude_from_mrpack_override(top) {
+                if let Ok(data) = std::fs::read(&p) {
+                    entries.push(ZipWriteEntry {
+                        path: format!("overrides/{top}"),
+                        data,
+                    });
+                }
+            } else if p.is_dir() {
+                collect_mrpack_overrides(&p, top, &mut entries);
+            }
+        }
+    }
+
+    let mut deps = serde_json::Map::new();
+    deps.insert("minecraft".to_string(), serde_json::Value::String(mc_version.clone()));
+    if !loader_version.is_empty() {
+        match loader.as_str() {
+            "fabric" => {
+                deps.insert("fabric-loader".into(), serde_json::Value::String(loader_version));
+            }
+            "quilt" => {
+                deps.insert("quilt-loader".into(), serde_json::Value::String(loader_version));
+            }
+            "neoforge" => {
+                deps.insert("neoforge".into(), serde_json::Value::String(loader_version));
+            }
+            "forge" => {
+                deps.insert("forge".into(), serde_json::Value::String(loader_version));
+            }
+            _ => {}
+        }
+    }
+
+    let index = serde_json::json!({
+        "formatVersion": 1,
+        "game": "minecraft",
+        "versionId": "1.0.0",
+        "name": pack_name,
+        "summary": "Exportado desde Nebula Launcher",
+        "files": files_json,
+        "dependencies": deps,
+    });
+    entries.insert(
+        0,
+        ZipWriteEntry {
+            path: "modrinth.index.json".to_string(),
+            data: serde_json::to_vec_pretty(&index).map_err(|e| e.to_string())?,
+        },
+    );
+
+    let exports_dir = mc_dir.join(".nebula-launcher").join("exports");
+    let out_path = exports_dir.join(format!("{safe}-{mc_version}.mrpack"));
+    let bytes = build_zip_bytes(&entries)?;
+    std::fs::create_dir_all(&exports_dir).map_err(|e| format!("Error creando exports: {e}"))?;
+    std::fs::write(&out_path, &bytes).map_err(|e| format!("Error guardando .mrpack: {e}"))?;
+
+    Ok(ExportInstanceZipResult {
+        output_path: out_path.to_string_lossy().replace('\\', "/"),
+        entries_count: entries.len(),
+        size_bytes: bytes.len() as u64,
+    })
 }
 
 pub async fn export_instance_zip(
@@ -1380,5 +1657,72 @@ mod tests {
         assert!(!sandbox.join("evil.jar").exists());
         assert!(!sandbox.join("escape.txt").exists());
         let _ = std::fs::remove_dir_all(&sandbox);
+    }
+
+    #[test]
+    fn mrpack_validator_checks_allowed_hosts_sha512_and_export_exclusions() {
+        assert!(is_allowed_mrpack_url("https://cdn.modrinth.com/data/abc/mod.jar"));
+        assert!(is_allowed_mrpack_url("https://maven.modrinth.com/test.jar"));
+        assert!(!is_allowed_mrpack_url("http://cdn.modrinth.com/data/abc/mod.jar"));
+        assert!(!is_allowed_mrpack_url("https://evil.example.com/mod.jar"));
+        assert!(!is_allowed_mrpack_url("https://cdn.modrinth.com.evil.com/mod.jar"));
+
+        assert!(should_exclude_from_mrpack_override("logs/latest.log"));
+        assert!(should_exclude_from_mrpack_override("crash-reports/crash-1.txt"));
+        assert!(should_exclude_from_mrpack_override("screenshots/a.png"));
+        assert!(should_exclude_from_mrpack_override("accounts.json"));
+        assert!(should_exclude_from_mrpack_override("vault/secret.bin"));
+        assert!(should_exclude_from_mrpack_override("sessions/tok.json"));
+        assert!(!should_exclude_from_mrpack_override("config/sodium.json"));
+        assert!(!should_exclude_from_mrpack_override("options.txt"));
+
+        let sandbox = tempfile::tempdir().unwrap();
+        let bad_host_mrpack = build_zip_bytes(&[ZipWriteEntry {
+            path: "modrinth.index.json".into(),
+            data: serde_json::json!({
+                "formatVersion": 1,
+                "game": "minecraft",
+                "name": "BadHost",
+                "dependencies": { "minecraft": "1.21.1" },
+                "files": [{
+                    "path": "mods/evil.jar",
+                    "hashes": { "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709" },
+                    "downloads": ["https://evil.example.com/evil.jar"],
+                    "fileSize": 0
+                }]
+            })
+            .to_string()
+            .into_bytes(),
+        }])
+        .unwrap();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        assert!(rt
+            .block_on(install_mrpack_bytes(sandbox.path(), &bad_host_mrpack, None, None, None))
+            .is_err());
+
+        let bad_sha512_mrpack = build_zip_bytes(&[ZipWriteEntry {
+            path: "modrinth.index.json".into(),
+            data: serde_json::json!({
+                "formatVersion": 1,
+                "game": "minecraft",
+                "name": "BadSha512",
+                "dependencies": { "minecraft": "1.21.1" },
+                "files": [{
+                    "path": "mods/test.jar",
+                    "hashes": {
+                        "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+                        "sha512": "short"
+                    },
+                    "downloads": ["https://cdn.modrinth.com/test.jar"],
+                    "fileSize": 0
+                }]
+            })
+            .to_string()
+            .into_bytes(),
+        }])
+        .unwrap();
+        assert!(rt
+            .block_on(install_mrpack_bytes(sandbox.path(), &bad_sha512_mrpack, None, None, None))
+            .is_err());
     }
 }
