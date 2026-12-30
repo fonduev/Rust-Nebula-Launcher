@@ -28,7 +28,9 @@ jobs:
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: "./src-tauri -> target"
+          workspaces: |
+            ./src-tauri -> target
+            ./installer -> target
 
       - name: Install frontend dependencies
         run: npm ci
@@ -38,6 +40,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri build
+
+      - name: Build custom bootstrapper (NebulaSetup.exe)
+        run: cargo build --release --manifest-path installer/Cargo.toml
 
       - name: Generate SHA256SUMS.txt and latest.json
         shell: pwsh
@@ -53,8 +58,15 @@ jobs:
             Copy-Item -Force $exe.FullName $uploadExePath
           }
 
-          $hash = (Get-FileHash -Path $uploadExePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $uploadName" | Set-Content -Path "SHA256SUMS.txt" -Encoding ascii
+          $bootstrapExe = "installer/target/release/NebulaSetup.exe"
+          if (-not (Test-Path $bootstrapExe)) { throw "Missing $bootstrapExe" }
+
+          $nsisHash = (Get-FileHash -Path $uploadExePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $bootHash = (Get-FileHash -Path $bootstrapExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          @(
+            "$bootHash  NebulaSetup.exe",
+            "$nsisHash  $uploadName"
+          ) | Set-Content -Path "SHA256SUMS.txt" -Encoding ascii
           Get-Content "SHA256SUMS.txt"
 
           $sigFile = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe.sig" | Select-Object -First 1
@@ -75,6 +87,8 @@ jobs:
           }
           $version = $tag.TrimStart('v', 'V')
           $pubDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          # IMPORTANT: latest.json MUST keep pointing to the NSIS installer (*_x64-setup.exe)
+          # so tauri-plugin-updater continues to verify and apply in-app updates cleanly.
           $downloadUrl = "https://github.com/${{ github.repository }}/releases/download/$tag/$uploadName"
 
           $latest = [ordered]@{
@@ -92,6 +106,7 @@ jobs:
           Get-Content "latest.json"
           "EXE_ASSET=$uploadExePath" | Out-File -FilePath $env:GITHUB_ENV -Append
           "SIG_ASSET=$uploadSigPath" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "BOOT_ASSET=$bootstrapExe" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -99,6 +114,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           files: |
+            ${{ env.BOOT_ASSET }}
             ${{ env.EXE_ASSET }}
             ${{ env.SIG_ASSET }}
             SHA256SUMS.txt

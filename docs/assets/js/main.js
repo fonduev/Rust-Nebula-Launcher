@@ -214,6 +214,8 @@
       "dl.meta.date": "Publicación",
       "dl.meta.size": "Tamaño",
       "dl.btn.primary_fallback": "Ver releases en GitHub",
+      "dl.btn.bootstrap": "Descargar NebulaSetup.exe",
+      "dl.btn.classic_nsis": "Instalador clásico NSIS (.exe)",
       "dl.btn.checksum": "SHA256SUMS.txt",
       "dl.btn.changelog": "Changelog",
       "dl.t1.t": "Distribución directa",
@@ -512,6 +514,8 @@
       "dl.meta.date": "Published",
       "dl.meta.size": "Size",
       "dl.btn.primary_fallback": "View releases on GitHub",
+      "dl.btn.bootstrap": "Download NebulaSetup.exe",
+      "dl.btn.classic_nsis": "Classic offline NSIS installer (.exe)",
       "dl.btn.checksum": "SHA256SUMS.txt",
       "dl.btn.changelog": "Changelog",
       "dl.t1.t": "Direct distribution",
@@ -793,6 +797,8 @@
     var elBtn = document.getElementById("dl-primary-btn");
     var elSumBtn = document.getElementById("dl-checksum-btn");
     var elFile = document.getElementById("dl-filename");
+    var elClassicWrap = document.getElementById("dl-classic-wrap");
+    var elClassicLink = document.getElementById("dl-classic-link");
 
     if (!data || !data.tag_name) {
       if (elStatus) {
@@ -807,6 +813,7 @@
         elBtn.textContent = t("dl.btn.primary_fallback");
       }
       if (elSumBtn) elSumBtn.hidden = true;
+      if (elClassicWrap) elClassicWrap.hidden = true;
       if (elFile) {
         elFile.textContent = currentLang === "en"
           ? "Open GitHub Releases to check available installers."
@@ -816,8 +823,13 @@
     }
 
     var assets = Array.isArray(data.assets) ? data.assets : [];
+    var bootstrap = assets.find(function (a) {
+      return typeof a.name === "string" && a.name.toLowerCase() === "nebulasetup.exe";
+    });
     var nsis = assets.find(function (a) {
-      return typeof a.name === "string" && a.name.toLowerCase().endsWith(".exe");
+      return typeof a.name === "string" && a.name.toLowerCase().endsWith("-setup.exe");
+    }) || assets.find(function (a) {
+      return typeof a.name === "string" && a.name.toLowerCase().endsWith(".exe") && a.name.toLowerCase() !== "nebulasetup.exe";
     });
     var sums = assets.find(function (a) {
       return typeof a.name === "string" && a.name.toUpperCase() === "SHA256SUMS.TXT";
@@ -830,7 +842,23 @@
     if (elVersion) elVersion.textContent = data.tag_name;
     if (elDate) elDate.textContent = formatDateLocale(data.published_at);
 
-    if (nsis) {
+    if (bootstrap && bootstrap.browser_download_url) {
+      if (elSize) elSize.textContent = formatMiB(bootstrap.size);
+      if (elBtn) {
+        elBtn.href = bootstrap.browser_download_url;
+        elBtn.textContent = t("dl.btn.bootstrap");
+      }
+      if (elFile) {
+        elFile.textContent = bootstrap.name + (nsis ? " · " + nsis.name : "");
+      }
+      if (elClassicWrap && elClassicLink && nsis && nsis.browser_download_url) {
+        elClassicLink.href = nsis.browser_download_url;
+        elClassicLink.textContent = t("dl.btn.classic_nsis") + " (" + formatMiB(nsis.size) + ")";
+        elClassicWrap.hidden = false;
+      } else if (elClassicWrap) {
+        elClassicWrap.hidden = true;
+      }
+    } else if (nsis) {
       if (elSize) elSize.textContent = formatMiB(nsis.size);
       if (elBtn) {
         elBtn.href = nsis.browser_download_url;
@@ -839,6 +867,7 @@
       if (elFile) {
         elFile.textContent = nsis.name;
       }
+      if (elClassicWrap) elClassicWrap.hidden = true;
     } else {
       if (elSize) elSize.textContent = "GitHub";
       if (elBtn) {
@@ -850,6 +879,7 @@
           ? "No Windows installer attached yet."
           : "Sin instalador Windows adjunto todavía.";
       }
+      if (elClassicWrap) elClassicWrap.hidden = true;
     }
 
     if (elSumBtn) {
