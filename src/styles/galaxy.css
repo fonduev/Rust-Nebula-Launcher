@@ -232,6 +232,80 @@ body,
   will-change: transform, width, opacity;
 }
 
+@keyframes nebulaSplashLogo {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  30.77% {
+    opacity: 1;
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.5);
+  }
+}
+
+@keyframes nebulaSplashBackdrop {
+  0%,
+  30.77% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes nebulaAppReveal {
+  0%,
+  30.77% {
+    opacity: 0;
+    transform: scale(0.975);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes nebulaFadeOutQuick {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes nebulaFadeInQuick {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.nebula-splash-backdrop {
+  will-change: opacity;
+  animation: nebulaSplashBackdrop 780ms both;
+}
+
+.nebula-splash-logo {
+  will-change: transform, opacity;
+  animation: nebulaSplashLogo 780ms both;
+}
+
+.nebula-app-reveal {
+  will-change: transform, opacity;
+  animation: nebulaAppReveal 780ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nebula-view-enter,
   .nebula-card-enter {
@@ -239,5 +313,18 @@ body,
   }
   .nebula-nav-indicator {
     transition: none !important;
+  }
+  .nebula-splash-backdrop {
+    animation: nebulaFadeOutQuick 200ms ease-out both !important;
+  }
+  .nebula-splash-logo {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .nebula-app-reveal {
+    will-change: opacity;
+    animation: nebulaFadeInQuick 200ms ease-out both !important;
+    transform: none !important;
   }
 }

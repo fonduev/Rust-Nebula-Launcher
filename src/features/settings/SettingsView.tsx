@@ -21,6 +21,10 @@ import {
 } from "lucide-react";
 import { LegalModal, type LegalTab } from "../../components/legal/LegalModal";
 import {
+  isLaunchIntroEnabled,
+  setLaunchIntroEnabled,
+} from "../../components/layout/SplashIntro";
+import {
   CHANGELOG_RELEASES,
   DISCORD_INVITE_URL,
   GITHUB_ISSUES_URL,
@@ -164,6 +168,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   );
   const [savingJava, setSavingJava] = useState(false);
   const [javaFeedback, setJavaFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [launchIntroOn, setLaunchIntroOn] = useState<boolean>(() => isLaunchIntroEnabled());
 
   const nebulaAccount =
     bootstrap.accounts.accounts.find(
@@ -627,6 +632,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 ))}
               </div>
             )}
+            <ObsSwitch
+              checked={launchIntroOn}
+              onClick={() => {
+                const next = !launchIntroOn;
+                setLaunchIntroOn(next);
+                setLaunchIntroEnabled(next);
+              }}
+              label={<span className="text-left text-[#E4E4E7]">Animación de inicio</span>}
+              className="w-full rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2.5 text-xs"
+            />
           </section>
 
           {/* Preferencias + Discord */}

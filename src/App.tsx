@@ -36,6 +36,11 @@ import {
 import type { Update } from "@tauri-apps/plugin-updater";
 import { BackgroundStage } from "./components/layout/BackgroundStage";
 import { Sidebar, type NavTab } from "./components/layout/Sidebar";
+import {
+  isLaunchIntroEnabled,
+  prefersReducedMotion,
+  SplashIntro,
+} from "./components/layout/SplashIntro";
 import { TopNav } from "./components/layout/TopNav";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
 import { HomeView } from "./features/home/HomeView";
@@ -146,6 +151,11 @@ export function App() {
   const [versionPanoramas, setVersionPanoramas] = useState<Record<string, string>>({});
   const pendingAutoLaunchRef = useRef<string | null>(null);
   const ramInitializedRef = useRef<boolean>(false);
+  const [introReducedMotion] = useState<boolean>(() => prefersReducedMotion());
+  const [introActive, setIntroActive] = useState<boolean>(() => isLaunchIntroEnabled());
+  const handleIntroDone = useCallback(() => {
+    setIntroActive(false);
+  }, []);
 
   const refreshBootstrap = useCallback(async () => {
     try {
@@ -692,30 +702,44 @@ export function App() {
   if (accountGateMode === "gate") {
     return (
       <>
-      <AccountGateView
-        offlineUsername={offlineUsername}
-        onChangeOfflineUsername={setOfflineUsername}
-        savedNebulaAccount={savedNebulaAccount}
-        performanceMode={bootstrap.config.performanceMode}
-        onEnterOffline={(name) => {
-          setOfflineUsername(name);
-          setAccountGateMode("offline");
-          setActiveTab("home");
-        }}
-        onEnterNebula={(acc) => {
-          setActiveNebulaOverride(acc);
-          setAccountGateMode("nebula");
-          setActiveTab("home");
-          void refreshBootstrap();
-        }}
-      />
-      {closePromptModal}
+        <div
+          className={`h-screen w-screen bg-[#09090B] ${
+            introActive ? "nebula-app-reveal" : ""
+          }`}
+        >
+          <AccountGateView
+            offlineUsername={offlineUsername}
+            onChangeOfflineUsername={setOfflineUsername}
+            savedNebulaAccount={savedNebulaAccount}
+            performanceMode={bootstrap.config.performanceMode}
+            onEnterOffline={(name) => {
+              setOfflineUsername(name);
+              setAccountGateMode("offline");
+              setActiveTab("home");
+            }}
+            onEnterNebula={(acc) => {
+              setActiveNebulaOverride(acc);
+              setAccountGateMode("nebula");
+              setActiveTab("home");
+              void refreshBootstrap();
+            }}
+          />
+        </div>
+        {closePromptModal}
+        {introActive && (
+          <SplashIntro reducedMotion={introReducedMotion} onDone={handleIntroDone} />
+        )}
       </>
     );
   }
 
   return (
-    <div className="relative flex h-screen w-screen overflow-hidden bg-[#09090B] text-[#FAFAFA]">
+    <>
+    <div
+      className={`relative flex h-screen w-screen overflow-hidden bg-[#09090B] text-[#FAFAFA] ${
+        introActive ? "nebula-app-reveal" : ""
+      }`}
+    >
       <BackgroundStage
         wallpaper={activeWallpaper}
         backgroundUrl={activeHomeBackgroundUrl}
@@ -954,6 +978,10 @@ export function App() {
       )}
       {closePromptModal}
     </div>
+    {introActive && (
+      <SplashIntro reducedMotion={introReducedMotion} onDone={handleIntroDone} />
+    )}
+    </>
   );
 }
 
