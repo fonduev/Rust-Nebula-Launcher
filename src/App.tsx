@@ -35,7 +35,8 @@ import {
 } from "./lib/updater";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { BackgroundStage } from "./components/layout/BackgroundStage";
-import { TopNav, type NavTab } from "./components/layout/TopNav";
+import { Sidebar, type NavTab } from "./components/layout/Sidebar";
+import { TopNav } from "./components/layout/TopNav";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
 import { HomeView } from "./features/home/HomeView";
 import { AccountGateView } from "./features/accounts/AccountGateView";
@@ -714,7 +715,7 @@ export function App() {
   }
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#09090B] text-[#FAFAFA]">
+    <div className="relative flex h-screen w-screen overflow-hidden bg-[#09090B] text-[#FAFAFA]">
       <BackgroundStage
         wallpaper={activeWallpaper}
         backgroundUrl={activeHomeBackgroundUrl}
@@ -722,7 +723,7 @@ export function App() {
         showWallpaper={showWallpaper}
       />
 
-      <TopNav
+      <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         activeMicrosoftAccount={activeMicrosoftAccount}
@@ -734,8 +735,11 @@ export function App() {
         logCount={logs.length}
       />
 
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
+        <TopNav transparent={Boolean(activeHomeBackgroundUrl) && activeTab === "home"} />
+
       {bootstrapError && (
-        <div className="relative z-20 mx-6 mt-2 rounded-[8px] border border-[#EF4444]/40 bg-[#111113] px-4 py-2 text-xs text-[#FCA5A5]">
+        <div className="relative z-20 mx-6 mt-1 rounded-[8px] border border-[#EF4444]/40 bg-[#111113] px-4 py-2 text-xs text-[#FCA5A5]">
           {bootstrapError}
         </div>
       )}
@@ -744,7 +748,7 @@ export function App() {
         updaterState.stage === "downloading" ||
         updaterState.stage === "ready") &&
         !updateDismissed && (
-          <div className="relative z-20 mx-6 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#2E2E34] bg-[#111113] px-4 py-2 text-xs text-[#FAFAFA]">
+          <div className="relative z-20 mx-6 mt-1 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#2E2E34] bg-[#111113] px-4 py-2 text-xs text-[#FAFAFA]">
             <span>
               {updaterState.stage === "ready" ? (
                 <>Actualización <strong>v{updaterState.latestVersion}</strong> lista para aplicar.</>
@@ -868,32 +872,13 @@ export function App() {
         />
       ) : activeTab === "servers" ? (
         <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="relative z-10 mx-6 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] px-5 py-3">
-            <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Servidores</h1>
-
-            {bootstrap.instances.length > 0 && activeInstanceForServers && (
-              <label className="flex items-center gap-2 text-xs">
-                <span className="text-[#71717A]">Instancia</span>
-                <select
-                  value={activeInstanceForServers.folderName}
-                  onChange={(e) => setSelectedInstanceFolder(e.target.value)}
-                  className="cursor-pointer rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 text-xs font-medium text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
-                >
-                  {bootstrap.instances.map((inst) => (
-                    <option key={inst.folderName} value={inst.folderName} className="bg-[#111113]">
-                      {inst.name} ({inst.mcVersion})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-
           {activeInstanceForServers ? (
             <WorldsOptionsModal
               instance={activeInstanceForServers}
               initialTab="servers"
               embedded
+              instances={bootstrap.instances}
+              onSelectInstance={setSelectedInstanceFolder}
               onConnectServer={(serverIp) => {
                 setSelectedInstanceFolder(activeInstanceForServers.folderName);
                 void handleLaunchGame(
@@ -937,6 +922,7 @@ export function App() {
           }}
         />
       )}
+      </div>
       </div>
 
       <ConsoleDrawer

@@ -103,10 +103,10 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
   }, [pose]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col items-center justify-center overflow-hidden">
+    <div className="group/skin relative flex h-full min-h-0 w-full flex-col items-center justify-center overflow-hidden">
       {/* Placa discreta de jugador sobre la skin */}
       {!compact && (
-        <div className="z-10 mb-1 flex items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#111113]/90 px-3 py-1 text-xs">
+        <div className="z-10 mb-1 flex items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#111113]/85 px-3 py-1 text-xs">
           <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
           <span className="font-medium text-[#FAFAFA]">{playerName}</span>
           {accountStatus && (
@@ -138,8 +138,8 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
         )}
       </div>
 
-      {/* Barra mate de pose: #111113 + borde #1F1F23 + botón activo blanco */}
-      <div className="z-10 mt-1 flex items-center gap-1 rounded-[8px] border border-[#1F1F23] bg-[#111113] p-1 text-[11px]">
+      {/* Barra mate de pose: oculta en reposo, aparece suavemente al pasar el mouse sobre el visor */}
+      <div className="pointer-events-none z-10 mt-1 flex items-center gap-1 rounded-[8px] border border-[#1F1F23] bg-[#111113]/95 p-1 text-[11px] opacity-0 transition-opacity duration-200 group-hover/skin:pointer-events-auto group-hover/skin:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
         {POSE_OPTIONS.map((option) => {
           const active = pose === option.id;
           return (

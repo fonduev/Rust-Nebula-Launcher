@@ -1,12 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
+  Cloud,
   Download,
+  MoreHorizontal,
   Paintbrush,
   RefreshCw,
   Search,
+  Sparkles,
   Upload,
 } from "lucide-react";
+import { FloatingMenu } from "../../components/ui/FloatingMenu";
 import { HeroSkinCanvas, type SkinPose } from "../../components/skin/HeroSkinCanvas";
 import { SkinEditor2DModal } from "./SkinEditor2DModal";
 import {
@@ -136,6 +140,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
   const [editorOpen, setEditorOpen] = useState(false);
   const [isDraggingSkin, setIsDraggingSkin] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [moreMenuAnchor, setMoreMenuAnchor] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     void fetch("/clothing/catalog.json")
@@ -418,53 +423,49 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
           </div>
         )}
 
-        {/* Subir skin PNG + Buscar por usuario */}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="space-y-2.5 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3.5 text-xs">
-            <div className="text-sm font-medium text-[#FAFAFA]">Subir skin PNG</div>
-            <p className="text-[11px] text-[#71717A]">Compatible con 64×64 y 64×32.</p>
-            <label className="obs-btn-secondary flex cursor-pointer items-center justify-center gap-2 px-3 py-2 font-medium">
-              <Upload className="h-3.5 w-3.5" />
-              <span>Seleccionar archivo</span>
-              <input
-                type="file"
-                accept="image/png"
-                className="hidden"
-                onChange={(e) => {
-                  void handleLoadLocalFile(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-          </div>
-
-          <div className="space-y-2.5 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3.5 text-xs">
-            <div className="text-sm font-medium text-[#FAFAFA]">Buscar por usuario</div>
-            <p className="text-[11px] text-[#71717A]">Nombre de jugador o UUID de Minecraft.</p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handleStealSkin();
+        {/* Barra horizontal compacta: Subir PNG + Buscar por usuario en una sola línea */}
+        <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] p-2 text-xs">
+          <label className="obs-btn-secondary inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3 py-1.5 font-medium">
+            <Upload className="h-3.5 w-3.5" />
+            <span>Subir PNG</span>
+            <input
+              type="file"
+              accept="image/png"
+              className="hidden"
+              onChange={(e) => {
+                void handleLoadLocalFile(e.target.files?.[0]);
+                e.target.value = "";
               }}
-              className="flex gap-1.5"
-            >
+            />
+          </label>
+
+          <div className="h-5 w-px bg-[#1F1F23]" />
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleStealSkin();
+            }}
+            className="flex min-w-[200px] flex-1 items-center gap-1.5"
+          >
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
               <input
                 type="text"
                 value={stealQuery}
                 onChange={(e) => setStealQuery(e.target.value)}
-                placeholder="Usuario o UUID"
-                className="min-w-0 flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
+                placeholder="Buscar por usuario o UUID..."
+                className="w-full rounded-[6px] border border-[#27272A] bg-[#18181B] py-1.5 pl-8 pr-2.5 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
-              <button
-                type="submit"
-                disabled={busy}
-                className="obs-btn-secondary inline-flex shrink-0 cursor-pointer items-center gap-1 px-3 py-2 font-medium disabled:opacity-50"
-              >
-                {busy ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
-                Buscar
-              </button>
-            </form>
-          </div>
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="obs-btn-secondary inline-flex shrink-0 cursor-pointer items-center gap-1 px-3 py-1.5 font-medium disabled:opacity-50"
+            >
+              {busy ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : "Buscar"}
+            </button>
+          </form>
         </div>
 
         {/* Accesorios */}
@@ -529,51 +530,68 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
           </div>
         </div>
 
-        {/* Acciones finales: un único primario blanco */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1F1F23] pt-3.5">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleApplyAndSave()}
-              className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Aplicar skin
-            </button>
-            {activeNebulaAccount && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleSaveNebulaSkin()}
-                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium disabled:opacity-50"
-              >
-                Guardar en cuenta
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => handleDownloadComposed()}
-              className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Exportar PNG
-            </button>
-          </div>
+        {/* Acciones finales: 1 CTA primario blanco + menú ⋯ para acciones secundarias */}
+        <div className="flex items-center justify-between gap-2 border-t border-[#1F1F23] pt-3.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleApplyAndSave()}
+            className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            Aplicar skin
+          </button>
 
           <button
             type="button"
-            disabled={busy || !activeMicrosoftAccount}
-            title={
-              activeMicrosoftAccount
-                ? "Subir skin a tu perfil de Mojang"
-                : "Requiere una cuenta Microsoft verificada"
-            }
-            onClick={() => void handleUploadMojang()}
-            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45"
+            aria-label="Más acciones de skin"
+            aria-haspopup="menu"
+            aria-expanded={Boolean(moreMenuAnchor)}
+            onClick={(e) => {
+              const el = e.currentTarget;
+              setMoreMenuAnchor((prev) => (prev ? null : el));
+            }}
+            className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] border px-2.5 text-xs font-medium transition-colors ${
+              moreMenuAnchor
+                ? "border-[#2E2E34] bg-[#27272A] text-[#FAFAFA]"
+                : "border-[#27272A] bg-[#18181B] text-[#A1A1AA] hover:text-[#FAFAFA]"
+            }`}
           >
-            Subir a Mojang
+            <MoreHorizontal className="h-4 w-4" />
+            <span>Más</span>
           </button>
+
+          <FloatingMenu
+            open={Boolean(moreMenuAnchor)}
+            anchorEl={moreMenuAnchor}
+            onClose={() => setMoreMenuAnchor(null)}
+            align="right"
+            width={224}
+            items={[
+              ...(activeNebulaAccount
+                ? [
+                    {
+                      label: "Guardar en cuenta",
+                      icon: <Cloud className="h-3.5 w-3.5" />,
+                      disabled: busy,
+                      onClick: () => void handleSaveNebulaSkin(),
+                    },
+                  ]
+                : []),
+              {
+                label: "Exportar PNG",
+                icon: <Download className="h-3.5 w-3.5" />,
+                onClick: () => handleDownloadComposed(),
+              },
+              {
+                label: activeMicrosoftAccount ? "Subir a Mojang" : "Subir a Mojang (Microsoft)",
+                icon: <Sparkles className="h-3.5 w-3.5" />,
+                disabled: busy || !activeMicrosoftAccount,
+                dividerBefore: true,
+                onClick: () => void handleUploadMojang(),
+              },
+            ]}
+          />
         </div>
       </section>
 

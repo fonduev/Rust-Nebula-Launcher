@@ -9,6 +9,7 @@ import {
   FolderOpen,
   Globe,
   Maximize2,
+  MoreHorizontal,
   Pencil,
   Play,
   Plus,
@@ -22,6 +23,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { FloatingMenu } from "../../components/ui/FloatingMenu";
 import {
   addInstanceServer,
   applyFpsPreset,
@@ -64,6 +66,8 @@ interface WorldsOptionsModalProps {
   initialTab?: InstanceModalTab;
   onClose?: () => void;
   embedded?: boolean;
+  instances?: SandboxInstance[];
+  onSelectInstance?: (folderName: string) => void;
   onConnectServer?: (serverIp: string) => void;
 }
 
@@ -83,6 +87,8 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   initialTab = "worlds",
   onClose,
   embedded = false,
+  instances,
+  onSelectInstance,
   onConnectServer,
 }) => {
   const [tab, setTab] = useState<InstanceModalTab>(initialTab);
@@ -106,6 +112,12 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   const [serverIpDraft, setServerIpDraft] = useState("");
   const [serverTexturesDraft, setServerTexturesDraft] = useState<"prompt" | "yes" | "no">("prompt");
   const [editingServerIdx, setEditingServerIdx] = useState<number | null>(null);
+  const [serverModalOpen, setServerModalOpen] = useState(false);
+  const [serverMenuState, setServerMenuState] = useState<{
+    idx: number;
+    srv: SavedServerEntry;
+    anchor: HTMLElement;
+  } | null>(null);
   const [exportDest, setExportDest] = useState("");
   const [confirmDeleteWorld, setConfirmDeleteWorld] = useState<string | null>(null);
   const [confirmDeleteShot, setConfirmDeleteShot] = useState<string | null>(null);
@@ -211,6 +223,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
         text: editingServerIdx !== null ? "Servidor actualizado." : "Servidor añadido.",
       });
       resetServerForm();
+      setServerModalOpen(false);
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -250,6 +263,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     setServerTexturesDraft(
       srv.acceptTextures === true ? "yes" : srv.acceptTextures === false ? "no" : "prompt"
     );
+    setServerModalOpen(true);
   };
 
   const handleDeleteServer = async (idx: number, srv: SavedServerEntry) => {
@@ -430,35 +444,69 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] px-5 py-3.5">
-          <div>
-            <h2 className="text-sm font-semibold text-[#FAFAFA]">{instance.name}</h2>
-            <p className="tabular-nums text-[11px] text-[#71717A]">
-              {instance.mcVersion} · {instance.loader}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap rounded-[8px] border border-[#27272A] bg-[#09090B] p-0.5 text-xs">
-              {(
-                [
-                  { id: "worlds", label: `Mundos (${worlds.length})`, icon: <Globe className="h-3.5 w-3.5" /> },
-                  { id: "options", label: "Opciones", icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
-                  { id: "screenshots", label: `Capturas (${screenshots.length})`, icon: <Camera className="h-3.5 w-3.5" /> },
-                  { id: "servers", label: `Servidores (${servers.length})`, icon: <Server className="h-3.5 w-3.5" /> },
-                ] as const
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2.5 py-1 font-medium transition-colors ${
-                    tab === t.id ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A] hover:text-[#FAFAFA]"
-                  }`}
+          {embedded && tab === "servers" ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Servidores</h1>
+              {instances && instances.length > 0 && onSelectInstance && (
+                <select
+                  value={instance.folderName}
+                  onChange={(e) => onSelectInstance(e.target.value)}
+                  aria-label="Instancia"
+                  className="cursor-pointer rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
                 >
-                  {t.icon}
-                  <span className="tabular-nums">{t.label}</span>
-                </button>
-              ))}
+                  {instances.map((inst) => (
+                    <option key={inst.folderName} value={inst.folderName} className="bg-[#111113]">
+                      {inst.name} ({inst.mcVersion})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
+          ) : (
+            <div>
+              <h2 className="text-sm font-semibold text-[#FAFAFA]">{instance.name}</h2>
+              <p className="tabular-nums text-[11px] text-[#71717A]">
+                {instance.mcVersion} · {instance.loader}
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {embedded && tab === "servers" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  resetServerForm();
+                  setServerModalOpen(true);
+                }}
+                className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Añadir servidor
+              </button>
+            ) : (
+              <div className="flex flex-wrap rounded-[8px] border border-[#27272A] bg-[#09090B] p-0.5 text-xs">
+                {(
+                  [
+                    { id: "worlds", label: `Mundos (${worlds.length})`, icon: <Globe className="h-3.5 w-3.5" /> },
+                    { id: "options", label: "Opciones", icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
+                    { id: "screenshots", label: `Capturas (${screenshots.length})`, icon: <Camera className="h-3.5 w-3.5" /> },
+                    { id: "servers", label: `Servidores (${servers.length})`, icon: <Server className="h-3.5 w-3.5" /> },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id)}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2.5 py-1 font-medium transition-colors ${
+                      tab === t.id ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A] hover:text-[#FAFAFA]"
+                    }`}
+                  >
+                    {t.icon}
+                    <span className="tabular-nums">{t.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {onClose && (
               <button
                 type="button"
@@ -951,143 +999,39 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
           </div>
           );
         })() : (
-          <div className="galaxy-scrollbar flex flex-1 flex-col gap-3 overflow-y-auto p-5 text-xs">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handlePing(customPingAddr);
-              }}
-              className="flex gap-2"
-            >
-              <input
-                type="text"
-                value={customPingAddr}
-                onChange={(e) => setCustomPingAddr(e.target.value)}
-                placeholder="Probar servidor (ej. mc.hypixel.net)"
-                className="flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 font-mono text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={busy || !customPingAddr.trim()}
-                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-medium disabled:opacity-50"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Ping
-              </button>
-            </form>
-
-            {pings[customPingAddr.trim()] && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#27272A] bg-[#18181B] p-3 text-xs">
-                <span className="flex min-w-0 flex-1 items-center gap-2 text-[#FAFAFA]">
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      pings[customPingAddr.trim()].online ? "bg-[#22C55E]" : "bg-[#EF4444]"
-                    }`}
-                  />
-                  {(() => {
-                    const p = pings[customPingAddr.trim()];
-                    return p.online
-                      ? `${p.host}:${p.port} · ${p.latencyMs} ms · ${p.playersOnline ?? 0}/${p.playersMax ?? 0} · ${p.versionName ?? "?"}`
-                      : `Sin respuesta · ${p.error ?? ""}`;
-                  })()}
-                </span>
+          <div className="galaxy-scrollbar flex flex-1 flex-col gap-2.5 overflow-y-auto p-5 text-xs">
+            {!embedded && (
+              <div className="flex justify-end">
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void handleQuickSaveFromPing(
-                      customPingAddr.trim(),
-                      pings[customPingAddr.trim()]
-                    )
-                  }
-                  className="obs-btn-secondary inline-flex shrink-0 cursor-pointer items-center gap-1 px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
+                  onClick={() => {
+                    resetServerForm();
+                    setServerModalOpen(true);
+                  }}
+                  className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
                 >
-                  <Plus className="h-3 w-3" />
-                  Guardar
+                  <Plus className="h-3.5 w-3.5" />
+                  Añadir servidor
                 </button>
               </div>
             )}
-
-            {/* Formulario Añadir / Editar */}
-            <form
-              onSubmit={(e) => void handleSaveServerForm(e)}
-              className="grid grid-cols-1 gap-2 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3 md:grid-cols-12"
-            >
-              <input
-                type="text"
-                required
-                value={serverNameDraft}
-                onChange={(e) => setServerNameDraft(e.target.value)}
-                placeholder="Nombre"
-                aria-label="Nombre del servidor"
-                className="rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none md:col-span-3"
-              />
-              <input
-                type="text"
-                required
-                value={serverIpDraft}
-                onChange={(e) => setServerIpDraft(e.target.value)}
-                placeholder="Dirección IP o dominio"
-                aria-label="Dirección IP del servidor"
-                className="rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 font-mono text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none md:col-span-4"
-              />
-              <select
-                value={serverTexturesDraft}
-                onChange={(e) =>
-                  setServerTexturesDraft(e.target.value as "prompt" | "yes" | "no")
-                }
-                aria-label="Paquetes de recursos"
-                className="cursor-pointer rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none md:col-span-2"
-              >
-                <option value="prompt" className="bg-[#111113]">Preguntar</option>
-                <option value="yes" className="bg-[#111113]">Aceptar</option>
-                <option value="no" className="bg-[#111113]">Rechazar</option>
-              </select>
-              <div className="flex gap-1.5 md:col-span-3">
-                <button
-                  type="submit"
-                  disabled={busy || !serverNameDraft.trim() || !serverIpDraft.trim()}
-                  className="obs-btn-secondary inline-flex flex-1 cursor-pointer items-center justify-center gap-1 px-3 py-2 text-xs font-medium disabled:opacity-50"
-                >
-                  {editingServerIdx !== null ? (
-                    <>
-                      <Save className="h-3.5 w-3.5" />
-                      Guardar
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="h-3.5 w-3.5" />
-                      Añadir
-                    </>
-                  )}
-                </button>
-                {editingServerIdx !== null && (
-                  <button
-                    type="button"
-                    onClick={resetServerForm}
-                    className="obs-btn-secondary cursor-pointer px-2.5 py-2 text-xs"
-                  >
-                    Cancelar
-                  </button>
-                )}
-              </div>
-            </form>
 
             {servers.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center rounded-[10px] border border-dashed border-[#27272A] bg-[#09090B] px-6 py-12 text-center">
                 <Server className="mb-3 h-7 w-7 text-[#71717A]" />
                 <div className="text-sm font-medium text-[#FAFAFA]">Aún no hay servidores guardados</div>
                 <p className="mt-1 max-w-sm text-xs text-[#71717A]">
-                  Añade una dirección arriba para conectarte rápido.
+                  Usa &ldquo;+ Añadir servidor&rdquo; para guardar direcciones o hacer ping manual.
                 </p>
               </div>
             ) : (
               servers.map((srv, idx) => {
                 const p = pings[srv.ip];
+                const menuOpenHere = serverMenuState?.idx === idx;
                 return (
                   <div
                     key={`${idx}-${srv.name}-${srv.ip}`}
-                    className="flex flex-wrap items-center gap-3 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3.5"
+                    className="group flex flex-wrap items-center gap-3 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3.5 transition-colors hover:border-[#2E2E34] hover:bg-[#141417]"
                   >
                     {(p?.favicon || srv.iconDataUrl) ? (
                       <img
@@ -1118,16 +1062,20 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       <div className="mt-0.5 truncate text-[11px] text-[#71717A]">
                         {p?.online
                           ? `${p.versionName ?? "?"}${p.motd ? ` — ${stripMcColorCodes(p.motd)}` : ""}`
-                          : p?.error || "Pulsa Ping para consultar estado."}
+                          : p?.error || "Listo para conectar"}
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex items-center gap-1.5">
                       {onConnectServer && (
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => onConnectServer(srv.ip)}
-                          className="obs-btn-primary inline-flex cursor-pointer items-center gap-1 px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+                          className={`obs-btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 px-3 text-[11px] font-semibold transition-opacity duration-150 disabled:opacity-50 ${
+                            menuOpenHere
+                              ? "opacity-100"
+                              : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+                          }`}
                         >
                           <Play className="h-3 w-3 fill-current" />
                           Entrar
@@ -1136,56 +1084,232 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                       <button
                         type="button"
                         disabled={busy}
+                        title="Ping"
+                        aria-label={`Ping a ${srv.name}`}
                         onClick={() => void handlePing(srv.ip)}
-                        className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-50"
+                        className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#A1A1AA] transition-all hover:bg-[#27272A] hover:text-[#FAFAFA] disabled:opacity-50 ${
+                          menuOpenHere
+                            ? "opacity-100"
+                            : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+                        }`}
                       >
-                        <RefreshCw className="h-3 w-3" />
-                        Ping
+                        <RefreshCw className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
-                        disabled={busy || idx === 0}
-                        title="Subir"
-                        aria-label={`Subir ${srv.name}`}
-                        onClick={() => void handleMoveServer(idx, idx - 1)}
-                        className="obs-btn-secondary cursor-pointer p-1.5 disabled:opacity-35"
+                        aria-label={`Más acciones para ${srv.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={menuOpenHere}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const el = e.currentTarget;
+                          setServerMenuState((prev) =>
+                            prev?.idx === idx ? null : { idx, srv, anchor: el }
+                          );
+                        }}
+                        className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#A1A1AA] transition-colors hover:bg-[#27272A] hover:text-[#FAFAFA] ${
+                          menuOpenHere ? "bg-[#27272A] text-[#FAFAFA]" : "opacity-70 group-hover:opacity-100"
+                        }`}
                       >
-                        <ArrowUp className="h-3 w-3" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy || idx === servers.length - 1}
-                        title="Bajar"
-                        aria-label={`Bajar ${srv.name}`}
-                        onClick={() => void handleMoveServer(idx, idx + 1)}
-                        className="obs-btn-secondary cursor-pointer p-1.5 disabled:opacity-35"
-                      >
-                        <ArrowDown className="h-3 w-3" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        title="Editar"
-                        aria-label={`Editar ${srv.name}`}
-                        onClick={() => handleStartEditServer(idx, srv)}
-                        className="obs-btn-secondary cursor-pointer p-1.5 disabled:opacity-50"
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        title="Eliminar"
-                        aria-label={`Eliminar ${srv.name}`}
-                        onClick={() => void handleDeleteServer(idx, srv)}
-                        className="obs-btn-secondary cursor-pointer p-1.5 hover:border-[#EF4444]/60 hover:text-[#FCA5A5] disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3 w-3" />
+                        <MoreHorizontal className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
                 );
               })
+            )}
+
+            <FloatingMenu
+              open={Boolean(serverMenuState)}
+              anchorEl={serverMenuState?.anchor ?? null}
+              onClose={() => setServerMenuState(null)}
+              items={
+                serverMenuState
+                  ? [
+                      {
+                        label: "Subir",
+                        icon: <ArrowUp className="h-3.5 w-3.5" />,
+                        disabled: busy || serverMenuState.idx === 0,
+                        onClick: () =>
+                          void handleMoveServer(serverMenuState.idx, serverMenuState.idx - 1),
+                      },
+                      {
+                        label: "Bajar",
+                        icon: <ArrowDown className="h-3.5 w-3.5" />,
+                        disabled: busy || serverMenuState.idx === servers.length - 1,
+                        onClick: () =>
+                          void handleMoveServer(serverMenuState.idx, serverMenuState.idx + 1),
+                      },
+                      {
+                        label: "Editar",
+                        icon: <Pencil className="h-3.5 w-3.5" />,
+                        dividerBefore: true,
+                        onClick: () =>
+                          handleStartEditServer(serverMenuState.idx, serverMenuState.srv),
+                      },
+                      {
+                        label: "Eliminar",
+                        icon: <Trash2 className="h-3.5 w-3.5" />,
+                        danger: true,
+                        onClick: () =>
+                          void handleDeleteServer(serverMenuState.idx, serverMenuState.srv),
+                      },
+                    ]
+                  : []
+              }
+            />
+
+            {/* Modal Añadir / Editar servidor + Ping manual */}
+            {serverModalOpen && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/84 p-4"
+                onClick={() => {
+                  resetServerForm();
+                  setServerModalOpen(false);
+                }}
+              >
+                <div
+                  className="w-full max-w-lg space-y-4 rounded-[10px] border border-[#2E2E34] bg-[#111113] p-5 shadow-2xl"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between border-b border-[#1F1F23] pb-3">
+                    <h3 className="text-sm font-semibold text-[#FAFAFA]">
+                      {editingServerIdx !== null ? "Editar servidor" : "Añadir servidor"}
+                    </h3>
+                    <button
+                      type="button"
+                      aria-label="Cerrar modal"
+                      onClick={() => {
+                        resetServerForm();
+                        setServerModalOpen(false);
+                      }}
+                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <form onSubmit={(e) => void handleSaveServerForm(e)} className="space-y-3">
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-[#A1A1AA]">Nombre</span>
+                      <input
+                        type="text"
+                        required
+                        value={serverNameDraft}
+                        onChange={(e) => setServerNameDraft(e.target.value)}
+                        placeholder="Ej. Hypixel"
+                        className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-[#A1A1AA]">Dirección IP o dominio</span>
+                      <input
+                        type="text"
+                        required
+                        value={serverIpDraft}
+                        onChange={(e) => setServerIpDraft(e.target.value)}
+                        placeholder="mc.hypixel.net"
+                        className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 font-mono text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-[#A1A1AA]">Paquetes de recursos</span>
+                      <select
+                        value={serverTexturesDraft}
+                        onChange={(e) =>
+                          setServerTexturesDraft(e.target.value as "prompt" | "yes" | "no")
+                        }
+                        className="w-full cursor-pointer rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
+                      >
+                        <option value="prompt" className="bg-[#111113]">Preguntar</option>
+                        <option value="yes" className="bg-[#111113]">Aceptar</option>
+                        <option value="no" className="bg-[#111113]">Rechazar</option>
+                      </select>
+                    </label>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetServerForm();
+                          setServerModalOpen(false);
+                        }}
+                        className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs font-medium"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={busy || !serverNameDraft.trim() || !serverIpDraft.trim()}
+                        className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        {editingServerIdx !== null ? "Guardar cambios" : "Añadir"}
+                      </button>
+                    </div>
+                  </form>
+
+                  {editingServerIdx === null && (
+                    <div className="space-y-2 border-t border-[#1F1F23] pt-3">
+                      <div className="text-[11px] font-medium text-[#71717A]">
+                        Probar servidor (ping manual)
+                      </div>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void handlePing(customPingAddr);
+                        }}
+                        className="flex gap-2"
+                      >
+                        <input
+                          type="text"
+                          value={customPingAddr}
+                          onChange={(e) => setCustomPingAddr(e.target.value)}
+                          placeholder="mc.hypixel.net"
+                          className="flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 font-mono text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={busy || !customPingAddr.trim()}
+                          className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          Ping
+                        </button>
+                      </form>
+                      {pings[customPingAddr.trim()] && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[7px] border border-[#27272A] bg-[#09090B] p-2.5 text-[11px]">
+                          <span className="flex min-w-0 flex-1 items-center gap-2 text-[#FAFAFA]">
+                            <span
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                pings[customPingAddr.trim()].online ? "bg-[#22C55E]" : "bg-[#EF4444]"
+                              }`}
+                            />
+                            {(() => {
+                              const p = pings[customPingAddr.trim()];
+                              return p.online
+                                ? `${p.latencyMs} ms · ${p.playersOnline ?? 0}/${p.playersMax ?? 0} · ${p.versionName ?? "?"}`
+                                : `Sin respuesta · ${p.error ?? ""}`;
+                            })()}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void handleQuickSaveFromPing(
+                                customPingAddr.trim(),
+                                pings[customPingAddr.trim()]
+                              ).then(() => setServerModalOpen(false))
+                            }
+                            className="obs-btn-secondary cursor-pointer px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
+                          >
+                            Guardar en lista
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         )}

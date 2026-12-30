@@ -5,11 +5,13 @@ import {
   HardDrive,
   MemoryStick,
   Monitor,
+  MoreHorizontal,
   RefreshCw,
   ShieldCheck,
   Trash2,
   X,
 } from "lucide-react";
+import { FloatingMenu } from "../../components/ui/FloatingMenu";
 import {
   executeCleanup,
   getInstancesDiskUsage,
@@ -72,6 +74,7 @@ export const StatsView: React.FC = () => {
   const [cleanerPreview, setCleanerPreview] = useState<CleanerPreview | null>(null);
   const [cleanerResult, setCleanerResult] = useState<CleanerResult | null>(null);
   const [cleanerError, setCleanerError] = useState<string | null>(null);
+  const [moreMenuAnchor, setMoreMenuAnchor] = useState<HTMLElement | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -151,35 +154,59 @@ export const StatsView: React.FC = () => {
 
   return (
     <div className="galaxy-scrollbar relative z-10 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6 pt-4">
-      {/* Encabezado */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] px-5 py-3.5">
+      {/* Encabezado limpio: ícono Actualizar + menú ⋯ (Limpiador / Reiniciar) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] px-5 py-3">
         <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Estadísticas</h1>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             disabled={loading}
+            title="Actualizar"
+            aria-label="Actualizar estadísticas"
             onClick={() => void loadAll()}
-            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#A1A1AA] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA] disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Actualizar
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </button>
+
           <button
             type="button"
-            onClick={() => setConfirmResetOpen(true)}
-            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
+            aria-label="Más opciones"
+            aria-haspopup="menu"
+            aria-expanded={Boolean(moreMenuAnchor)}
+            onClick={(e) => {
+              const el = e.currentTarget;
+              setMoreMenuAnchor((prev) => (prev ? null : el));
+            }}
+            className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#A1A1AA] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA] ${
+              moreMenuAnchor ? "bg-[#27272A] text-[#FAFAFA]" : ""
+            }`}
           >
-            Reiniciar
+            <MoreHorizontal className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => void openCleanerPreview()}
-            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Limpiador
-          </button>
+
+          <FloatingMenu
+            open={Boolean(moreMenuAnchor)}
+            anchorEl={moreMenuAnchor}
+            onClose={() => setMoreMenuAnchor(null)}
+            align="right"
+            width={206}
+            items={[
+              {
+                label: "Limpiador",
+                icon: <HardDrive className="h-3.5 w-3.5" />,
+                onClick: () => void openCleanerPreview(),
+              },
+              {
+                label: "Reiniciar estadísticas",
+                icon: <Trash2 className="h-3.5 w-3.5" />,
+                danger: true,
+                dividerBefore: true,
+                onClick: () => setConfirmResetOpen(true),
+              },
+            ]}
+          />
         </div>
       </div>
 

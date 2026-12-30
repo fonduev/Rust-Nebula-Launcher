@@ -9,8 +9,10 @@ import {
   FolderPlus,
   Globe,
   Layers,
+  MoreHorizontal,
   Package,
   Play,
+  Plus,
   RefreshCw,
   Search,
   Share2,
@@ -21,6 +23,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { FloatingMenu } from "../../components/ui/FloatingMenu";
 import { WorldsOptionsModal } from "./WorldsOptionsModal";
 import {
   checkVersionJava,
@@ -121,6 +124,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [shareResult, setShareResult] = useState<ShareCodeResult | null>(null);
   const [busyManage, setBusyManage] = useState(false);
   const [manageMsg, setManageMsg] = useState<string | null>(null);
+  const [cardMenuState, setCardMenuState] = useState<{
+    inst: SandboxInstance;
+    anchor: HTMLElement;
+  } | null>(null);
 
   const readImageFileAsDataUrl = (file: File | undefined, cb: (dataUrl: string) => void) => {
     if (!file) return;
@@ -442,37 +449,48 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   return (
     <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-4">
       <div className="flex flex-1 flex-col overflow-hidden rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
-        {/* Cabecera limpia */}
+        {/* Cabecera limpia: título, pestañas y único CTA blanco */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#1F1F23] pb-3.5">
-          <div className="flex items-baseline gap-2.5">
-            <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Instancias</h1>
-            <span className="tabular-nums text-xs text-[#71717A]">
-              {bootstrap.instances.length} instancias
-            </span>
+          <div className="flex items-center gap-4">
+            <div className="flex items-baseline gap-2.5">
+              <h1 className="font-display text-lg font-semibold text-[#FAFAFA]">Instancias</h1>
+              <span className="tabular-nums text-xs text-[#71717A]">
+                {bootstrap.instances.length}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-0.5 rounded-[8px] border border-[#27272A] bg-[#09090B] p-0.5 text-xs">
+              {(
+                [
+                  { id: "instances", label: "Instancias" },
+                  { id: "versions", label: "Crear" },
+                  { id: "java", label: "Java" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setSubTab(t.id)}
+                  className={`cursor-pointer rounded-[6px] px-3 py-1 font-medium transition-colors ${
+                    subTab === t.id
+                      ? "bg-[#27272A] text-[#FAFAFA]"
+                      : "text-[#71717A] hover:text-[#FAFAFA]"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex items-center gap-1 rounded-[8px] border border-[#27272A] bg-[#09090B] p-0.5 text-xs">
-            {(
-              [
-                { id: "instances", label: "Instancias" },
-                { id: "versions", label: "Crear" },
-                { id: "java", label: "Java" },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setSubTab(t.id)}
-                className={`cursor-pointer rounded-[6px] px-3 py-1.5 font-medium transition-colors ${
-                  subTab === t.id
-                    ? "bg-[#27272A] text-[#FAFAFA]"
-                    : "text-[#71717A] hover:text-[#FAFAFA]"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={() => setSubTab("versions")}
+            className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Nueva instancia</span>
+          </button>
         </div>
 
         {feedback && (
@@ -481,23 +499,13 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           </div>
         )}
 
-        {/* TAB 1: INSTANCIAS */}
+        {/* TAB 1: INSTANCIAS — tarjetas limpias clicables con Jugar al hover y menú ⋯ */}
         {subTab === "instances" && (
           <div className="flex flex-1 flex-col overflow-hidden">
-            <div className="mb-3.5 flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => setSubTab("versions")}
-                className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
-              >
-                <FolderPlus className="h-3.5 w-3.5" />
-                <span>Nueva instancia</span>
-              </button>
-            </div>
-
             <div className="galaxy-scrollbar grid flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto pr-1 pt-0.5 md:grid-cols-2 lg:grid-cols-3">
               {bootstrap.instances.map((inst, idx) => {
                 const selected = inst.folderName === selectedInstanceFolder;
+                const menuOpenHere = cardMenuState?.inst.folderName === inst.folderName;
                 const fallbackBg = `/wallpapers/${inst.bannerWallpaper}`;
                 const cardBg =
                   inst.customBannerUrl ||
@@ -506,11 +514,23 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 return (
                   <div
                     key={inst.folderName}
-                    onClick={() => onSelectInstance(inst.folderName)}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      onSelectInstance(inst.folderName);
+                      void openManageModal(inst);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectInstance(inst.folderName);
+                        void openManageModal(inst);
+                      }
+                    }}
                     style={{ animationDelay: `${Math.min(idx, 10) * 30}ms` }}
-                    className={`nebula-card-enter group relative flex min-h-[152px] cursor-pointer flex-col justify-between overflow-hidden rounded-[10px] border p-4 transition-colors ${
+                    className={`nebula-card-enter group relative flex min-h-[148px] cursor-pointer flex-col justify-between overflow-hidden rounded-[10px] border p-4 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]/50 ${
                       selected
-                        ? "border-[#FAFAFA]"
+                        ? "border-[#FAFAFA]/75"
                         : "border-[#1F1F23] hover:border-[#2E2E34]"
                     }`}
                   >
@@ -531,7 +551,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       className="pointer-events-none absolute inset-0"
                       style={{
                         background:
-                          "linear-gradient(180deg, rgba(9,9,11,0.42) 0%, rgba(9,9,11,0.78) 55%, rgba(9,9,11,0.96) 100%)",
+                          "linear-gradient(180deg, rgba(9,9,11,0.38) 0%, rgba(9,9,11,0.74) 55%, rgba(9,9,11,0.96) 100%)",
                       }}
                     />
 
@@ -566,47 +586,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       )}
                     </div>
 
-                    <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
+                    <div className="relative mt-4 flex items-center justify-between gap-2 pt-2">
                       <span className="tabular-nums shrink-0 whitespace-nowrap text-[11px] text-[#A1A1AA]">
                         {inst.playtimeMinutes} min jugados
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          title="Abrir carpeta"
-                          aria-label={`Abrir carpeta de ${inst.name}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void openInstanceFolder(inst.folderName, "instance").catch((err) =>
-                              setFeedback(err instanceof Error ? err.message : String(err))
-                            );
-                          }}
-                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[7px] border border-[#27272A] bg-[#18181B]/90 text-[#A1A1AA] transition-colors hover:border-[#3F3F46] hover:text-[#FAFAFA]"
-                        >
-                          <FolderOpen className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setWorldsInstance(inst);
-                          }}
-                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[7px] border border-[#27272A] bg-[#18181B]/90 px-2 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-[#3F3F46] hover:text-[#FAFAFA]"
-                        >
-                          <Globe className="h-3 w-3" />
-                          Mundos
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void openManageModal(inst);
-                          }}
-                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[7px] border border-[#27272A] bg-[#18181B]/90 px-2 text-[11px] font-medium text-[#E4E4E7] transition-colors hover:border-[#3F3F46] hover:text-[#FAFAFA]"
-                        >
-                          <Package className="h-3 w-3" />
-                          Mods
-                        </button>
                         {inst.isSupportedPhase1 ? (
                           isGameRunning ? (
                             <button
@@ -628,7 +612,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                                 e.stopPropagation();
                                 void onLaunchGame(inst.mcVersion, inst.folderName);
                               }}
-                              className="obs-btn-grid inline-flex h-7 cursor-pointer items-center gap-1 px-2.5 text-[11px] font-medium disabled:opacity-50"
+                              className={`obs-btn-grid inline-flex h-7 cursor-pointer items-center gap-1 px-2.5 text-[11px] font-medium transition-opacity duration-150 disabled:opacity-40 ${
+                                menuOpenHere
+                                  ? "opacity-100"
+                                  : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+                              }`}
                             >
                               <Play className="h-3 w-3 fill-current" />
                               Jugar
@@ -637,12 +625,111 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         ) : (
                           <span className="text-[11px] text-[#71717A]">Pendiente</span>
                         )}
+
+                        <button
+                          type="button"
+                          aria-label={`Más acciones para ${inst.name}`}
+                          aria-haspopup="menu"
+                          aria-expanded={menuOpenHere}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const el = e.currentTarget;
+                            setCardMenuState((prev) =>
+                              prev?.inst.folderName === inst.folderName ? null : { inst, anchor: el }
+                            );
+                          }}
+                          className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[7px] text-[#A1A1AA] transition-colors hover:bg-[#27272A] hover:text-[#FAFAFA] ${
+                            menuOpenHere ? "bg-[#27272A] text-[#FAFAFA]" : "opacity-75 group-hover:opacity-100"
+                          }`}
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
                   </div>
                 );
               })}
             </div>
+
+            <FloatingMenu
+              open={Boolean(cardMenuState)}
+              anchorEl={cardMenuState?.anchor ?? null}
+              onClose={() => setCardMenuState(null)}
+              items={
+                cardMenuState
+                  ? [
+                      {
+                        label: "Mods y detalles",
+                        icon: <Package className="h-3.5 w-3.5" />,
+                        onClick: () => void openManageModal(cardMenuState.inst),
+                      },
+                      {
+                        label: "Mundos",
+                        icon: <Globe className="h-3.5 w-3.5" />,
+                        onClick: () => setWorldsInstance(cardMenuState.inst),
+                      },
+                      {
+                        label: "Abrir carpeta",
+                        icon: <FolderOpen className="h-3.5 w-3.5" />,
+                        onClick: () =>
+                          void openInstanceFolder(cardMenuState.inst.folderName, "instance").catch(
+                            (err) => setFeedback(err instanceof Error ? err.message : String(err))
+                          ),
+                      },
+                      {
+                        label: "Share Code",
+                        icon: <Share2 className="h-3.5 w-3.5" />,
+                        dividerBefore: true,
+                        onClick: () => {
+                          const target = cardMenuState.inst;
+                          void openManageModal(target).then(async () => {
+                            try {
+                              const res = await generateShareCode(target.folderName);
+                              setShareResult(res);
+                              setManageMsg(`Código generado (${res.onlineMods} mods en línea).`);
+                            } catch (err) {
+                              setManageMsg(err instanceof Error ? err.message : String(err));
+                            }
+                          });
+                        },
+                      },
+                      {
+                        label: "Exportar ZIP",
+                        icon: <FileArchive className="h-3.5 w-3.5" />,
+                        onClick: () => {
+                          const target = cardMenuState.inst;
+                          void exportInstanceZip(target.folderName)
+                            .then((res) =>
+                              setFeedback(
+                                `Exportado "${target.name}" (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB).`
+                              )
+                            )
+                            .catch((err) =>
+                              setFeedback(err instanceof Error ? err.message : String(err))
+                            );
+                        },
+                      },
+                      {
+                        label: "Eliminar",
+                        icon: <Trash2 className="h-3.5 w-3.5" />,
+                        danger: true,
+                        dividerBefore: true,
+                        onClick: () => {
+                          const target = cardMenuState.inst;
+                          void deleteInstance(target.folderName)
+                            .then(async () => {
+                              await onRefreshBootstrap();
+                              setFeedback(`Instancia "${target.name}" eliminada.`);
+                            })
+                            .catch((err) =>
+                              setFeedback(err instanceof Error ? err.message : String(err))
+                            );
+                        },
+                      },
+                    ]
+                  : []
+              }
+            />
           </div>
         )}
 

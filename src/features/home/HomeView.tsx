@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
+  ChevronDown,
   Download,
   Globe,
   LayoutGrid,
   Play,
   RefreshCw,
+  Settings,
   SlidersHorizontal,
   Square,
   Terminal,
@@ -234,114 +236,127 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           )}
 
-          {/* Botones CTA + ajuste rápido discreto (RAM / usuario local) */}
+          {/* Split-button único: Jugar <instancia> | chevron de opciones rápidas (RAM, consola, ajustes) */}
           <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
+            <div ref={popoverRef} className="relative inline-flex max-w-full">
               {isRunning ? (
-                <button
-                  type="button"
-                  onClick={() => void onStopGame()}
-                  disabled={isStopping}
-                  className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-[8px] border border-[#27272A] bg-[#27272A] px-6 text-sm font-semibold text-[#FAFAFA] transition-colors hover:border-[#EF4444] hover:bg-[#EF4444] hover:text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Square className="h-3.5 w-3.5 fill-current" />
-                  <span>{isStopping ? "Deteniendo..." : "Detener"}</span>
-                </button>
+                <div className="inline-flex h-11 overflow-hidden rounded-[8px] border border-[#2E2E34] bg-[#27272A]">
+                  <button
+                    type="button"
+                    onClick={() => void onStopGame()}
+                    disabled={isStopping}
+                    className="inline-flex cursor-pointer items-center gap-2 px-6 text-sm font-semibold text-[#FAFAFA] transition-colors hover:bg-[#EF4444] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                    <span>{isStopping ? "Deteniendo..." : "Detener"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickOpen((v) => !v)}
+                    title="Opciones rápidas"
+                    aria-label="Opciones rápidas"
+                    aria-expanded={quickOpen}
+                    className="flex w-10 cursor-pointer items-center justify-center border-l border-[#3F3F46] text-[#E4E4E7] transition-colors hover:bg-[#3F3F46]"
+                  >
+                    <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${quickOpen ? "rotate-180" : ""}`} />
+                  </button>
+                </div>
               ) : (
-                <button
-                  type="button"
-                  disabled={!canLaunchNow || isPreparing}
-                  onClick={() => void onLaunchGame(targetVersion, targetFolder)}
-                  className="obs-btn-primary inline-flex h-11 max-w-[300px] cursor-pointer items-center gap-2.5 px-6 text-sm font-semibold disabled:cursor-not-allowed"
-                >
-                  <Play className="h-4 w-4 shrink-0 fill-current" />
-                  <span className="truncate">{playButtonLabel}</span>
-                </button>
+                <div className="inline-flex h-11 max-w-[340px] overflow-hidden rounded-[8px] bg-[#FAFAFA] text-[#09090B]">
+                  <button
+                    type="button"
+                    disabled={!canLaunchNow || isPreparing}
+                    onClick={() => void onLaunchGame(targetVersion, targetFolder)}
+                    className="inline-flex min-w-0 cursor-pointer items-center gap-2.5 px-5 text-sm font-semibold transition-colors hover:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:bg-[#18181B] disabled:text-[#71717A]"
+                  >
+                    <Play className="h-4 w-4 shrink-0 fill-current" />
+                    <span className="truncate">{playButtonLabel}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickOpen((v) => !v)}
+                    title="Opciones rápidas"
+                    aria-label="Opciones rápidas"
+                    aria-expanded={quickOpen}
+                    className="flex w-10 shrink-0 cursor-pointer items-center justify-center border-l border-[#09090B]/12 transition-colors hover:bg-[#E4E4E7]"
+                  >
+                    <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${quickOpen ? "rotate-180" : ""}`} />
+                  </button>
+                </div>
               )}
 
-              <button
-                type="button"
-                onClick={onOpenConsole}
-                title="Consola"
-                aria-label="Abrir consola"
-                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[8px] border border-[#1F1F23] bg-[#111113]/90 text-[#A1A1AA] transition-colors hover:border-[#2E2E34] hover:bg-[#18181B] hover:text-[#FAFAFA]"
-              >
-                <Terminal className="h-4 w-4" />
-              </button>
-
-              <div ref={popoverRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setQuickOpen((v) => !v)}
-                  title="Ajustes rápidos"
-                  aria-label="Ajustes rápidos de lanzamiento"
-                  aria-expanded={quickOpen}
-                  className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-[8px] border transition-colors ${
-                    quickOpen
-                      ? "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
-                      : "border-[#1F1F23] bg-[#111113]/90 text-[#A1A1AA] hover:border-[#2E2E34] hover:bg-[#18181B] hover:text-[#FAFAFA]"
-                  }`}
-                >
-                  <SlidersHorizontal className="h-4 w-4" />
-                </button>
-
-                {quickOpen && (
-                  <div className="absolute left-0 top-13 z-30 w-64 space-y-3 rounded-[10px] border border-[#2E2E34] bg-[#111113] p-3.5 text-xs shadow-2xl">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-[#A1A1AA]">
-                        <span>Memoria RAM</span>
-                        <span className="tabular-nums text-[#71717A]">
-                          Sugerida: {formatGb(recommendedRamMb)}
-                        </span>
-                      </div>
-                      <select
-                        value={ramMb}
-                        disabled={isPreparing || isRunning}
-                        onChange={(e) => onChangeRamMb(Number(e.target.value))}
-                        className="w-full cursor-pointer rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/50 focus:outline-none disabled:opacity-50"
-                      >
-                        {ramOptions.map((mb) => {
-                          const isRec = mb === recommendedRamMb;
-                          return (
-                            <option key={mb} value={mb} className="bg-[#111113] text-[#FAFAFA]">
-                              {formatGb(mb)}{isRec ? " (Recomendada)" : ""}
-                            </option>
-                          );
-                        })}
-                      </select>
+              {quickOpen && (
+                <div className="absolute left-0 top-13 z-30 w-64 space-y-3 rounded-[10px] border border-[#2E2E34] bg-[#111113] p-3.5 text-xs shadow-[0_18px_40px_rgba(0,0,0,0.72)]">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-[#A1A1AA]">
+                      <span>Memoria RAM</span>
+                      <span className="tabular-nums text-[#71717A]">
+                        Sugerida: {formatGb(recommendedRamMb)}
+                      </span>
                     </div>
+                    <select
+                      value={ramMb}
+                      disabled={isPreparing || isRunning}
+                      onChange={(e) => onChangeRamMb(Number(e.target.value))}
+                      className="w-full cursor-pointer rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/50 focus:outline-none disabled:opacity-50"
+                    >
+                      {ramOptions.map((mb) => {
+                        const isRec = mb === recommendedRamMb;
+                        return (
+                          <option key={mb} value={mb} className="bg-[#111113] text-[#FAFAFA]">
+                            {formatGb(mb)}{isRec ? " (Recomendada)" : ""}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
 
-                    {!activeMicrosoftAccount && !activeNebulaAccount && (
-                      <div className="space-y-1.5">
-                        <span className="text-[11px] text-[#A1A1AA]">Usuario local</span>
-                        <div className="flex items-center gap-2 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5">
-                          <User className="h-3.5 w-3.5 shrink-0 text-[#71717A]" />
-                          <input
-                            type="text"
-                            maxLength={16}
-                            value={offlineUsername}
-                            disabled={isPreparing || isRunning}
-                            onChange={(e) => onChangeOfflineUsername(e.target.value)}
-                            placeholder="Jugador"
-                            className="w-full bg-transparent text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:outline-none disabled:opacity-50"
-                          />
-                        </div>
+                  {!activeMicrosoftAccount && !activeNebulaAccount && (
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] text-[#A1A1AA]">Usuario local</span>
+                      <div className="flex items-center gap-2 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5">
+                        <User className="h-3.5 w-3.5 shrink-0 text-[#71717A]" />
+                        <input
+                          type="text"
+                          maxLength={16}
+                          value={offlineUsername}
+                          disabled={isPreparing || isRunning}
+                          onChange={(e) => onChangeOfflineUsername(e.target.value)}
+                          placeholder="Jugador"
+                          className="w-full bg-transparent text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:outline-none disabled:opacity-50"
+                        />
                       </div>
-                    )}
+                    </div>
+                  )}
 
+                  <div className="h-px bg-[#1F1F23]" />
+
+                  <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickOpen(false);
+                        onOpenConsole();
+                      }}
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
+                    >
+                      <Terminal className="h-3.5 w-3.5 text-[#A1A1AA]" />
+                      <span>Abrir consola</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
                         setQuickOpen(false);
                         onNavigate("settings");
                       }}
-                      className="obs-btn-secondary w-full cursor-pointer py-1.5 text-[11px] font-medium"
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
                     >
-                      Abrir ajustes completos
+                      <Settings className="h-3.5 w-3.5 text-[#A1A1AA]" />
+                      <span>Ajustes de instancia</span>
                     </button>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             <div className="tabular-nums flex items-center gap-2 pl-0.5 text-xs text-[#71717A]">
@@ -441,10 +456,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
           />
         </div>
 
-        {/* Columna derecha: Accesos rápidos planos y monocromáticos */}
-        <div className="col-span-3 flex flex-col items-end justify-center">
-          <div className="w-full max-w-[208px] space-y-2">
-            <div className="px-1 text-[11px] font-medium text-[#A1A1AA]">
+        {/* Columna derecha: Accesos rápidos ultra discretos sin cajas pesadas */}
+        <div className="col-span-3 flex flex-col items-end justify-center pr-1">
+          <div className="space-y-1 text-right">
+            <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.08em] text-[#71717A]">
               Accesos rápidos
             </div>
 
@@ -452,30 +467,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="button"
               disabled={!activeInstance}
               onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "worlds")}
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] border border-[#1F1F23] bg-[#111113]/90 px-3.5 py-2.5 text-left text-sm font-medium text-[#FAFAFA] transition-colors hover:border-[#2E2E34] hover:bg-[#18181B] disabled:cursor-not-allowed disabled:opacity-45"
+              className="group flex w-full cursor-pointer items-center justify-end gap-2 rounded-[6px] px-2.5 py-1.5 text-xs font-medium text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Globe className="h-4 w-4 shrink-0 text-[#A1A1AA]" />
               <span>Mundos</span>
+              <Globe className="h-3.5 w-3.5 shrink-0 text-[#71717A] transition-colors group-hover:text-[#FAFAFA]" />
             </button>
 
             <button
               type="button"
               disabled={!activeInstance}
               onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "screenshots")}
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] border border-[#1F1F23] bg-[#111113]/90 px-3.5 py-2.5 text-left text-sm font-medium text-[#FAFAFA] transition-colors hover:border-[#2E2E34] hover:bg-[#18181B] disabled:cursor-not-allowed disabled:opacity-45"
+              className="group flex w-full cursor-pointer items-center justify-end gap-2 rounded-[6px] px-2.5 py-1.5 text-xs font-medium text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Camera className="h-4 w-4 shrink-0 text-[#A1A1AA]" />
               <span>Capturas</span>
+              <Camera className="h-3.5 w-3.5 shrink-0 text-[#71717A] transition-colors group-hover:text-[#FAFAFA]" />
             </button>
 
             <button
               type="button"
               disabled={!activeInstance}
               onClick={() => activeInstance && onOpenInstanceUtility(activeInstance, "options")}
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] border border-[#1F1F23] bg-[#111113]/90 px-3.5 py-2.5 text-left text-sm font-medium text-[#FAFAFA] transition-colors hover:border-[#2E2E34] hover:bg-[#18181B] disabled:cursor-not-allowed disabled:opacity-45"
+              className="group flex w-full cursor-pointer items-center justify-end gap-2 rounded-[6px] px-2.5 py-1.5 text-xs font-medium text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#A1A1AA]" />
               <span>Opciones</span>
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[#71717A] transition-colors group-hover:text-[#FAFAFA]" />
             </button>
           </div>
         </div>

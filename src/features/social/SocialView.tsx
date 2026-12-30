@@ -501,11 +501,12 @@ export const SocialView: React.FC<SocialViewProps> = ({
           <button
             type="button"
             disabled={refreshing || loading}
+            title="Actualizar"
+            aria-label="Actualizar"
             onClick={() => void handleManualRefresh()}
-            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#A1A1AA] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-            Actualizar
           </button>
         </div>
       </div>
@@ -702,7 +703,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
             <button
               type="submit"
               disabled={!newFriendName.trim() || sendingReq || loading}
-              className="obs-btn-secondary cursor-pointer px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-45"
+              className="cursor-pointer rounded-[7px] px-2.5 py-1.5 text-[11px] font-medium text-[#A1A1AA] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA] disabled:opacity-40"
             >
               Agregar
             </button>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  ArrowUpRight,
   Download,
   FileArchive,
   Package,
@@ -344,7 +345,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           </div>
         )}
 
-        {/* BUSCADOR MODRINTH */}
+        {/* BUSCADOR MODRINTH: una sola franja limpia de búsqueda + filtros + destino + tarjetas clicables */}
         {isModrinthTab && (
           <div className="flex min-h-0 flex-1 flex-col">
             <form
@@ -352,9 +353,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 e.preventDefault();
                 void runSearch(subTab);
               }}
-              className="mb-3.5 flex flex-wrap items-center gap-2"
+              className="mb-3.5 flex items-center gap-2"
             >
-              <div className="relative min-w-[220px] flex-1">
+              <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
                 <input
                   type="text"
@@ -368,28 +369,42 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 type="text"
                 value={mcFilter}
                 onChange={(e) => setMcFilter(e.target.value)}
-                placeholder="Versión MC"
-                className="w-28 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
+                placeholder="MC"
+                className="w-24 shrink-0 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
               {(subTab === "mod" || subTab === "modpack") && (
                 <select
                   value={loaderFilter}
                   onChange={(e) => setLoaderFilter(e.target.value)}
-                  className="rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
+                  className="w-28 shrink-0 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
                 >
-                  <option value="all" className="bg-[#111113]">Todos</option>
+                  <option value="all" className="bg-[#111113]">Loader</option>
                   <option value="fabric" className="bg-[#111113]">Fabric</option>
                   <option value="quilt" className="bg-[#111113]">Quilt</option>
                   <option value="forge" className="bg-[#111113]">Forge</option>
                   <option value="neoforge" className="bg-[#111113]">NeoForge</option>
                 </select>
               )}
+              {bootstrap.instances.length > 0 && subTab !== "modpack" && (
+                <select
+                  value={activeInstance?.folderName ?? ""}
+                  onChange={(e) => onSelectInstance(e.target.value)}
+                  aria-label="Instancia destino"
+                  className="max-w-[168px] shrink-0 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-2 text-xs text-[#A1A1AA] focus:border-[#FAFAFA]/40 focus:outline-none"
+                >
+                  {bootstrap.instances.map((i) => (
+                    <option key={i.folderName} value={i.folderName} className="bg-[#111113] text-[#FAFAFA]">
+                      {i.name}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 type="submit"
                 disabled={searching}
-                className="obs-btn-primary cursor-pointer px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                className="obs-btn-primary shrink-0 cursor-pointer px-4 py-2 text-xs font-semibold disabled:opacity-50"
               >
-                {searching ? "Buscando..." : "Buscar"}
+                {searching ? "..." : "Buscar"}
               </button>
             </form>
 
@@ -401,11 +416,14 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
             <div className="galaxy-scrollbar grid flex-1 grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-3">
               {results.map((item) => (
-                <div
+                <button
                   key={item.projectId}
-                  className="flex flex-col justify-between rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-4 transition-colors hover:border-[#2E2E34]"
+                  type="button"
+                  disabled={busyId === item.projectId}
+                  onClick={() => openVersionModal(item, subTab)}
+                  className="group flex cursor-pointer flex-col justify-between rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-4 text-left transition-colors hover:border-[#2E2E34] hover:bg-[#141417] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]/40 disabled:opacity-50"
                 >
-                  <div className="flex gap-3">
+                  <div className="flex w-full gap-3">
                     {item.iconUrl ? (
                       <img
                         src={item.iconUrl}
@@ -428,7 +446,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#1F1F23] pt-2.5">
+                  <div className="mt-3 flex w-full items-center justify-between gap-2 pt-1">
                     <div className="flex flex-wrap gap-1">
                       {item.categories.slice(0, 2).map((cat) => (
                         <span
@@ -439,38 +457,12 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                         </span>
                       ))}
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {isModrinthTab && subTab !== "modpack" && (
-                        <button
-                          type="button"
-                          onClick={() => openVersionModal(item, subTab)}
-                          className="obs-btn-secondary cursor-pointer px-2.5 py-1.5 text-[11px] font-medium"
-                        >
-                          Versiones
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={busyId === item.projectId}
-                        onClick={() => {
-                          if (subTab === "modpack") {
-                            openVersionModal(item, "modpack");
-                          } else {
-                            void handleInstallItem(item);
-                          }
-                        }}
-                        className="obs-btn-grid inline-flex shrink-0 cursor-pointer items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-50"
-                      >
-                        <Download className="h-3 w-3" />
-                        {busyId === item.projectId
-                          ? "Instalando..."
-                          : subTab === "modpack"
-                            ? "Elegir versión"
-                            : "Instalar"}
-                      </button>
-                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#FAFAFA] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                      {busyId === item.projectId ? "Instalando..." : subTab === "modpack" ? "Versiones" : "Instalar"}
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>
