@@ -14,7 +14,7 @@
 }
 .workshop-window button { cursor: pointer; }
 .workshop-window button:disabled { cursor: default; opacity: .46; }
-.workshop-window button:disabled[role="switch"] { opacity: .78; }
+.workshop-window button[role="switch"][aria-disabled="true"] { cursor: wait; opacity: .78; }
 .workshop-body, .workshop-panel {
   display: flex;
   flex-direction: column;

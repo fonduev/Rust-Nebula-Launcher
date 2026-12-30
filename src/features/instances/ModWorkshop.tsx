@@ -45,6 +45,8 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
   const generation = useRef(0);
   const pending = mods.filter(mod => mod.pending).length;
   const enabled = mods.filter(enabledNext).length;
+  const activeCount = enabled === 1 ? "1 activo" : enabled + " activos";
+  const inactiveCount = mods.length - enabled === 1 ? "1 inactivo" : (mods.length - enabled) + " inactivos";
   const isolated = filter === "quarantine";
   const blocked = busy || loading || preparing || loadError;
   const locked = blocked || running;
@@ -172,7 +174,7 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
           {preparing ? "Espera a que termine de iniciar Minecraft." : running
             ? "Puedes cambiar los interruptores durante la partida. Los cambios de la instancia en uso se aplican al salir del juego."
             : "Quedan cambios pendientes. Puedes cancelarlos con el interruptor antes del próximo inicio."}
-          {pending > 0 && <button onClick={() => {setFilter("pending"); setQuery("");}}>{pending} pendientes</button>}
+          {pending > 0 && <button onClick={() => {setFilter("pending"); setQuery("");}}>{pending === 1 ? "1 pendiente" : pending + " pendientes"}</button>}
         </div>
       )}
       <div className="workshop-columns">
@@ -241,6 +243,7 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
                         {[status, mod.version, fileSize(mod.sizeBytes)].filter(Boolean).join(" · ")}
                       </p>
                     </div>
+                    {mod.pending && <Clock3 size={14} className="shrink-0 text-[#A1A1AA]" aria-label="Cambio pendiente" />}
                     {deleting === mod ? <div className="flex items-center gap-1">
                       <button disabled={locked} className="obs-btn-secondary workshop-action" onClick={() => setDeleting(null)}>Cancelar</button>
                       <button disabled={locked} className="obs-btn-primary workshop-action" onClick={() => move(mod, "delete")}>¿Eliminar?</button>
@@ -248,7 +251,8 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
                       {isolated ? <button disabled={locked} className="obs-btn-secondary workshop-action"
                         onClick={() => move(mod, "restore")}><ArchiveRestore size={13} />Restaurar</button>
                         : <button role="switch" aria-label={name} aria-checked={enabled} className="workshop-switch"
-                          disabled={blocked} onClick={() => toggle(mod)}
+                          aria-disabled={blocked} onClick={() => toggle(mod)}
+                          aria-description={mod.pending ? status + " al salir de Minecraft. Pulsa para cancelar." : undefined}
                           title={mod.pending ? "Cancelar cambio" : enabled ? "Desactivar" : "Activar"}><span /></button>}
                       <button aria-label={"Opciones de " + name} aria-expanded={menu?.mod === mod} aria-haspopup="menu"
                         className="workshop-small" disabled={locked || mod.pending} onClick={e => {
@@ -268,7 +272,7 @@ export function ModWorkshop({ instance, running, preparing, busy, setBusy, onCre
           <div className="workshop-bottom">
             <span className="flex items-center gap-2" role="status">
               {progress ? <><LoaderCircle size={13} className="animate-spin" />{progress}</> :
-                pending ? enabled + " activos al reiniciar" : enabled + " activos · " + (mods.length - enabled) + " inactivos"}
+                pending ? activeCount + " al reiniciar" : activeCount + " · " + inactiveCount}
             </span>
             <div className="flex items-center gap-3">
               {instance.loader.toLowerCase() === "fabric" && <button disabled={locked} onClick={boost}
