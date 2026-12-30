@@ -19,6 +19,7 @@ import {
   listenJavaDownloadProgress,
   listenLaunchProgress,
   performCloseAction,
+  selectActiveAccount,
   stopGame,
   type AppBootstrap,
   type AuthProgressEvent,
@@ -441,6 +442,18 @@ export function App() {
     return found;
   }, [bootstrap.accounts]);
 
+  const savedMicrosoftAccount = useMemo(() => {
+    const eligible = (a: AppBootstrap["accounts"]["accounts"][number]) =>
+      a.accountType === "microsoft" && a.ownsMinecraft && !a.needsReauth;
+    return (
+      bootstrap.accounts.accounts.find(
+        (a) => eligible(a) && a.id === bootstrap.accounts.activeAccountId
+      ) ??
+      bootstrap.accounts.accounts.find(eligible) ??
+      null
+    );
+  }, [bootstrap.accounts]);
+
   const savedNebulaAccount = useMemo(() => {
     return (
       bootstrap.accounts.accounts.find(
@@ -717,11 +730,21 @@ export function App() {
           <AccountGateView
             offlineUsername={offlineUsername}
             onChangeOfflineUsername={setOfflineUsername}
+            savedMicrosoftAccount={savedMicrosoftAccount}
             savedNebulaAccount={savedNebulaAccount}
+            authProgress={authProgress}
             performanceMode={bootstrap.config.performanceMode}
-            onOpenAccounts={() => {
+            onEnterMicrosoft={(acc) => {
+              setActiveNebulaOverride(null);
               setAccountGateMode("microsoft");
-              setActiveTab("settings");
+              setActiveTab("home");
+              if (acc && bootstrap.accounts.activeAccountId !== acc.id) {
+                void selectActiveAccount(acc.id)
+                  .then(() => refreshBootstrap())
+                  .catch(() => void refreshBootstrap());
+              } else {
+                void refreshBootstrap();
+              }
             }}
             onEnterOffline={(name) => {
               setOfflineUsername(name);

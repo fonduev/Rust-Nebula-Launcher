@@ -397,7 +397,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div>
                 <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Cuentas</h2>
                 <p className="text-[11px] text-[#71717A]">
-                  {bootstrap.platform === "linux" ? "Para guardar la sesión necesitas un llavero compatible con Secret Service." : "Las sesiones se cifran en este equipo."} El acceso a Minecraft sigue pendiente de aprobación.
+                  {bootstrap.platform === "linux" ? "Para guardar la sesión necesitas un llavero compatible con Secret Service." : "Las sesiones se cifran en este equipo."}
                 </p>
               </div>
             </div>
@@ -480,7 +480,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               ? "Nebula"
                               : acc.ownsMinecraft
                                 ? "Microsoft"
-                                : "Pendiente"}
+                                : "Sin licencia"}
                           </span>
                         </div>
                         <div className="font-mono text-[10px] text-[#71717A]">{acc.uuid || "—"}</div>

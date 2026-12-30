@@ -624,7 +624,7 @@ async fn complete_minecraft_chain_and_save(
     eprintln!("[auth] Minecraft login_with_xbox HTTP {mc_login_status}");
     if !mc_login_status.is_success() {
         return Err(format!(
-            "Minecraft no pudo verificar el acceso ({mc_login_status}). La autorización de Nebula sigue pendiente."
+            "Minecraft no pudo verificar el acceso ({mc_login_status}). Intenta iniciar sesión de nuevo."
         ));
     }
     let mc_login: MinecraftLoginResponse = mc_login_resp

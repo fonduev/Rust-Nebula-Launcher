@@ -15,12 +15,15 @@ import {
 } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  cancelMicrosoftLogin,
   isTauriRuntime,
   nebulaLogin,
   nebulaResendVerification,
   nebulaResetPassword,
   nebulaSignup,
   openExternalUrl,
+  startMicrosoftLogin,
+  type AuthProgressEvent,
   type StoredAccountMeta,
 } from "../../lib/tauri";
 import { LegalModal, type LegalTab } from "../../components/legal/LegalModal";
@@ -29,9 +32,11 @@ import { MINECRAFT_OFFICIAL_URL } from "../../data/changelog";
 interface AccountGateViewProps {
   offlineUsername: string;
   onChangeOfflineUsername: (value: string) => void;
+  savedMicrosoftAccount?: StoredAccountMeta | null;
   savedNebulaAccount: StoredAccountMeta | null;
+  authProgress?: AuthProgressEvent | null;
   performanceMode?: boolean;
-  onOpenAccounts: () => void;
+  onEnterMicrosoft: (account?: StoredAccountMeta | null) => void;
   onEnterOffline: (username: string) => void;
   onEnterNebula: (account: StoredAccountMeta) => void;
 }
@@ -39,9 +44,11 @@ interface AccountGateViewProps {
 export const AccountGateView: React.FC<AccountGateViewProps> = ({
   offlineUsername,
   onChangeOfflineUsername,
+  savedMicrosoftAccount = null,
   savedNebulaAccount,
+  authProgress = null,
+  onEnterMicrosoft,
   onEnterOffline,
-  onOpenAccounts,
   onEnterNebula,
 }) => {
   const [nebulaMode, setNebulaMode] = useState<"login" | "signup">("login");
@@ -49,6 +56,8 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
   const [password, setPassword] = useState("");
   const [nebulaUsername, setNebulaUsername] = useState("");
   const [busy, setBusy] = useState(false);
+  const [msBusy, setMsBusy] = useState(false);
+  const [msError, setMsError] = useState<string | null>(null);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [legalModal, setLegalModal] = useState<{ open: boolean; tab: LegalTab }>({
     open: false,
@@ -56,6 +65,29 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
   });
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [offlineError, setOfflineError] = useState<string | null>(null);
+
+  const handleMicrosoftLogin = async () => {
+    setMsBusy(true);
+    setMsError(null);
+    try {
+      const snapshot = await startMicrosoftLogin();
+      const active =
+        snapshot.accounts.find((a) => a.id === snapshot.activeAccountId) ?? null;
+      onEnterMicrosoft(active);
+    } catch (err) {
+      setMsError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setMsBusy(false);
+    }
+  };
+
+  const handleCancelMicrosoftLogin = async () => {
+    try {
+      await cancelMicrosoftLogin();
+    } finally {
+      setMsBusy(false);
+    }
+  };
 
   const handleNebulaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,15 +201,14 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
           {/* 3 Tarjetas */}
           <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
             {/* 1. Microsoft */}
-            <section className="flex flex-col justify-between rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 opacity-75">
+            <section className="flex flex-col justify-between rounded-[10px] border border-[#27272A] bg-[#111113] p-5">
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#27272A] bg-[#18181B]">
-                    <KeyRound className="h-5 w-5 text-[#A1A1AA]" />
+                    <KeyRound className="h-5 w-5 text-[#FAFAFA]" />
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[10px] font-medium text-[#A1A1AA]">
-                    <Lock className="h-2.5 w-2.5" />
-                    Pendiente
+                  <span className="rounded-[6px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[10px] font-medium text-[#FAFAFA]">
+                    Oficial
                   </span>
                 </div>
                 <div>
@@ -185,7 +216,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                     Microsoft
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
-                    Para jugar necesitas Minecraft Java Edition. El acceso a los servicios de Minecraft está pendiente de aprobación.
+                    Inicia sesión con tu cuenta Microsoft con Minecraft Java Edition para jugar.
                   </p>
                 </div>
                 <ul className="space-y-1.5 border-t border-[#1F1F23] pt-3 text-[11px] text-[#71717A]">
@@ -198,24 +229,64 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                     <span>Sesión cifrada localmente</span>
                   </li>
                 </ul>
+
+                {msBusy && authProgress && (
+                  <div className="rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-[11px] text-[#A1A1AA]">
+                    {authProgress.message}
+                  </div>
+                )}
+
+                {msError && (
+                  <div className="rounded-[7px] border border-[#FAFAFA]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FAFAFA]">
+                    {msError}
+                  </div>
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={onOpenAccounts}
-                className="obs-btn-secondary mt-5 w-full px-4 py-2 text-xs font-medium"
-              >
-                Abrir cuentas
-              </button>
+              <div className="mt-5 space-y-2.5">
+                {savedMicrosoftAccount && (
+                  <button
+                    type="button"
+                    disabled={msBusy}
+                    onClick={() => onEnterMicrosoft(savedMicrosoftAccount)}
+                    className="obs-btn-secondary flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <span className="truncate">
+                      Continuar como {savedMicrosoftAccount.username}
+                    </span>
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FAFAFA]" />
+                  </button>
+                )}
+
+                {msBusy ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleCancelMicrosoftLogin()}
+                    className="obs-btn-secondary inline-flex w-full cursor-pointer items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium hover:border-[#FAFAFA]/60"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    <span>Cancelar</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleMicrosoftLogin()}
+                    className="obs-btn-primary inline-flex w-full cursor-pointer items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span>Iniciar sesión con Microsoft</span>
+                  </button>
+                )}
+              </div>
             </section>
 
             {/* 2. Nebula Account */}
-            <section className="flex flex-col rounded-[10px] border border-[#27272A] bg-[#111113] p-5">
+            <section className="flex flex-col rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div className="flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#27272A] bg-[#18181B]">
-                  <Cloud className="h-5 w-5 text-[#FAFAFA]" />
+                  <Cloud className="h-5 w-5 text-[#A1A1AA]" />
                 </div>
-                <span className="rounded-[6px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[10px] font-medium text-[#FAFAFA]">
+                <span className="rounded-[6px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[10px] font-medium text-[#A1A1AA]">
                   Opcional
                 </span>
               </div>
@@ -354,7 +425,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                 <button
                   type="submit"
                   disabled={busy || (nebulaMode === "signup" && !acceptedTerms)}
-                  className="obs-btn-primary inline-flex w-full cursor-pointer items-center justify-center gap-1.5 py-2.5 text-xs font-semibold disabled:cursor-not-allowed"
+                  className="obs-btn-secondary inline-flex w-full cursor-pointer items-center justify-center gap-1.5 py-2.5 text-xs font-medium disabled:cursor-not-allowed"
                 >
                   {busy ? (
                     <RefreshCw className="h-3.5 w-3.5 animate-spin" />
