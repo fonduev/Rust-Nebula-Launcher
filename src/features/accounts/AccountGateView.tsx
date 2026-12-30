@@ -35,6 +35,8 @@ interface AccountGateViewProps {
   savedMicrosoftAccount?: StoredAccountMeta | null;
   savedNebulaAccount: StoredAccountMeta | null;
   authProgress?: AuthProgressEvent | null;
+  platform?: string;
+  sessionStorageFallback?: boolean;
   performanceMode?: boolean;
   onEnterMicrosoft: (account?: StoredAccountMeta | null) => void;
   onEnterOffline: (username: string) => void;
@@ -47,6 +49,8 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
   savedMicrosoftAccount = null,
   savedNebulaAccount,
   authProgress = null,
+  platform = "",
+  sessionStorageFallback = false,
   onEnterMicrosoft,
   onEnterOffline,
   onEnterNebula,
@@ -240,6 +244,12 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                   <div className="rounded-[7px] border border-[#FAFAFA]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FAFAFA]">
                     {msError}
                   </div>
+                )}
+
+                {platform === "linux" && sessionStorageFallback && (
+                  <p className="text-[10px] leading-snug text-[#71717A]">
+                    Sin llavero del sistema disponible: la sesión se guarda en local con permisos privados (0600).
+                  </p>
                 )}
               </div>
 

@@ -1,6 +1,6 @@
 [package]
 name = "NebulaSetup"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2021"
 description = "Custom lightweight single-file bootstrap installer for Nebula Launcher"
 authors = ["Nebula Studios"]

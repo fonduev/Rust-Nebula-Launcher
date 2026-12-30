@@ -65,6 +65,7 @@ const INITIAL_BOOTSTRAP: AppBootstrap = {
   buildMode: "development",
   platform: "",
   nativeUpdates: false,
+  sessionStorageFallback: false,
   activeTheme: "galaxy",
   offlineDevUnlocked: true,
   sandboxMcDir: "",
@@ -733,6 +734,8 @@ export function App() {
             savedMicrosoftAccount={savedMicrosoftAccount}
             savedNebulaAccount={savedNebulaAccount}
             authProgress={authProgress}
+            platform={bootstrap.platform}
+            sessionStorageFallback={bootstrap.sessionStorageFallback}
             performanceMode={bootstrap.config.performanceMode}
             onEnterMicrosoft={(acc) => {
               setActiveNebulaOverride(null);

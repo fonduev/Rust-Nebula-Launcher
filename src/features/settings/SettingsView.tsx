@@ -397,7 +397,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div>
                 <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Cuentas</h2>
                 <p className="text-[11px] text-[#71717A]">
-                  {bootstrap.platform === "linux" ? "Para guardar la sesión necesitas un llavero compatible con Secret Service." : "Las sesiones se cifran en este equipo."}
+                  {bootstrap.platform === "linux"
+                    ? bootstrap.sessionStorageFallback
+                      ? "Secret Service no disponible: las sesiones se guardan en ~/.config/nebula-launcher/ con permisos privados (0600)."
+                      : "Usa Secret Service del sistema (o guardado local privado 0600 si no está disponible)."
+                    : "Las sesiones se cifran en este equipo."}
                 </p>
               </div>
             </div>

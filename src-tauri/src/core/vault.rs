@@ -251,6 +251,134 @@ pub fn delete_account_secret(data_dir: &Path, vault_file: &str) -> Result<(), St
     super::linux_vault::remove(data_dir, vault_file)
 }
 
+#[cfg(any(target_os = "linux", test))]
+pub(super) mod fallback {
+    use sha2::{Digest, Sha256};
+    use std::fs::{self, OpenOptions};
+    use std::io::Write;
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static FALLBACK_USED: AtomicBool = AtomicBool::new(false);
+
+    pub(crate) fn mark_fallback_used() {
+        FALLBACK_USED.store(true, Ordering::SeqCst);
+    }
+
+    pub(crate) fn is_fallback_used() -> bool {
+        FALLBACK_USED.load(Ordering::SeqCst)
+    }
+
+    pub(crate) fn fallback_file_path(dir: &Path, key: &str) -> Result<PathBuf, String> {
+        if key.is_empty() {
+            return Err("Identificador de sesión inválido.".to_string());
+        }
+        let hashed = hex::encode(Sha256::digest(key.as_bytes()));
+        Ok(dir.join(format!("{hashed}.bin")))
+    }
+
+    fn ensure_private_dir(dir: &Path) -> Result<(), String> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+            if let Some(parent) = dir.parent() {
+                if !parent.exists() {
+                    fs::DirBuilder::new()
+                        .recursive(true)
+                        .mode(0o700)
+                        .create(parent)
+                        .map_err(|e| format!("No se pudo crear carpeta local de sesiones: {e}"))?;
+                }
+                let _ = fs::set_permissions(parent, fs::Permissions::from_mode(0o700));
+            }
+            if !dir.exists() {
+                fs::DirBuilder::new()
+                    .recursive(true)
+                    .mode(0o700)
+                    .create(dir)
+                    .map_err(|e| format!("No se pudo crear carpeta local de sesiones: {e}"))?;
+            }
+            fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
+                .map_err(|e| format!("No se pudieron aplicar permisos 0700: {e}"))?;
+        }
+        #[cfg(not(unix))]
+        {
+            fs::create_dir_all(dir)
+                .map_err(|e| format!("No se pudo crear carpeta local de sesiones: {e}"))?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn write_fallback_file(dir: &Path, key: &str, bytes: &[u8]) -> Result<(), String> {
+        if bytes.is_empty() {
+            return Err("No se puede guardar una sesión vacía.".to_string());
+        }
+        ensure_private_dir(dir)?;
+        let target = fallback_file_path(dir, key)?;
+        let tmp = target.with_extension("tmp");
+        let mut opts = OpenOptions::new();
+        opts.create(true).write(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut file = opts
+            .open(&tmp)
+            .map_err(|e| format!("No se pudo crear archivo local de sesión: {e}"))?;
+        file.write_all(bytes)
+            .and_then(|_| file.flush())
+            .map_err(|e| format!("No se pudo escribir archivo local de sesión: {e}"))?;
+        drop(file);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600))
+                .map_err(|e| format!("No se pudieron aplicar permisos 0600: {e}"))?;
+        }
+        fs::rename(&tmp, &target)
+            .map_err(|e| format!("No se pudo guardar archivo local de sesión: {e}"))?;
+        Ok(())
+    }
+
+    pub(crate) fn read_fallback_file(dir: &Path, key: &str) -> Result<Option<Vec<u8>>, String> {
+        let target = fallback_file_path(dir, key)?;
+        if !target.is_file() {
+            return Ok(None);
+        }
+        let bytes = fs::read(&target)
+            .map_err(|e| format!("No se pudo leer archivo local de sesión: {e}"))?;
+        Ok(Some(bytes))
+    }
+
+    pub(crate) fn remove_fallback_file(dir: &Path, key: &str) {
+        if let Ok(target) = fallback_file_path(dir, key) {
+            let _ = fs::remove_file(target);
+        }
+    }
+
+    pub(crate) fn has_any_fallback_session(dir: &Path) -> bool {
+        fs::read_dir(dir)
+            .map(|entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .any(|e| e.path().extension().and_then(|s| s.to_str()) == Some("bin"))
+            })
+            .unwrap_or(false)
+    }
+}
+
+pub fn is_session_storage_fallback_active() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        return super::linux_vault::fallback_active();
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
+}
+
 pub fn has_verified_minecraft_account(store: &AccountsStore) -> bool {
     store
         .accounts
@@ -333,5 +461,32 @@ mod tests {
             updated_at_epoch_ms: 2,
         });
         assert!(has_verified_minecraft_account(&store));
+    }
+
+    #[test]
+    fn session_fallback_store_round_trips_and_detects_presence() {
+        let dir = unique_tmp("fallback_shared").join("nebula-launcher").join("sessions");
+        assert!(!fallback::has_any_fallback_session(&dir));
+        fallback::write_fallback_file(&dir, "scope:msa-1.keyring", b"secret-payload").unwrap();
+        assert!(fallback::has_any_fallback_session(&dir));
+
+        let path = fallback::fallback_file_path(&dir, "scope:msa-1.keyring").unwrap();
+        assert!(path.is_file());
+        assert_eq!(path.extension().and_then(|s| s.to_str()), Some("bin"));
+        assert!(!path.to_string_lossy().contains("msa-1"));
+        assert_eq!(
+            fallback::read_fallback_file(&dir, "scope:msa-1.keyring").unwrap(),
+            Some(b"secret-payload".to_vec())
+        );
+
+        fallback::remove_fallback_file(&dir, "scope:msa-1.keyring");
+        assert_eq!(
+            fallback::read_fallback_file(&dir, "scope:msa-1.keyring").unwrap(),
+            None
+        );
+        assert!(!fallback::has_any_fallback_session(&dir));
+        assert!(fallback::fallback_file_path(&dir, "").is_err());
+
+        let _ = fs::remove_dir_all(dir.parent().unwrap().parent().unwrap());
     }
 }

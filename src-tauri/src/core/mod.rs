@@ -88,6 +88,7 @@ pub struct AppBootstrap {
     pub build_mode: String,
     pub platform: String,
     pub native_updates: bool,
+    pub session_storage_fallback: bool,
     pub active_theme: String,
     pub offline_dev_unlocked: bool,
     pub sandbox_mc_dir: String,
@@ -616,6 +617,7 @@ pub fn build_bootstrap(discord_rpc: DiscordRpcStatus) -> AppBootstrap {
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         platform: std::env::consts::OS.to_string(),
         native_updates: cfg!(windows) || std::env::var_os("APPIMAGE").is_some(),
+        session_storage_fallback: crate::core::vault::is_session_storage_fallback_active(),
         build_mode: if cfg!(debug_assertions) {
             "development".to_string()
         } else {

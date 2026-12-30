@@ -171,7 +171,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               <div className="space-y-2">
                 <h3 className="text-sm font-semibold text-[#FAFAFA]">2. Protección de las sesiones</h3>
                 <p className="text-[#A1A1AA]">
-                  Las sesiones de Microsoft y Nebula se cifran en tu equipo. Windows usa DPAPI. En Linux, Nebula usa exclusivamente el llavero del escritorio (Secret Service). Si el llavero no está disponible, no se guarda la sesión. El launcher no escribe los tokens en archivos de Linux.
+                  Las sesiones de Microsoft y Nebula se cifran en tu equipo. Windows usa DPAPI. En Linux, Nebula usa primero el llavero del escritorio (Secret Service); si no está disponible o está bloqueado, las guarda en <code>~/.config/nebula-launcher/</code> con permisos restringidos (directorio <code>0700</code>, archivo <code>0600</code>).
                 </p>
               </div>
 

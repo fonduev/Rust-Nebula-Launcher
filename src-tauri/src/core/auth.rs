@@ -377,6 +377,63 @@ fn is_stray_non_callback_request(raw_req: &str) -> bool {
     !has_oauth_param
 }
 
+fn render_oauth_callback_html(success: bool, cancelled: bool) -> String {
+    let (title, body_msg, status_icon) = if success {
+        (
+            "Autenticaci&oacute;n completada",
+            "Ya puedes cerrar esta pesta&ntilde;a y volver a Nebula Launcher.",
+            "<svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='#FAFAFA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 6 9 17l-5-5'/></svg>",
+        )
+    } else if cancelled {
+        (
+            "Inicio de sesi&oacute;n cancelado",
+            "No se complet&oacute; el acceso con Microsoft. Puedes volver a intentarlo desde Nebula Launcher.",
+            "<svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='#A1A1AA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M18 6 6 18M6 6l12 12'/></svg>",
+        )
+    } else {
+        (
+            "No se pudo iniciar sesi&oacute;n",
+            "Hubo un problema al validar el acceso. Cierra esta pesta&ntilde;a e int&eacute;ntalo de nuevo en Nebula Launcher.",
+            "<svg viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='#A1A1AA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M18 6 6 18M6 6l12 12'/></svg>",
+        )
+    };
+
+    // Logo oficial de Nebula (geometría isométrica monocroma, sin recursos externos)
+    let nebula_logo_svg = "<svg viewBox='16 14 96 100' width='40' height='40' fill='#FAFAFA' xmlns='http://www.w3.org/2000/svg' aria-hidden='true'>\
+        <path fill-rule='evenodd' d='M64 19L104 42L104 86L64 109L24 86L24 42Z\
+        M40 32L53 24.5L91 46.5L91 79.5L80 73L80 54.5L40 32Z\
+        M88 96L75 103.5L37 81.5L37 48.5L48 55L48 73.5L88 96Z\
+        M64 52Q66 62 76 64Q66 66 64 76Q62 66 52 64Q62 62 64 52Z'/></svg>";
+
+    format!(
+        "<!doctype html><html lang='es'><head><meta charset='utf-8'>\
+        <meta name='viewport' content='width=device-width,initial-scale=1'>\
+        <meta name='robots' content='noindex,nofollow'>\
+        <meta name='color-scheme' content='dark'>\
+        <title>Nebula Launcher</title>\
+        <script>if(window.history&&window.history.replaceState){{window.history.replaceState(null,'',window.location.pathname||'/');}}</script>\
+        <style>\
+        *{{box-sizing:border-box}}\
+        html,body{{margin:0;padding:0;min-height:100vh;background:#09090B;color:#FAFAFA;font-family:Inter,'Segoe UI',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}}\
+        body{{display:flex;align-items:center;justify-content:center;padding:24px}}\
+        .card{{width:100%;max-width:420px;background:#111113;border:1px solid #1F1F23;border-radius:12px;padding:36px 28px 28px;text-align:center}}\
+        .brand{{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:28px}}\
+        .brand-name{{font-size:15px;font-weight:600;letter-spacing:-0.01em;color:#FAFAFA}}\
+        .icon{{width:48px;height:48px;margin:0 auto 20px;border-radius:999px;background:#18181B;border:1px solid #27272A;display:flex;align-items:center;justify-content:center}}\
+        h1{{margin:0 0 8px;font-size:20px;font-weight:600;letter-spacing:-0.02em;line-height:1.25;color:#FAFAFA}}\
+        p{{margin:0;font-size:13px;line-height:1.6;color:#A1A1AA}}\
+        .foot{{margin-top:28px;padding-top:16px;border-top:1px solid #1F1F23;font-size:11px;line-height:1.5;color:#71717A}}\
+        </style></head>\
+        <body><main class='card'>\
+        <div class='brand'>{nebula_logo_svg}<span class='brand-name'>Nebula Launcher</span></div>\
+        <div class='icon'>{status_icon}</div>\
+        <h1>{title}</h1>\
+        <p>{body_msg}</p>\
+        <div class='foot'>No es un producto oficial de Minecraft. No est&aacute; aprobado ni asociado con Mojang ni Microsoft.</div>\
+        </main></body></html>"
+    )
+}
+
 async fn wait_for_loopback_code(
     v4_listener: &TcpListener,
     v6_listener: Option<&TcpListener>,
@@ -433,27 +490,19 @@ async fn wait_for_loopback_code(
         }
 
         let parse_res = parse_oauth_callback_request(&raw_req, expected_state);
-        let (status_line, title, body_msg) = match &parse_res {
-            Ok(_) => (
-                "HTTP/1.1 200 OK",
-                "Autenticaci&oacute;n completada",
-                "Ya puedes cerrar esta pesta&ntilde;a y regresar a Nebula Launcher.",
-            ),
-            Err(err) => (
-                "HTTP/1.1 400 Bad Request",
-                "Error de autenticaci&oacute;n",
-                err.as_str(),
-            ),
+        let (status_line, html) = match &parse_res {
+            Ok(_) => ("HTTP/1.1 200 OK", render_oauth_callback_html(true, false)),
+            Err(err) => {
+                let lower = err.to_ascii_lowercase();
+                let cancelled = lower.contains("access_denied") || lower.contains("cancel");
+                (
+                    "HTTP/1.1 400 Bad Request",
+                    render_oauth_callback_html(false, cancelled),
+                )
+            }
         };
-
-        let html = format!(
-            "<!doctype html><html lang='es'><meta charset='utf-8'><title>Nebula Launcher</title>\
-            <body style='margin:0;min-height:100vh;display:grid;place-items:center;background:#050611;color:#f8fafc;font-family:Segoe UI,sans-serif;'>\
-            <div style='max-width:440px;padding:32px;border-radius:20px;background:rgba(16,18,40,.85);border:1px solid rgba(167,139,250,.35);text-align:center;'>\
-            <h2 style='margin:0 0 10px;color:#c4b5fd'>{title}</h2><p style='margin:0;font-size:14px;opacity:.9'>{body_msg}</p></div></body></html>"
-        );
         let resp = format!(
-            "{status_line}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",
+            "{status_line}\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",
             html.len()
         );
         let _ = socket.write_all(resp.as_bytes()).await;
@@ -524,6 +573,216 @@ async fn refresh_ms_tokens(
         .map_err(|e| format!("Respuesta de refresh Microsoft inválida: {e}"))
 }
 
+fn sanitize_auth_error_body(raw: &str) -> String {
+    let mut s = raw
+        .replace(['\r', '\n', '\t'], " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    // Redact sensitive JSON string fields (case-insensitive key match)
+    let sensitive_keys = [
+        "access_token",
+        "refresh_token",
+        "id_token",
+        "identitytoken",
+        "rpsticket",
+        "code_verifier",
+        "client_secret",
+        "authorization",
+        "signature",
+        "token",
+        "code",
+        "uhs",
+        "xid",
+        "xuid",
+    ];
+    for key in sensitive_keys {
+        let lower = s.to_ascii_lowercase();
+        let needle = format!("\"{key}\"");
+        let mut out = String::with_capacity(s.len());
+        let mut cursor = 0;
+        while let Some(rel) = lower[cursor..].find(&needle) {
+            let key_start = cursor + rel;
+            let after_key = key_start + needle.len();
+            // Copy up through `"key"`
+            out.push_str(&s[cursor..after_key]);
+            let rest = &s[after_key..];
+            let trimmed_ws = rest.trim_start();
+            let ws_len = rest.len() - trimmed_ws.len();
+            if let Some(after_colon) = trimmed_ws.strip_prefix(':') {
+                let after_colon_trim = after_colon.trim_start();
+                let colon_ws_len = after_colon.len() - after_colon_trim.len();
+                if let Some(val_rest) = after_colon_trim.strip_prefix('"') {
+                    // Find closing unescaped quote
+                    let mut escaped = false;
+                    let mut end_idx = val_rest.len();
+                    for (i, ch) in val_rest.char_indices() {
+                        if escaped {
+                            escaped = false;
+                        } else if ch == '\\' {
+                            escaped = true;
+                        } else if ch == '"' {
+                            end_idx = i;
+                            break;
+                        }
+                    }
+                    out.push_str(&rest[..ws_len]);
+                    out.push(':');
+                    out.push_str(&after_colon[..colon_ws_len]);
+                    out.push_str("\"[REDACTED]\"");
+                    cursor = after_key + ws_len + 1 + colon_ws_len + 1 + end_idx + usize::from(end_idx < val_rest.len());
+                    continue;
+                }
+            }
+            cursor = after_key;
+        }
+        out.push_str(&s[cursor..]);
+        s = out;
+    }
+
+    // Redact Bearer / XBL3.0 / d= / JWT-like sequences in whitespace-delimited tokens
+    let mut prev_bearer = false;
+    let mut prev_xbl = false;
+    let cleaned_words: Vec<String> = s
+        .split(' ')
+        .map(|w| {
+            let lower = w.to_ascii_lowercase();
+            if prev_bearer {
+                prev_bearer = false;
+                return "[REDACTED]".to_string();
+            }
+            if prev_xbl {
+                prev_xbl = false;
+                return "[REDACTED]".to_string();
+            }
+            if lower == "bearer" {
+                prev_bearer = true;
+                return w.to_string();
+            }
+            if lower == "xbl3.0" {
+                prev_xbl = true;
+                return w.to_string();
+            }
+            if w.starts_with("eyJ") && w.len() >= 16 && w.contains('.') {
+                return "[REDACTED_JWT]".to_string();
+            }
+            if lower.starts_with("d=") && w.len() >= 14 {
+                return "d=[REDACTED]".to_string();
+            }
+            for param in ["access_token=", "refresh_token=", "id_token=", "code=", "uhs="] {
+                if let Some(idx) = lower.find(param) {
+                    let prefix = &w[..idx + param.len()];
+                    return format!("{prefix}[REDACTED]");
+                }
+            }
+            w.to_string()
+        })
+        .collect();
+
+    let joined = cleaned_words.join(" ");
+    let mut chars = joined.chars();
+    let snippet: String = chars.by_ref().take(300).collect();
+    if chars.next().is_some() {
+        format!("{snippet}...")
+    } else {
+        snippet
+    }
+}
+
+fn record_auth_http_error(
+    data_dir: &Path,
+    stage: &str,
+    status: reqwest::StatusCode,
+    content_type: &str,
+    raw_body: &str,
+) -> String {
+    let ct = if content_type.trim().is_empty() {
+        "(sin content-type)"
+    } else {
+        content_type.trim()
+    };
+    let snippet = sanitize_auth_error_body(raw_body);
+    let summary = format!(
+        "{stage} | HTTP {status} | content-type: {ct} | body: {}",
+        if snippet.is_empty() { "(vacío)" } else { &snippet }
+    );
+    eprintln!("[auth] {summary}");
+
+    let log_dir = data_dir.join("logs");
+    if std::fs::create_dir_all(&log_dir).is_ok() {
+        let log_path = log_dir.join("auth-diagnostics.log");
+        let append = std::fs::metadata(&log_path)
+            .map(|m| m.len() < 64 * 1024)
+            .unwrap_or(true);
+        let mut opts = std::fs::OpenOptions::new();
+        opts.create(true).write(true);
+        if append {
+            opts.append(true);
+        } else {
+            opts.truncate(true);
+        }
+        if let Ok(mut file) = opts.open(&log_path) {
+            use std::io::Write;
+            let _ = writeln!(file, "[{}] {summary}", now_ms());
+        }
+    }
+
+    summary
+}
+
+fn build_xbl_rps_ticket(ms_access_token: &str) -> String {
+    format!("d={ms_access_token}")
+}
+
+fn user_friendly_auth_error(stage: &str, status: reqwest::StatusCode, raw_body: &str, is_en: bool) -> String {
+    let lower = raw_body.to_ascii_lowercase();
+    match (stage, is_en) {
+        ("xbox_user_authenticate", true) => {
+            "Could not sign in with Xbox Live. Please try again in a few minutes.".to_string()
+        }
+        ("xbox_user_authenticate", false) => {
+            "No se pudo conectar con Xbox Live. Intenta de nuevo en unos minutos.".to_string()
+        }
+        ("xsts_authorize", true) => {
+            "Could not verify your Xbox account. Please try again in a few minutes.".to_string()
+        }
+        ("xsts_authorize", false) => {
+            "No se pudo verificar tu cuenta de Xbox. Intenta de nuevo en unos minutos.".to_string()
+        }
+        ("minecraft_login_with_xbox", true)
+            if lower.contains("invalid app registration") || status == reqwest::StatusCode::FORBIDDEN =>
+        {
+            "Minecraft Services temporarily rejected sign-in. Your account is fine; please try again later.".to_string()
+        }
+        ("minecraft_login_with_xbox", false)
+            if lower.contains("invalid app registration") || status == reqwest::StatusCode::FORBIDDEN =>
+        {
+            "Minecraft Services rechazó el acceso temporalmente. Tu cuenta está bien; inténtalo más tarde.".to_string()
+        }
+        ("minecraft_login_with_xbox", true) => {
+            "Could not complete sign-in with Minecraft Services. Please try again.".to_string()
+        }
+        ("minecraft_login_with_xbox", false) => {
+            "No se pudo completar el inicio de sesión en Minecraft Services. Intenta de nuevo.".to_string()
+        }
+        ("minecraft_entitlements_mcstore", true) => {
+            "Could not verify your Minecraft license. Please try again in a few minutes.".to_string()
+        }
+        ("minecraft_entitlements_mcstore", false) => {
+            "No se pudo comprobar tu licencia de Minecraft. Intenta de nuevo en unos minutos.".to_string()
+        }
+        ("minecraft_profile", true) => {
+            "Could not load your Minecraft profile. Please try again in a few minutes.".to_string()
+        }
+        ("minecraft_profile", false) => {
+            "No se pudo cargar tu perfil de Minecraft. Intenta de nuevo en unos minutos.".to_string()
+        }
+        (_, true) => "Could not complete Microsoft sign-in. Please try again.".to_string(),
+        (_, false) => "No se pudo completar el inicio de sesión con Microsoft. Intenta de nuevo.".to_string(),
+    }
+}
+
 fn describe_xbox_xerr(xerr: u64) -> String {
     match xerr {
         2148916233 => "Esta cuenta Microsoft no tiene un perfil de Xbox Live creado. Inicia sesión una vez en xbox.com para crearlo.".to_string(),
@@ -541,12 +800,17 @@ async fn complete_minecraft_chain_and_save(
     ms_access_token: &str,
     ms_refresh_token: &str,
 ) -> Result<AccountsSnapshot, String> {
+    let is_en = crate::core::migration::load_launcher_config(data_dir)
+        .language
+        .trim()
+        .to_ascii_lowercase()
+        .starts_with("en");
     emit_auth_progress(app, "xbox", "Autenticando con Xbox Live...");
     let xbl_body = serde_json::json!({
         "Properties": {
             "AuthMethod": "RPS",
             "SiteName": "user.auth.xboxlive.com",
-            "RpsTicket": format!("d={ms_access_token}")
+            "RpsTicket": build_xbl_rps_ticket(ms_access_token)
         },
         "RelyingParty": "http://auth.xboxlive.com",
         "TokenType": "JWT"
@@ -558,13 +822,30 @@ async fn complete_minecraft_chain_and_save(
         .await
         .map_err(|e| format!("Error conectando con Xbox Live: {e}"))?;
     let xbl_status = xbl_resp.status();
+    let xbl_ct = xbl_resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let xbl_text = xbl_resp.text().await.unwrap_or_default();
     eprintln!("[auth] Xbox Live HTTP {xbl_status}");
     if !xbl_status.is_success() {
-        return Err(format!("Xbox Live rechazó el inicio de sesión ({xbl_status})."));
+        record_auth_http_error(
+            data_dir,
+            "xbox_user_authenticate",
+            xbl_status,
+            &xbl_ct,
+            &xbl_text,
+        );
+        return Err(user_friendly_auth_error(
+            "xbox_user_authenticate",
+            xbl_status,
+            &xbl_text,
+            is_en,
+        ));
     }
-    let xbl: XboxAuthResponse = xbl_resp
-        .json()
-        .await
+    let xbl: XboxAuthResponse = serde_json::from_str(&xbl_text)
         .map_err(|e| format!("Respuesta Xbox Live inválida: {e}"))?;
     let uhs = xbl
         .display_claims
@@ -589,15 +870,33 @@ async fn complete_minecraft_chain_and_save(
         .await
         .map_err(|e| format!("Error conectando con XSTS: {e}"))?;
     let xsts_status = xsts_resp.status();
+    let xsts_ct = xsts_resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
     let xsts_text = xsts_resp.text().await.unwrap_or_default();
     eprintln!("[auth] XSTS HTTP {xsts_status}");
     if !xsts_status.is_success() {
+        record_auth_http_error(
+            data_dir,
+            "xsts_authorize",
+            xsts_status,
+            &xsts_ct,
+            &xsts_text,
+        );
         if let Ok(err_val) = serde_json::from_str::<serde_json::Value>(&xsts_text) {
             if let Some(code) = err_val.get("XErr").and_then(|v| v.as_u64()) {
                 return Err(describe_xbox_xerr(code));
             }
         }
-        return Err(format!("No se pudo verificar tu cuenta de Xbox ({xsts_status})."));
+        return Err(user_friendly_auth_error(
+            "xsts_authorize",
+            xsts_status,
+            &xsts_text,
+            is_en,
+        ));
     }
     let xsts: XboxAuthResponse =
         serde_json::from_str(&xsts_text).map_err(|e| format!("XSTS JSON inválido: {e}"))?;
@@ -621,15 +920,30 @@ async fn complete_minecraft_chain_and_save(
         .await
         .map_err(|e| format!("Error conectando con Minecraft Services: {e}"))?;
     let mc_login_status = mc_login_resp.status();
+    let mc_login_ct = mc_login_resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let mc_login_text = mc_login_resp.text().await.unwrap_or_default();
     eprintln!("[auth] Minecraft login_with_xbox HTTP {mc_login_status}");
     if !mc_login_status.is_success() {
-        return Err(format!(
-            "Minecraft no pudo verificar el acceso ({mc_login_status}). Intenta iniciar sesión de nuevo."
+        record_auth_http_error(
+            data_dir,
+            "minecraft_login_with_xbox",
+            mc_login_status,
+            &mc_login_ct,
+            &mc_login_text,
+        );
+        return Err(user_friendly_auth_error(
+            "minecraft_login_with_xbox",
+            mc_login_status,
+            &mc_login_text,
+            is_en,
         ));
     }
-    let mc_login: MinecraftLoginResponse = mc_login_resp
-        .json()
-        .await
+    let mc_login: MinecraftLoginResponse = serde_json::from_str(&mc_login_text)
         .map_err(|e| format!("Respuesta login_with_xbox inválida: {e}"))?;
 
     emit_auth_progress(app, "profile", "Verificando licencia y perfil de Minecraft...");
@@ -639,15 +953,30 @@ async fn complete_minecraft_chain_and_save(
         .send()
         .await
         .map_err(|e| format!("Error verificando entitlements/mcstore: {e}"))?;
-    if !ent_resp.status().is_success() {
-        return Err(format!(
-            "No se pudo verificar propiedad de Minecraft (HTTP {})",
-            ent_resp.status()
+    let ent_status = ent_resp.status();
+    let ent_ct = ent_resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let ent_text = ent_resp.text().await.unwrap_or_default();
+    if !ent_status.is_success() {
+        record_auth_http_error(
+            data_dir,
+            "minecraft_entitlements_mcstore",
+            ent_status,
+            &ent_ct,
+            &ent_text,
+        );
+        return Err(user_friendly_auth_error(
+            "minecraft_entitlements_mcstore",
+            ent_status,
+            &ent_text,
+            is_en,
         ));
     }
-    let entitlements: McEntitlementsResponse = ent_resp
-        .json()
-        .await
+    let entitlements: McEntitlementsResponse = serde_json::from_str(&ent_text)
         .map_err(|e| format!("Respuesta entitlements inválida: {e}"))?;
     let has_entitlement = entitlements
         .items
@@ -660,17 +989,46 @@ async fn complete_minecraft_chain_and_save(
         .send()
         .await
         .map_err(|e| format!("Error leyendo perfil de Minecraft: {e}"))?;
+    let prof_status = prof_resp.status();
+    let prof_ct = prof_resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let prof_text = prof_resp.text().await.unwrap_or_default();
 
-    if !has_entitlement || !prof_resp.status().is_success() {
+    if !prof_status.is_success() {
+        record_auth_http_error(
+            data_dir,
+            "minecraft_profile",
+            prof_status,
+            &prof_ct,
+            &prof_text,
+        );
+        if prof_status == reqwest::StatusCode::NOT_FOUND && !has_entitlement {
+            return Err(if is_en {
+                "This Microsoft account does not own Minecraft Java Edition.".to_string()
+            } else {
+                "Esta cuenta Microsoft no posee Minecraft Java Edition. No se habilitará acceso ni modo offline.".to_string()
+            });
+        }
+        return Err(user_friendly_auth_error(
+            "minecraft_profile",
+            prof_status,
+            &prof_text,
+            is_en,
+        ));
+    }
+
+    if !has_entitlement {
         return Err(
             "Esta cuenta Microsoft no posee Minecraft Java Edition. No se habilitará acceso ni modo offline."
                 .to_string(),
         );
     }
 
-    let profile: McProfileResponse = prof_resp
-        .json()
-        .await
+    let profile: McProfileResponse = serde_json::from_str(&prof_text)
         .map_err(|e| format!("Perfil de Minecraft inválido: {e}"))?;
     let skin_url = profile
         .skins
@@ -832,6 +1190,9 @@ mod tests {
     fn pkce_challenge_is_url_safe_sha256_and_never_uses_forbidden_client_id() {
         assert_eq!(MICROSOFT_CLIENT_ID, "d8340ae5-ec14-4827-a0dd-7cff7a3f8090");
         assert_ne!(MICROSOFT_CLIENT_ID, "00000000402b5328");
+        assert!(MICROSOFT_AUTHORIZE_ENDPOINT.contains("/consumers/"));
+        assert!(MICROSOFT_TOKEN_ENDPOINT.contains("/consumers/"));
+        assert_eq!(build_xbl_rps_ticket("sample_tok"), "d=sample_tok");
 
         let (verifier, challenge, state) = generate_pkce_pair();
         assert!(verifier.len() >= 43);
@@ -860,6 +1221,80 @@ mod tests {
 
         let err_req = "GET /?error=access_denied&error_description=User+cancelled&state=mystate HTTP/1.1\r\n";
         assert!(parse_oauth_callback_request(err_req, "mystate").is_err());
+    }
+
+    #[test]
+    fn sanitize_auth_error_body_redacts_secrets_and_preserves_diagnostics() {
+        let json_body = r#"{"error":"Invalid app registration","errorMessage":"Not allowed","access_token":"SECRET_ACC","refresh_token":"SECRET_REF","uhs":"1234567890","identityToken":"XBL3.0 x=abc;xyz"}"#;
+        let out_json = sanitize_auth_error_body(json_body);
+        assert!(out_json.contains("Invalid app registration"));
+        assert!(!out_json.contains("SECRET_ACC"));
+        assert!(!out_json.contains("SECRET_REF"));
+        assert!(!out_json.contains("1234567890"));
+        assert!(!out_json.contains("x=abc;xyz"));
+        assert!(out_json.contains("[REDACTED]"));
+
+        let html_body = "<!DOCTYPE html><html><head><title>The request is blocked.</title></head><body>Ref: abc Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig</body></html>";
+        let out_html = sanitize_auth_error_body(html_body);
+        assert!(out_html.contains("The request is blocked."));
+        assert!(!out_html.contains("eyJhbGciOiJIUzI1NiJ9"));
+
+        let long_body = "A".repeat(450);
+        let out_long = sanitize_auth_error_body(&long_body);
+        assert!(out_long.chars().count() <= 303);
+
+        let tmp = std::env::temp_dir().join(format!("nebula-auth-diag-{}", uuid::Uuid::new_v4()));
+        let msg = record_auth_http_error(
+            &tmp,
+            "minecraft_login_with_xbox",
+            reqwest::StatusCode::FORBIDDEN,
+            "application/json",
+            json_body,
+        );
+        assert!(msg.contains("minecraft_login_with_xbox"));
+        assert!(msg.contains("403"));
+        assert!(msg.contains("application/json"));
+        let log_content = std::fs::read_to_string(tmp.join("logs/auth-diagnostics.log")).unwrap();
+        assert!(log_content.contains("Invalid app registration"));
+        assert!(!log_content.contains("SECRET_ACC"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn oauth_callback_html_uses_obsidiana_palette_and_strips_query_without_reflecting_secrets() {
+        let ok_html = render_oauth_callback_html(true, false);
+        for expected in ["#09090B", "#111113", "#1F1F23", "#FAFAFA", "#A1A1AA", "history.replaceState", "<svg", "Autenticaci&oacute;n completada"] {
+            assert!(ok_html.contains(expected), "missing {expected} in success HTML");
+        }
+        for forbidden in ["gradient", "c4b5fd", "a78bfa", "050611", "http://", "https://", "code=", "state=", "token"] {
+            if forbidden == "http://" {
+                assert!(!ok_html.replace("http://www.w3.org/2000/svg", "").contains(forbidden));
+            } else {
+                assert!(!ok_html.to_ascii_lowercase().contains(forbidden), "unexpected {forbidden} in success HTML");
+            }
+        }
+
+        let err_html = render_oauth_callback_html(false, false);
+        assert!(err_html.contains("No se pudo iniciar sesi&oacute;n"));
+        assert!(err_html.contains("history.replaceState"));
+
+        let cancel_html = render_oauth_callback_html(false, true);
+        assert!(cancel_html.contains("Inicio de sesi&oacute;n cancelado"));
+
+        let es_err = user_friendly_auth_error(
+            "minecraft_login_with_xbox",
+            reqwest::StatusCode::FORBIDDEN,
+            r#"{"errorMessage":"Invalid app registration"}"#,
+            false,
+        );
+        assert!(!es_err.contains('{') && !es_err.to_ascii_lowercase().contains("content-type"));
+        let en_err = user_friendly_auth_error(
+            "minecraft_login_with_xbox",
+            reqwest::StatusCode::FORBIDDEN,
+            r#"{"errorMessage":"Invalid app registration"}"#,
+            true,
+        );
+        assert!(!en_err.contains('{') && en_err.contains("temporarily"));
     }
 
     #[tokio::test]

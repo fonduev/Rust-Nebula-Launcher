@@ -1,5 +1,12 @@
 # Changelog — Nebula Launcher (Rust)
 
+## v0.1.5 — 2026-12-30
+
+- **Paridad Windows ↔ Linux en sesiones:** en Linux se mantiene Secret Service (`keyring`) como primera opción y, cuando no hay daemon o llavero desbloqueado, se usa fallback automático a `~/.config/nebula-launcher/sessions/` (directorio `0700`, archivo `0600`) con aviso discreto en la UI. DPAPI en Windows permanece intacto.
+- **Inicio de sesión Microsoft y callback OAuth Obsidiana:** tarjeta Microsoft activada como CTA principal en `AccountGateView`, página local de callback rediseñada en Obsidiana con logo SVG inline y `history.replaceState` para limpiar `?code=`, avisos humanos ES/EN en la UI y diagnóstico HTTP 4xx sanitizado únicamente en `logs/auth-diagnostics.log`.
+- **Ajustes y fluidez:** eliminado el micro-congelamiento de scroll en Ajustes (contenedor único `min-h-0` / `overflow-y-auto`, bloqueo de `wheel` en inputs numéricos y selectores, y guardado/diagnóstico en `spawn_blocking`).
+- **Web pública:** añadida la página de verificación de correo `docs/verified.html` y actualizada la documentación legal/FAQ (ES/EN) sobre el guardado de sesiones en Linux.
+
 ## v0.1.4 — 2026-12-30
 
 - **Taller de mods por instancia** con switches en vivo confirmados, estados pendientes y **Nebula Client** (Fabric opt-in para Minecraft Java 1.21.11 / 26.x).

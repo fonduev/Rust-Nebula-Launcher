@@ -96,7 +96,7 @@
               <h2 data-i18n="priv.s1.h2">1. Autenticación Microsoft y datos locales</h2>
               <p data-i18n="priv.s1.p">El login de Microsoft ocurre en tu navegador mediante OAuth 2.0 + PKCE. El launcher nunca ve tu contraseña ni envía tokens de Microsoft a terceros. Todo permanece en tu equipo:</p>
               <ul>
-                <li data-i18n-html="priv.s1.li1">Windows cifra los tokens de Microsoft y Nebula con DPAPI en <code>vault/*.dpapi</code>. Linux utiliza exclusivamente el llavero del escritorio (Secret Service). Si no está disponible, Nebula no guarda la sesión ni escribe tokens en archivos. Al quitar una cuenta desde Ajustes se solicita la eliminación de su sesión.</li>
+                <li data-i18n-html="priv.s1.li1">Windows cifra los tokens de Microsoft y Nebula con DPAPI en <code>vault/*.dpapi</code>. Linux utiliza primero el llavero del escritorio (Secret Service); si no está disponible o está bloqueado, guarda la sesión en <code>~/.config/nebula-launcher/sessions/</code> con permisos restringidos (directorio <code>0700</code>, archivo <code>0600</code>). Al quitar una cuenta desde Ajustes se elimina su sesión guardada.</li>
                 <li data-i18n-html="priv.s1.li2"><code>config.json</code>: ajustes locales (RAM, flags JVM, idioma y opción explícita de GPU).</li>
                 <li data-i18n-html="priv.s1.li3"><code>accounts.json</code> y <code>stats.json</code>: metadatos no sensibles e historial local.</li>
               </ul>
