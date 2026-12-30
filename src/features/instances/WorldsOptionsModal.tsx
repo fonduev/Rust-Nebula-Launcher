@@ -48,6 +48,7 @@ import {
   updateInstanceServer,
   uploadScreenshotCatbox,
   type GameOptions,
+  type LocalVersionSummary,
   type MultiInstanceScreenshotEntry,
   type SandboxInstance,
   type SavedServerEntry,
@@ -68,8 +69,12 @@ interface WorldsOptionsModalProps {
   onClose?: () => void;
   embedded?: boolean;
   instances?: SandboxInstance[];
+  localVersions?: LocalVersionSummary[];
   onSelectInstance?: (folderName: string) => void;
-  onConnectServer?: (serverIp: string) => void;
+  onConnectServer?: (
+    serverIp: string,
+    target?: { versionId: string; instanceFolder: string | null }
+  ) => void;
 }
 
 function formatLastPlayed(ms: number): string {
@@ -89,6 +94,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   onClose,
   embedded = false,
   instances,
+  localVersions,
   onSelectInstance,
   onConnectServer,
 }) => {
@@ -121,14 +127,18 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   const [exportDest, setExportDest] = useState("");
   const [confirmDeleteWorld, setConfirmDeleteWorld] = useState<string | null>(null);
   const [confirmDeleteShot, setConfirmDeleteShot] = useState<string | null>(null);
+  const [connectServerTarget, setConnectServerTarget] = useState<SavedServerEntry | null>(null);
+  const [selectedLaunchKey, setSelectedLaunchKey] = useState<string>("");
   const [busy, setBusy] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
 
-  useEscape(lightboxIndex === null && (serverModalOpen || !embedded), () => {
-    if (serverModalOpen) {
+  useEscape(lightboxIndex === null && (Boolean(connectServerTarget) || serverModalOpen || !embedded), () => {
+    if (connectServerTarget) {
+      setConnectServerTarget(null);
+    } else if (serverModalOpen) {
       resetServerForm();
       setServerModalOpen(false);
     } else onClose?.();
@@ -1057,7 +1067,31 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => onConnectServer(srv.ip)}
+                          onClick={() => {
+                            const instList = instances && instances.length > 0 ? instances : [instance];
+                            const vanillaList = (localVersions ?? []).filter(
+                              (v) => v.isVanilla && v.clientJarExists
+                            );
+                            if (instList.length <= 1 && vanillaList.length === 0) {
+                              onConnectServer(srv.ip, {
+                                versionId: instance.mcVersion,
+                                instanceFolder: instance.folderName,
+                              });
+                              return;
+                            }
+                            const defaultInst =
+                              instList.find(
+                                (it) => it.folderName === instance.folderName && it.isSupportedPhase1
+                              ) ?? instList.find((it) => it.isSupportedPhase1);
+                            if (defaultInst) {
+                              setSelectedLaunchKey(`inst:${defaultInst.folderName}`);
+                            } else if (vanillaList.length > 0) {
+                              setSelectedLaunchKey(`vanilla:${vanillaList[0].id}`);
+                            } else {
+                              setSelectedLaunchKey("");
+                            }
+                            setConnectServerTarget(srv);
+                          }}
                           className={`obs-btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 px-3 text-[11px] font-semibold transition-opacity duration-150 disabled:opacity-50 ${
                             menuOpenHere
                               ? "opacity-100"
@@ -1298,6 +1332,179 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                 </div>
               </div>
             )}
+
+            {/* Modal selector de instancia o versión MC al entrar a un servidor */}
+            {connectServerTarget && onConnectServer && (() => {
+              const instList = instances && instances.length > 0 ? instances : [instance];
+              const vanillaList = (localVersions ?? []).filter(
+                (v) => v.isVanilla && v.clientJarExists
+              );
+              const cachedPing = pings[connectServerTarget.ip];
+              const handleConfirmJoin = () => {
+                if (selectedLaunchKey.startsWith("inst:")) {
+                  const folder = selectedLaunchKey.slice(5);
+                  const chosen = instList.find((it) => it.folderName === folder);
+                  if (!chosen || !chosen.isSupportedPhase1) return;
+                  const ip = connectServerTarget.ip;
+                  setConnectServerTarget(null);
+                  onConnectServer(ip, {
+                    versionId: chosen.mcVersion,
+                    instanceFolder: chosen.folderName,
+                  });
+                } else if (selectedLaunchKey.startsWith("vanilla:")) {
+                  const verId = selectedLaunchKey.slice(8);
+                  const chosen = vanillaList.find((v) => v.id === verId);
+                  if (!chosen) return;
+                  const ip = connectServerTarget.ip;
+                  setConnectServerTarget(null);
+                  onConnectServer(ip, {
+                    versionId: chosen.id,
+                    instanceFolder: null,
+                  });
+                }
+              };
+
+              return (
+                <div
+                  role="dialog"
+                  aria-label={`Entrar a ${connectServerTarget.name}`}
+                  aria-modal="true"
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/84 p-4"
+                  onClick={() => setConnectServerTarget(null)}
+                >
+                  <div
+                    className="flex max-h-[82vh] w-full max-w-md flex-col gap-4 rounded-[10px] border border-[#27272A] bg-[#111113] p-5 shadow-2xl"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-start justify-between gap-3 border-b border-[#1F1F23] pb-3">
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-semibold text-[#FAFAFA]">
+                          Entrar a {connectServerTarget.name}
+                        </h3>
+                        <p className="mt-0.5 truncate font-mono text-[11px] text-[#71717A]">
+                          {connectServerTarget.ip}
+                          {cachedPing?.online && cachedPing.versionName
+                            ? ` · ${cachedPing.versionName}`
+                            : ""}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Cerrar selector"
+                        onClick={() => setConnectServerTarget(null)}
+                        className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="galaxy-scrollbar flex-1 space-y-4 overflow-y-auto pr-1">
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-medium text-[#A1A1AA]">
+                          Elige con qué instancia entrar
+                        </div>
+                        <div className="space-y-1.5">
+                          {instList.map((inst) => {
+                            const key = `inst:${inst.folderName}`;
+                            const selected = selectedLaunchKey === key;
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                disabled={!inst.isSupportedPhase1}
+                                onClick={() => setSelectedLaunchKey(key)}
+                                className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                                  selected
+                                    ? "border-[#FAFAFA] bg-[#18181B]"
+                                    : "border-[#1F1F23] bg-[#09090B] hover:border-[#2E2E34] hover:bg-[#18181B]"
+                                }`}
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-xs font-medium text-[#FAFAFA]">
+                                    {inst.name}
+                                  </div>
+                                  <div className="mt-0.5 flex items-center gap-2 text-[10px] text-[#71717A]">
+                                    <span className="capitalize">{inst.loader}</span>
+                                    <span className="tabular-nums">{inst.mcVersion}</span>
+                                    {!inst.isSupportedPhase1 && <span>· Pendiente</span>}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`h-3.5 w-3.5 shrink-0 rounded-full border ${
+                                    selected
+                                      ? "border-[#FAFAFA] bg-[#FAFAFA] shadow-[inset_0_0_0_3px_#18181B]"
+                                      : "border-[#3F3F46]"
+                                  }`}
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {vanillaList.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[11px] font-medium text-[#A1A1AA]">
+                            O con una versión Vanilla instalada
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {vanillaList.map((ver) => {
+                              const key = `vanilla:${ver.id}`;
+                              const selected = selectedLaunchKey === key;
+                              return (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  onClick={() => setSelectedLaunchKey(key)}
+                                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-[8px] border px-3 py-2 text-left transition-colors ${
+                                    selected
+                                      ? "border-[#FAFAFA] bg-[#18181B]"
+                                      : "border-[#1F1F23] bg-[#09090B] hover:border-[#2E2E34] hover:bg-[#18181B]"
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <div className="tabular-nums truncate text-xs font-medium text-[#FAFAFA]">
+                                      {ver.id}
+                                    </div>
+                                    <div className="text-[10px] text-[#71717A]">Vanilla</div>
+                                  </div>
+                                  <span
+                                    className={`h-3.5 w-3.5 shrink-0 rounded-full border ${
+                                      selected
+                                        ? "border-[#FAFAFA] bg-[#FAFAFA] shadow-[inset_0_0_0_3px_#18181B]"
+                                        : "border-[#3F3F46]"
+                                    }`}
+                                  />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 border-t border-[#1F1F23] pt-3">
+                      <button
+                        type="button"
+                        onClick={() => setConnectServerTarget(null)}
+                        className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs font-medium"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!selectedLaunchKey}
+                        onClick={handleConfirmJoin}
+                        className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        Entrar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>

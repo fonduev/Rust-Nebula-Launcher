@@ -916,14 +916,22 @@ export function App() {
               initialTab="servers"
               embedded
               instances={bootstrap.instances}
+              localVersions={bootstrap.localVersions}
               onSelectInstance={setSelectedInstanceFolder}
-              onConnectServer={(serverIp) => {
-                setSelectedInstanceFolder(activeInstanceForServers.folderName);
-                void handleLaunchGame(
-                  activeInstanceForServers.mcVersion,
-                  activeInstanceForServers.folderName,
-                  serverIp
-                );
+              onConnectServer={(serverIp, target) => {
+                if (target) {
+                  if (target.instanceFolder) {
+                    setSelectedInstanceFolder(target.instanceFolder);
+                  }
+                  void handleLaunchGame(target.versionId, target.instanceFolder, serverIp);
+                } else {
+                  setSelectedInstanceFolder(activeInstanceForServers.folderName);
+                  void handleLaunchGame(
+                    activeInstanceForServers.mcVersion,
+                    activeInstanceForServers.folderName,
+                    serverIp
+                  );
+                }
               }}
             />
           ) : (
@@ -980,12 +988,21 @@ export function App() {
         <WorldsOptionsModal
           instance={homeModalState.instance}
           initialTab={homeModalState.tab}
+          instances={bootstrap.instances}
+          localVersions={bootstrap.localVersions}
           onClose={() => setHomeModalState(null)}
-          onConnectServer={(serverIp) => {
-            const target = homeModalState.instance;
+          onConnectServer={(serverIp, target) => {
+            const fallback = homeModalState.instance;
             setHomeModalState(null);
-            setSelectedInstanceFolder(target.folderName);
-            void handleLaunchGame(target.mcVersion, target.folderName, serverIp);
+            if (target) {
+              if (target.instanceFolder) {
+                setSelectedInstanceFolder(target.instanceFolder);
+              }
+              void handleLaunchGame(target.versionId, target.instanceFolder, serverIp);
+            } else {
+              setSelectedInstanceFolder(fallback.folderName);
+              void handleLaunchGame(fallback.mcVersion, fallback.folderName, serverIp);
+            }
           }}
         />
       )}

@@ -1130,11 +1130,17 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       {worldsInstance && (
         <WorldsOptionsModal
           instance={worldsInstance}
+          instances={bootstrap.instances}
+          localVersions={bootstrap.localVersions}
           onClose={() => setWorldsInstance(null)}
-          onConnectServer={(serverIp) => {
-            const target = worldsInstance;
+          onConnectServer={(serverIp, target) => {
+            const fallback = worldsInstance;
             setWorldsInstance(null);
-            void onLaunchGame(target.mcVersion, target.folderName, serverIp);
+            if (target) {
+              void onLaunchGame(target.versionId, target.instanceFolder, serverIp);
+            } else {
+              void onLaunchGame(fallback.mcVersion, fallback.folderName, serverIp);
+            }
           }}
         />
       )}
