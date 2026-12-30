@@ -11,6 +11,7 @@ interface ConsoleDrawerProps {
   progress: LaunchProgressEvent | null;
   crashReport?: CrashReport | null;
   onDismissCrash?: () => void;
+  onCrashAction?: (action: string, report: CrashReport) => void;
   onStopGame: () => void;
   onCancelDownload?: () => void;
   isStopping: boolean;
@@ -133,6 +134,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
   progress,
   crashReport = null,
   onDismissCrash,
+  onCrashAction,
   onStopGame,
   onCancelDownload,
   isStopping,
@@ -252,13 +254,28 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                {crashReport.recommendedAction && onCrashAction && (
+                  <button
+                    type="button"
+                    onClick={() => onCrashAction(crashReport.recommendedAction!, crashReport)}
+                    className="obs-btn-primary cursor-pointer px-3 py-1.5 text-[11px] font-semibold"
+                  >
+                    {crashReport.recommendedAction === "download-java"
+                      ? "Descargar Java compatible"
+                      : crashReport.recommendedAction === "open-mods"
+                        ? "Abrir carpeta de mods"
+                        : crashReport.recommendedAction === "adjust-ram"
+                          ? "Ajustar RAM"
+                          : "Exportar diagnóstico"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowCrashDetails((v) => !v)}
                   className="obs-btn-secondary cursor-pointer px-3 py-1.5 text-[11px] font-medium"
                 >
-                  {showCrashDetails ? "Ocultar detalles" : "Ver detalles"}
+                  {showCrashDetails ? "Ocultar log técnico" : "Ver log técnico"}
                 </button>
                 {onDismissCrash && (
                   <button

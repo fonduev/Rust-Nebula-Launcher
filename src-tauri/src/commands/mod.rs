@@ -1203,6 +1203,69 @@ pub fn disable_mesa3d_compat_cmd(
     }
 }
 
+#[tauri::command]
+pub async fn export_diagnostics_zip_cmd(
+    dest_dir: Option<String>,
+) -> Result<crate::core::diagnostics::DiagnosticsExportResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    let custom = dest_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(std::path::PathBuf::from);
+    tokio::task::spawn_blocking(move || {
+        crate::core::diagnostics::export_diagnostics_zip(&mc_dir, &data_dir, custom.as_deref())
+    })
+    .await
+    .map_err(|e| format!("Error exportando diagnóstico: {e}"))?
+}
+
+#[tauri::command]
+pub async fn export_profile_json_cmd(
+    account_id: Option<String>,
+    dest_dir: Option<String>,
+) -> Result<String, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    let custom = dest_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(std::path::PathBuf::from);
+    tokio::task::spawn_blocking(move || {
+        crate::core::diagnostics::export_profile_json(
+            &data_dir,
+            account_id.as_deref(),
+            custom.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| format!("Error exportando perfil: {e}"))?
+}
+
+#[tauri::command]
+pub fn detect_external_launchers_cmd() -> crate::core::diagnostics::ExternalLaunchersStatus {
+    crate::core::diagnostics::detect_external_launchers()
+}
+
+#[tauri::command]
+pub async fn scan_unused_versions_cmd(
+) -> Result<Vec<crate::core::cleaner::UnusedVersionEntry>, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    tokio::task::spawn_blocking(move || crate::core::cleaner::scan_unused_versions(&mc_dir))
+        .await
+        .map_err(|e| format!("Error escaneando versiones sin usar: {e}"))
+}
+
+#[tauri::command]
+pub async fn clean_unused_versions_cmd(ids: Vec<String>) -> Result<CleanerResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    tokio::task::spawn_blocking(move || crate::core::cleaner::clean_unused_versions(&mc_dir, &ids))
+        .await
+        .map_err(|e| format!("Error limpiando versiones sin usar: {e}"))?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

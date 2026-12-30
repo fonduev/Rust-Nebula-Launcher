@@ -10,9 +10,11 @@ const MAX_EXCERPT_LINES: usize = 18;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum CrashCategory {
+    JavaVersion,
     OpenGlGpu,
     Ram,
     ModConflict,
+    NetworkDownload,
     Unknown,
 }
 
@@ -35,6 +37,8 @@ pub struct CrashReport {
     pub category_label: String,
     pub summary: String,
     pub suggestion: String,
+    #[serde(default)]
+    pub recommended_action: Option<String>,
     pub log_excerpt: String,
     pub hs_err_path: Option<String>,
     pub duplicate_mods: Vec<DuplicateModPair>,
@@ -316,6 +320,35 @@ pub fn analyze_crash_text(
 
     let low = combined_log.to_ascii_lowercase();
 
+    // 0. Versión de Java incompatible
+    let java_patterns = [
+        "unsupportedclassversionerror",
+        "has been compiled by a more recent version of the java runtime",
+        "class file version",
+        "requires java",
+        "incompatible java version",
+    ];
+    if let Some(idx) = find_line_index(combined_log, |l| {
+        java_patterns.iter().any(|p| l.contains(p))
+    }) {
+        return Some(CrashReport {
+            run_id: run_id.to_string(),
+            instance_name: instance_name.to_string(),
+            instance_folder: instance_folder.to_string(),
+            version_id: version_id.to_string(),
+            exit_code,
+            category: CrashCategory::JavaVersion,
+            category_label: "Java incompatible".to_string(),
+            summary: "La versión de Java usada no es compatible con esta versión de Minecraft.".to_string(),
+            suggestion: "Descarga o selecciona la versión de Java recomendada para esta instancia e inténtalo de nuevo.".to_string(),
+            recommended_action: Some("download-java".to_string()),
+            log_excerpt: extract_excerpt(combined_log, idx),
+            hs_err_path,
+            duplicate_mods,
+            detected_at_ms: now_ms(),
+        });
+    }
+
     // 1. Crash gráfico OpenGL / GLFW / driver GPU
     let has_access_violation = low.contains("exception_access_violation");
     let has_gl_driver_ref = [
@@ -361,6 +394,7 @@ pub fn analyze_crash_text(
             category_label: "OpenGL / GPU".to_string(),
             summary: "Se detectó un fallo gráfico o de driver OpenGL/GLFW.".to_string(),
             suggestion: "Actualiza los drivers de tu GPU, baja la asignación de video/shaders o desactiva mods gráficos pesados antes de relanzar.".to_string(),
+            recommended_action: Some("export-diagnostics".to_string()),
             log_excerpt: extract_excerpt(combined_log, idx),
             hs_err_path,
             duplicate_mods,
@@ -390,6 +424,7 @@ pub fn analyze_crash_text(
             category_label: "RAM".to_string(),
             summary: "Minecraft se quedó sin memoria RAM disponible.".to_string(),
             suggestion: "Sube la RAM asignada en Inicio o Ajustes (por ejemplo 4–6 GB si usas mods) o cierra aplicaciones pesadas en segundo plano.".to_string(),
+            recommended_action: Some("adjust-ram".to_string()),
             log_excerpt: extract_excerpt(combined_log, idx),
             hs_err_path,
             duplicate_mods,
@@ -428,6 +463,7 @@ pub fn analyze_crash_text(
             suggestion: format!(
                 "Desactiva o elimina uno de estos mods duplicados en Instancias → Mods: {pair_names}."
             ),
+            recommended_action: Some("open-mods".to_string()),
             log_excerpt: excerpt,
             hs_err_path,
             duplicate_mods,
@@ -470,6 +506,7 @@ pub fn analyze_crash_text(
             category_label: "Mods en conflicto".to_string(),
             summary: "Se detectó un conflicto de mods o mixins al iniciar.".to_string(),
             suggestion,
+            recommended_action: Some("open-mods".to_string()),
             log_excerpt: extract_excerpt(combined_log, idx),
             hs_err_path,
             duplicate_mods,
@@ -477,7 +514,38 @@ pub fn analyze_crash_text(
         });
     }
 
-    // 4. Desconocido
+    // 4. Error de red o descarga interrumpida
+    let net_patterns = [
+        "unknownhostexception",
+        "sockettimeoutexception",
+        "connectexception",
+        "sslexception",
+        "failed to download",
+        "connection reset",
+        "error de red",
+    ];
+    if let Some(idx) = find_line_index(combined_log, |l| {
+        net_patterns.iter().any(|p| l.contains(p))
+    }) {
+        return Some(CrashReport {
+            run_id: run_id.to_string(),
+            instance_name: instance_name.to_string(),
+            instance_folder: instance_folder.to_string(),
+            version_id: version_id.to_string(),
+            exit_code,
+            category: CrashCategory::NetworkDownload,
+            category_label: "Red / Descarga".to_string(),
+            summary: "Se interrumpió la conexión o una descarga necesaria al iniciar.".to_string(),
+            suggestion: "Comprueba tu conexión a internet e inténtalo de nuevo. Si persiste, exporta el diagnóstico.".to_string(),
+            recommended_action: Some("export-diagnostics".to_string()),
+            log_excerpt: extract_excerpt(combined_log, idx),
+            hs_err_path,
+            duplicate_mods,
+            detected_at_ms: now_ms(),
+        });
+    }
+
+    // 5. Desconocido
     Some(CrashReport {
         run_id: run_id.to_string(),
         instance_name: instance_name.to_string(),
@@ -490,7 +558,8 @@ pub fn analyze_crash_text(
             Some(code) => format!("Minecraft terminó inesperadamente (código {code})."),
             None => "El proceso de Minecraft murió sin cierre normal.".to_string(),
         },
-        suggestion: "Abre «Ver detalles» o filtra la consola por stderr/ERROR para identificar la causa; si persiste, repórtalo en Ajustes → Comunidad y soporte.".to_string(),
+        suggestion: "Abre «Ver detalles» o exporta el diagnóstico para revisar qué ocurrió.".to_string(),
+        recommended_action: Some("export-diagnostics".to_string()),
         log_excerpt: tail_excerpt(combined_log),
         hs_err_path,
         duplicate_mods,
@@ -655,6 +724,19 @@ Caused by: org.spongepowered.asm.mixin.injection.throwables.InjectionError: Crit
                 .expect("should classify unknown crash");
         assert_eq!(report.category, CrashCategory::Unknown);
         assert!(report.summary.contains("42"));
+    }
+
+    #[test]
+    fn detects_java_version_and_network_crashes() {
+        let jlog = "java.lang.UnsupportedClassVersionError: net/minecraft/client/main/Main has been compiled by a more recent version of the Java Runtime (class file version 65.0)";
+        let jr = analyze_crash_text("rj", "V", "V", "1.21.1", Some(1), jlog, None, vec![]).unwrap();
+        assert_eq!(jr.category, CrashCategory::JavaVersion);
+        assert_eq!(jr.recommended_action.as_deref(), Some("download-java"));
+
+        let nlog = "java.net.UnknownHostException: libraries.minecraft.net";
+        let nr = analyze_crash_text("rn", "V", "V", "1.21.1", Some(1), nlog, None, vec![]).unwrap();
+        assert_eq!(nr.category, CrashCategory::NetworkDownload);
+        assert_eq!(nr.recommended_action.as_deref(), Some("export-diagnostics"));
     }
 
     #[test]

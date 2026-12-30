@@ -32,12 +32,18 @@ import {
 } from "../../data/changelog";
 import {
   cancelMicrosoftLogin,
+  cleanUnusedVersions,
   disableMesa3dCompat,
   downloadMesa3dCompat,
+  executeCleanup,
+  exportDiagnosticsZip,
+  exportProfileJson,
   getGpuDiagnostics,
   openExternalUrl,
+  previewCleanup,
   removeSavedAccount,
   runElectronMigration,
+  scanUnusedVersions,
   selectActiveAccount,
   setDiscordRpcEnabled,
   setInstanceJavaPath,
@@ -47,11 +53,13 @@ import {
   updateNebulaUsername,
   type AppBootstrap,
   type AuthProgressEvent,
+  type CleanerPreview,
   type GpuDiagnosticsSnapshot,
   type JavaDownloadProgressEvent,
   type JavaRuntime,
   type LauncherConfig,
   type StoredAccountMeta,
+  type UnusedVersionEntry,
 } from "../../lib/tauri";
 import { formatMb, type UpdaterSnapshot } from "../../lib/updater";
 
@@ -61,6 +69,7 @@ interface SettingsViewProps {
   onRefreshBootstrap: () => Promise<void>;
   onActiveAccountRemoved?: () => void;
   onSignOut?: () => void;
+  onOpenOnboarding?: () => void;
   onActiveAccountSelected?: (id: string | null, selected?: StoredAccountMeta | null) => void;
   updaterState?: UpdaterSnapshot;
   onCheckUpdates?: () => void;
@@ -139,6 +148,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onRefreshBootstrap,
   onActiveAccountRemoved,
   onSignOut,
+  onOpenOnboarding,
   onActiveAccountSelected,
   updaterState,
   onCheckUpdates,
@@ -184,6 +194,98 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [gpuDiag, setGpuDiag] = useState<GpuDiagnosticsSnapshot | null>(null);
   const [gpuBusy, setGpuBusy] = useState(false);
   const [gpuMsg, setGpuMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [diagBusy, setDiagBusy] = useState(false);
+  const [diagMsg, setDiagMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [profileExportMsg, setProfileExportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [forgetConfirmId, setForgetConfirmId] = useState<string | null>(null);
+  const [deleteNebulaOpen, setDeleteNebulaOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [cachePreview, setCachePreview] = useState<CleanerPreview | null>(null);
+  const [unusedVersions, setUnusedVersions] = useState<UnusedVersionEntry[]>([]);
+  const [cleanerBusy, setCleanerBusy] = useState(false);
+  const [cleanerMsg, setCleanerMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirmCleanCache, setConfirmCleanCache] = useState(false);
+  const [confirmCleanVersions, setConfirmCleanVersions] = useState(false);
+
+  const refreshCleanerState = async () => {
+    try {
+      const [prev, unused] = await Promise.all([previewCleanup(), scanUnusedVersions()]);
+      setCachePreview(prev);
+      setUnusedVersions(unused);
+    } catch {
+      // Silencioso en preview web
+    }
+  };
+
+  useEffect(() => {
+    void refreshCleanerState();
+  }, [bootstrap.instances.length]);
+
+  const handleExportDiagnostics = async () => {
+    setDiagBusy(true);
+    setDiagMsg(null);
+    try {
+      const res = await exportDiagnosticsZip(null);
+      setDiagMsg({
+        ok: true,
+        text: `Diagnóstico guardado en ${res.zipPath} (${(res.sizeBytes / 1024).toFixed(1)} KB). Sin contraseñas ni tokens.`,
+      });
+    } catch (err) {
+      setDiagMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setDiagBusy(false);
+    }
+  };
+
+  const handleExportProfile = async () => {
+    setProfileExportMsg(null);
+    try {
+      const path = await exportProfileJson(bootstrap.accounts.activeAccountId ?? null, null);
+      setProfileExportMsg({
+        ok: true,
+        text: `Perfil exportado en ${path} (sin tokens ni correo).`,
+      });
+    } catch (err) {
+      setProfileExportMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
+  const handleCleanCaches = async () => {
+    setCleanerBusy(true);
+    setCleanerMsg(null);
+    try {
+      const res = await executeCleanup(cachePreview?.items.map((i) => i.relPath) ?? []);
+      setConfirmCleanCache(false);
+      setCleanerMsg({
+        ok: true,
+        text: `Cachés limpiadas: ${res.deletedFiles} archivos (${(res.freedBytes / (1024 * 1024)).toFixed(1)} MB liberados). Mundos y cuentas intactos.`,
+      });
+      await refreshCleanerState();
+    } catch (err) {
+      setCleanerMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setCleanerBusy(false);
+    }
+  };
+
+  const handleCleanUnusedVersions = async () => {
+    setCleanerBusy(true);
+    setCleanerMsg(null);
+    try {
+      const res = await cleanUnusedVersions(unusedVersions.map((v) => v.id));
+      setConfirmCleanVersions(false);
+      setCleanerMsg({
+        ok: true,
+        text: `Versiones sin usar eliminadas: ${res.deletedFiles} (${(res.freedBytes / (1024 * 1024)).toFixed(1)} MB liberados).`,
+      });
+      await refreshCleanerState();
+      await onRefreshBootstrap();
+    } catch (err) {
+      setCleanerMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setCleanerBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (bootstrap.platform === "windows") void getGpuDiagnostics().then(setGpuDiag).catch(() => {});
@@ -534,14 +636,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               : "Usar"}
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => void handleRemoveAccount(acc.id)}
-                        title="Eliminar cuenta"
-                        className="obs-btn-secondary cursor-pointer p-1.5 hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {forgetConfirmId === acc.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgetConfirmId(null);
+                              void handleRemoveAccount(acc.id);
+                            }}
+                            className="obs-btn-primary cursor-pointer px-2.5 py-1 text-[10px] font-semibold"
+                          >
+                            Olvidar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setForgetConfirmId(null)}
+                            className="obs-btn-secondary cursor-pointer px-2 py-1 text-[10px]"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setForgetConfirmId(acc.id)}
+                          title="Olvidar cuenta en este equipo"
+                          className="obs-btn-secondary cursor-pointer p-1.5 hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -593,6 +717,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-[11px] text-[#71717A]">
                 Activa una Nebula Account para cambiar tu nombre de usuario.
               </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#1F1F23] pt-2.5">
+              <button
+                type="button"
+                onClick={() => void handleExportProfile()}
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Exportar perfil
+              </button>
+              {nebulaAccount && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteConfirmText("");
+                    setDeleteNebulaOpen(true);
+                  }}
+                  className="obs-btn-secondary cursor-pointer px-3 py-1.5 text-[11px] font-medium hover:border-[#FAFAFA]/60"
+                >
+                  Eliminar cuenta Nebula
+                </button>
+              )}
+            </div>
+            {profileExportMsg && (
+              <div
+                className={`rounded-[7px] border px-3 py-1.5 text-[11px] ${
+                  profileExportMsg.ok
+                    ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
+                    : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
+                }`}
+              >
+                {profileExportMsg.text}
+              </div>
             )}
           </div>
         </section>
@@ -1295,7 +1453,154 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {javaFeedback.text}
               </div>
             )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1F1F23] pt-3">
+              <div className="text-[11px] text-[#71717A]">
+                Incluye versión, sistema, estado de Java y últimos registros sanitizados. Sin contraseñas ni tokens.
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {onOpenOnboarding && (
+                  <button
+                    type="button"
+                    onClick={onOpenOnboarding}
+                    className="obs-btn-secondary cursor-pointer px-3 py-1.5 text-[11px] font-medium"
+                  >
+                    Reabrir asistente inicial
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={diagBusy}
+                  onClick={() => void handleExportDiagnostics()}
+                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {diagBusy ? "Exportando..." : "Exportar diagnóstico"}
+                </button>
+              </div>
+            </div>
+
+            {diagMsg && (
+              <div
+                className={`rounded-[7px] border px-3 py-2 text-[11px] ${
+                  diagMsg.ok
+                    ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
+                    : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
+                }`}
+              >
+                {diagMsg.text}
+              </div>
+            )}
           </div>
+        </section>
+
+        {/* Limpieza y cachés */}
+        <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-12">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
+            <div className="flex items-center gap-2.5">
+              <Trash2 className="h-4 w-4 text-[#A1A1AA]" />
+              <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Limpieza y cachés</h2>
+            </div>
+            <span className="text-[11px] text-[#71717A]">
+              Nunca toca mundos, opciones ni sesiones guardadas.
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="flex flex-col justify-between gap-3 rounded-[8px] border border-[#1F1F23] bg-[#09090B] p-4 text-xs">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-[#FAFAFA]">Cachés y temporales</span>
+                  <span className="tabular-nums text-[11px] text-[#A1A1AA]">
+                    {((cachePreview?.totalBytes ?? 0) / (1024 * 1024)).toFixed(1)} MB · {cachePreview?.totalFiles ?? 0} arch.
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-[#71717A]">
+                  Solo archivos en cache/ y temporales (.tmp, .temp, .part).
+                </p>
+              </div>
+              {confirmCleanCache ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={cleanerBusy}
+                    onClick={() => void handleCleanCaches()}
+                    className="obs-btn-primary cursor-pointer px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+                  >
+                    Confirmar limpieza
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCleanCache(false)}
+                    className="obs-btn-secondary cursor-pointer px-3 py-1.5 text-[11px]"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={cleanerBusy || (cachePreview?.totalFiles ?? 0) === 0}
+                  onClick={() => setConfirmCleanCache(true)}
+                  className="obs-btn-secondary w-fit cursor-pointer px-3.5 py-1.5 text-[11px] font-medium disabled:opacity-50"
+                >
+                  Limpiar cachés
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-col justify-between gap-3 rounded-[8px] border border-[#1F1F23] bg-[#09090B] p-4 text-xs">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-[#FAFAFA]">Versiones sin usar</span>
+                  <span className="tabular-nums text-[11px] text-[#A1A1AA]">
+                    {(
+                      unusedVersions.reduce((acc, v) => acc + v.sizeBytes, 0) /
+                      (1024 * 1024)
+                    ).toFixed(1)}{" "}
+                    MB · {unusedVersions.length} ver.
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-[#71717A]">
+                  Versiones que ninguna de tus instancias actuales utiliza.
+                </p>
+              </div>
+              {confirmCleanVersions ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={cleanerBusy}
+                    onClick={() => void handleCleanUnusedVersions()}
+                    className="obs-btn-primary cursor-pointer px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+                  >
+                    Confirmar borrado
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCleanVersions(false)}
+                    className="obs-btn-secondary cursor-pointer px-3 py-1.5 text-[11px]"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={cleanerBusy || unusedVersions.length === 0}
+                  onClick={() => setConfirmCleanVersions(true)}
+                  className="obs-btn-secondary w-fit cursor-pointer px-3.5 py-1.5 text-[11px] font-medium disabled:opacity-50"
+                >
+                  Limpiar versiones
+                </button>
+              )}
+            </div>
+          </div>
+
+          {cleanerMsg && (
+            <div className="rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-[11px] text-[#FAFAFA]">
+              {cleanerMsg.text}
+            </div>
+          )}
         </section>
 
         {/* Soporte y Legal */}
@@ -1411,6 +1716,56 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         onChangeTab={(tab) => setLegalModal((prev) => ({ ...prev, tab }))}
         onClose={() => setLegalModal((prev) => ({ ...prev, open: false }))}
       />
+
+      {deleteNebulaOpen && nebulaAccount && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Eliminar cuenta Nebula"
+          className="fixed inset-0 z-[190] flex items-center justify-center bg-[#09090B]/88 p-4"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-[12px] border border-[#27272A] bg-[#111113] p-5 shadow-2xl">
+            <div className="space-y-1">
+              <h3 className="font-display text-base font-semibold text-[#FAFAFA]">
+                Eliminar cuenta Nebula ({nebulaAccount.username})
+              </h3>
+              <p className="text-xs leading-relaxed text-[#A1A1AA]">
+                Para borrar tu cuenta de Supabase de forma definitiva se requiere desplegar la función de servidor incluida en el repositorio (<code className="text-[#FAFAFA]">supabase/functions/delete-account</code>). Nebula nunca realiza un borrado simulado ni incluye llaves maestras en el cliente.
+              </p>
+            </div>
+            <label className="block space-y-1 text-[11px] text-[#A1A1AA]">
+              <span>Escribe <strong className="text-[#FAFAFA]">ELIMINAR</strong> para confirmar solicitud o consulta el soporte:</span>
+              <input
+                type="text"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="ELIMINAR"
+                className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
+              />
+            </label>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteNebulaOpen(false)}
+                className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deleteConfirmText.trim().toUpperCase() !== "ELIMINAR" && deleteConfirmText.trim().toUpperCase() !== "DELETE"}
+                onClick={() => {
+                  void openExternalUrl(GITHUB_ISSUES_URL);
+                  setDeleteNebulaOpen(false);
+                }}
+                className="obs-btn-primary cursor-pointer px-3.5 py-2 text-xs font-semibold disabled:opacity-40"
+              >
+                Abrir solicitud de borrado
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

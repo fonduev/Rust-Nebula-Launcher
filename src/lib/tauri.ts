@@ -57,6 +57,8 @@ export interface LauncherConfig {
   autoCloseLauncher: boolean;
   autoUpdate: boolean;
   performanceMode: boolean;
+  onboardingCompleted?: boolean;
+  customDataDir?: string;
   migratedFromElectronAt?: number | null;
   omittedPlaintextSecretsCount: number;
 }
@@ -1240,7 +1242,13 @@ export async function listenAuthProgress(
   return listen<AuthProgressEvent>("auth-progress", (ev) => handler(ev.payload));
 }
 
-export type CrashCategory = "openGlGpu" | "ram" | "modConflict" | "unknown";
+export type CrashCategory =
+  | "javaVersion"
+  | "openGlGpu"
+  | "ram"
+  | "modConflict"
+  | "networkDownload"
+  | "unknown";
 
 export interface DuplicateModPair {
   modKey: string;
@@ -1257,10 +1265,57 @@ export interface CrashReport {
   categoryLabel: string;
   summary: string;
   suggestion: string;
+  recommendedAction?: "download-java" | "open-mods" | "adjust-ram" | "export-diagnostics" | string | null;
   logExcerpt: string;
   hsErrPath?: string | null;
   duplicateMods: DuplicateModPair[];
   detectedAtMs: number;
+}
+
+export interface DiagnosticsExportResult {
+  zipPath: string;
+  sizeBytes: number;
+  includedFiles: string[];
+}
+
+export interface ExternalLaunchersStatus {
+  minecraftDetected: boolean;
+  modrinthDetected: boolean;
+  prismDetected: boolean;
+}
+
+export interface UnusedVersionEntry {
+  id: string;
+  sizeBytes: number;
+}
+
+export async function exportDiagnosticsZip(destDir?: string | null): Promise<DiagnosticsExportResult> {
+  return invoke<DiagnosticsExportResult>("export_diagnostics_zip_cmd", {
+    destDir: destDir ?? null,
+  });
+}
+
+export async function exportProfileJson(accountId?: string | null, destDir?: string | null): Promise<string> {
+  return invoke<string>("export_profile_json_cmd", {
+    accountId: accountId ?? null,
+    destDir: destDir ?? null,
+  });
+}
+
+export async function detectExternalLaunchers(): Promise<ExternalLaunchersStatus> {
+  if (!isTauriRuntime()) {
+    return { minecraftDetected: false, modrinthDetected: false, prismDetected: false };
+  }
+  return invoke<ExternalLaunchersStatus>("detect_external_launchers_cmd");
+}
+
+export async function scanUnusedVersions(): Promise<UnusedVersionEntry[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<UnusedVersionEntry[]>("scan_unused_versions_cmd");
+}
+
+export async function cleanUnusedVersions(ids: string[]): Promise<CleanerResult> {
+  return invoke<CleanerResult>("clean_unused_versions_cmd", { ids });
 }
 
 export async function listenGameCrash(

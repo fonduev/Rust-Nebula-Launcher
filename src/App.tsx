@@ -8,6 +8,7 @@ import {
   consumePendingAutoLaunch,
   consumePendingEmailVerified,
   downloadAdoptiumJava,
+  exportDiagnosticsZip,
   getAppBootstrap,
   getVersionPanoramas,
   launchGame,
@@ -21,11 +22,13 @@ import {
   listenJavaDownloadProgress,
   listenLaunchProgress,
   loadLocalSkin,
+  openInstanceFolder,
   performCloseAction,
   restoreActiveSession,
   selectActiveAccount,
   setLocalSession,
   stopGame,
+  updateLauncherConfig,
   type AppBootstrap,
   type AuthProgressEvent,
   type CrashReport,
@@ -52,6 +55,7 @@ import {
 } from "./components/layout/SplashIntro";
 import { TopNav } from "./components/layout/TopNav";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
+import { OnboardingModal } from "./components/onboarding/OnboardingModal";
 import { HomeView } from "./features/home/HomeView";
 import { AccountGateView } from "./features/accounts/AccountGateView";
 import { InstancesView } from "./features/instances/InstancesView";
@@ -159,6 +163,8 @@ export function App() {
   const pendingUpdateRef = useRef<Update | null>(null);
   const [closePromptOpen, setClosePromptOpen] = useState(false);
   const [closePromptRemember, setClosePromptRemember] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const onboardingCheckedRef = useRef(false);
   const [javaDownloadProgress, setJavaDownloadProgress] = useState<JavaDownloadProgressEvent | null>(null);
   const [javaDownloadingMajor, setJavaDownloadingMajor] = useState<number | null>(null);
   const [javaDownloadError, setJavaDownloadError] = useState<string | null>(null);
@@ -665,6 +671,73 @@ export function App() {
     }
   };
 
+  useEffect(() => {
+    if (accountGateMode === "loading" || accountGateMode === "gate") return;
+    if (onboardingCheckedRef.current) return;
+    if (!bootstrap.sandboxMcDir && bootstrap.platform !== "preview") return;
+    onboardingCheckedRef.current = true;
+    if (bootstrap.config.onboardingCompleted) return;
+    if (bootstrap.instances.length > 0) {
+      void updateLauncherConfig({ ...bootstrap.config, onboardingCompleted: true })
+        .then(() => refreshBootstrap())
+        .catch(() => {});
+      return;
+    }
+    setOnboardingOpen(true);
+  }, [accountGateMode, bootstrap, refreshBootstrap]);
+
+  const handleOnboardingSave = useCallback(
+    async (vals?: { language: string; ramMb: number; customDataDir: string }) => {
+      setOnboardingOpen(false);
+      const nextCfg = {
+        ...bootstrap.config,
+        onboardingCompleted: true,
+        ...(vals
+          ? {
+              language: vals.language,
+              ramMb: vals.ramMb,
+              customDataDir: vals.customDataDir,
+            }
+          : {}),
+      };
+      if (vals?.ramMb) setRamMb(vals.ramMb);
+      try {
+        await updateLauncherConfig(nextCfg);
+        await refreshBootstrap();
+      } catch {
+        // Silencioso en preview
+      }
+    },
+    [bootstrap.config, refreshBootstrap]
+  );
+
+  const handleCrashAction = useCallback(
+    (action: string, report: typeof crashReport) => {
+      if (!report) return;
+      if (action === "open-mods") {
+        void openInstanceFolder(report.instanceFolder, "mods").catch(() => {});
+      } else if (action === "adjust-ram") {
+        setConsoleOpen(false);
+        setActiveTab("settings");
+      } else if (action === "download-java") {
+        setConsoleOpen(false);
+        setActiveTab("settings");
+      } else if (action === "export-diagnostics") {
+        void exportDiagnosticsZip(null)
+          .then((res) =>
+            notify({
+              ok: true,
+              text: `Diagnóstico guardado en ${res.zipPath}.`,
+            })
+          )
+          .catch((e) =>
+            notify({ ok: false, text: e instanceof Error ? e.message : String(e) })
+          );
+      }
+    },
+    []
+  );
+
   const wallpapers =
     bootstrap.galaxyWallpapers.length > 0
       ? bootstrap.galaxyWallpapers
@@ -1063,6 +1136,7 @@ export function App() {
           onRefreshBootstrap={refreshBootstrap}
           onActiveAccountRemoved={returnToAccountGate}
           onSignOut={returnToAccountGate}
+          onOpenOnboarding={() => setOnboardingOpen(true)}
           onActiveAccountSelected={handleActiveAccountSelected}
           updaterState={updaterState}
           onCheckUpdates={() => void handleCheckUpdates(false)}
@@ -1093,6 +1167,7 @@ export function App() {
         progress={progress}
         crashReport={crashReport}
         onDismissCrash={() => setCrashReport(null)}
+        onCrashAction={handleCrashAction}
         onStopGame={() => void handleStopGame()}
         onCancelDownload={() => void handleCancelDownload()}
         isStopping={isStopping}
@@ -1122,6 +1197,18 @@ export function App() {
       )}
       {bootstrap.platform === "linux" && <ResizeEdges />}
       {closePromptModal}
+
+      <OnboardingModal
+        open={onboardingOpen}
+        initialLanguage={bootstrap.config.language}
+        initialRamMb={ramMb}
+        recommendedRamMb={bootstrap.recommendedRamMb || 4096}
+        systemRamTotalMb={bootstrap.systemRamTotalMb || 0}
+        currentDataDir={bootstrap.sandboxMcDir}
+        customDataDir={bootstrap.config.customDataDir || ""}
+        onSkip={() => void handleOnboardingSave()}
+        onComplete={(vals) => void handleOnboardingSave(vals)}
+      />
     </div>
     {introActive && (
       <SplashIntro reducedMotion={introReducedMotion} onDone={handleIntroDone} />

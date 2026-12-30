@@ -13,6 +13,10 @@ pub const PROTECTED_FOLDER_NAMES: &[&str] = &[
     "screenshots",
     "world",
     "worlds",
+    "vault",
+    "sessions",
+    "options.txt",
+    "accounts.json",
 ];
 
 const TEMP_EXTENSIONS: &[&str] = &["tmp", "temp", "part"];
@@ -349,6 +353,104 @@ fn remove_empty_parents_within_cache(canon_base: &Path, mut dir: Option<&Path>) 
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct UnusedVersionEntry {
+    pub id: String,
+    pub size_bytes: u64,
+}
+
+fn dir_size_bytes(path: &Path) -> u64 {
+    let Ok(entries) = fs::read_dir(path) else {
+        return 0;
+    };
+    entries
+        .filter_map(Result::ok)
+        .map(|e| {
+            let p = e.path();
+            let Ok(m) = fs::symlink_metadata(&p) else { return 0 };
+            if m.file_type().is_symlink() {
+                0
+            } else if m.is_dir() {
+                dir_size_bytes(&p)
+            } else {
+                m.len()
+            }
+        })
+        .sum()
+}
+
+pub fn scan_unused_versions(mc_dir: &Path) -> Vec<UnusedVersionEntry> {
+    let active_versions: std::collections::HashSet<String> =
+        crate::core::scan_sandbox_instances(mc_dir)
+            .into_iter()
+            .map(|i| i.mc_version.to_ascii_lowercase())
+            .collect();
+    let versions_dir = mc_dir.join("versions");
+    let Ok(entries) = fs::read_dir(&versions_dir) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_dir() {
+            continue;
+        }
+        let id = entry.file_name().to_string_lossy().to_string();
+        if id.contains("..") || id.contains('/') || id.contains('\\') {
+            continue;
+        }
+        let low = id.to_ascii_lowercase();
+        let is_used = active_versions.iter().any(|v| low == *v || low.contains(v));
+        if !is_used {
+            out.push(UnusedVersionEntry {
+                id,
+                size_bytes: dir_size_bytes(&p),
+            });
+        }
+    }
+    out.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    out
+}
+
+pub fn clean_unused_versions(mc_dir: &Path, ids: &[String]) -> Result<CleanerResult, String> {
+    let allowed: std::collections::HashSet<String> = scan_unused_versions(mc_dir)
+        .into_iter()
+        .map(|v| v.id)
+        .collect();
+    let versions_dir = mc_dir.join("versions");
+    let mut deleted_files = 0usize;
+    let mut freed_bytes = 0u64;
+    let mut rejected_paths = Vec::new();
+    let mut errors = Vec::new();
+
+    for id in ids {
+        if id.contains("..") || id.contains('/') || id.contains('\\') || !allowed.contains(id) {
+            rejected_paths.push(CleanerRejected {
+                rel_path: format!("versions/{id}"),
+                reason: "Versión activa o inválida; protegida.".to_string(),
+            });
+            continue;
+        }
+        let target = versions_dir.join(id);
+        let size = dir_size_bytes(&target);
+        match fs::remove_dir_all(&target) {
+            Ok(()) => {
+                deleted_files += 1;
+                freed_bytes = freed_bytes.saturating_add(size);
+            }
+            Err(e) => errors.push(format!("Error borrando versión '{id}': {e}")),
+        }
+    }
+
+    Ok(CleanerResult {
+        deleted_files,
+        freed_bytes,
+        rejected_paths,
+        errors,
+    })
+}
+
 pub fn clean_sandbox_targets(
     mc_dir: &Path,
     requested_rel_paths: Option<&[String]>,
@@ -523,6 +625,35 @@ mod tests {
         assert!(outside.is_file());
 
         let _ = fs::remove_dir_all(&parent);
+    }
+
+    #[test]
+    fn unused_version_cleaner_protects_active_instances_and_saves() {
+        let sandbox = unique_tmp("unused_ver");
+        fs::create_dir_all(sandbox.join("instances/ActiveInst/saves/W1")).unwrap();
+        fs::write(
+            sandbox.join("instances/ActiveInst/instance.json"),
+            r#"{"name":"ActiveInst","mcVersion":"1.21.1","loader":"vanilla"}"#,
+        )
+        .unwrap();
+        fs::write(sandbox.join("instances/ActiveInst/saves/W1/level.dat"), b"KEEP").unwrap();
+        fs::create_dir_all(sandbox.join("versions/1.21.1")).unwrap();
+        fs::write(sandbox.join("versions/1.21.1/1.21.1.jar"), b"ACT").unwrap();
+        fs::create_dir_all(sandbox.join("versions/1.19.4")).unwrap();
+        fs::write(sandbox.join("versions/1.19.4/1.19.4.jar"), vec![7u8; 50]).unwrap();
+
+        let unused = scan_unused_versions(&sandbox);
+        assert_eq!(unused.len(), 1);
+        assert_eq!(unused[0].id, "1.19.4");
+
+        let res = clean_unused_versions(&sandbox, &["1.21.1".into(), "1.19.4".into(), "../saves".into()]).unwrap();
+        assert_eq!(res.deleted_files, 1);
+        assert_eq!(res.rejected_paths.len(), 2);
+        assert!(sandbox.join("versions/1.21.1/1.21.1.jar").is_file());
+        assert!(sandbox.join("instances/ActiveInst/saves/W1/level.dat").is_file());
+        assert!(!sandbox.join("versions/1.19.4").exists());
+
+        let _ = fs::remove_dir_all(&sandbox);
     }
 
     #[test]

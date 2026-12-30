@@ -3,6 +3,7 @@ pub mod cleaner;
 pub mod cli_args;
 pub mod crash_analyzer;
 pub mod curseforge;
+pub mod diagnostics;
 pub mod discord_rpc;
 pub mod downloader;
 pub mod gpu_perf;
