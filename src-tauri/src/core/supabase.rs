@@ -3,8 +3,8 @@ use crate::core::http::build_http_client;
 use crate::core::launcher::compute_offline_uuid;
 use crate::core::skins::validate_skin_png_bytes;
 use crate::core::vault::{
-    delete_account_secret, dpapi_protect, dpapi_unprotect, load_accounts_store,
-    save_accounts_store, vault_dir_path, SavedAccountType, StoredAccountMeta,
+    write_session, read_session, SESSION_EXT, load_accounts_store,
+    save_accounts_store, SavedAccountType, StoredAccountMeta,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -212,9 +212,9 @@ fn nebula_vault_filename(user_id: &str) -> Result<String, String> {
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
         .collect();
     if clean.is_empty() {
-        return Err("ID de usuario Nebula inválido para vault DPAPI.".to_string());
+        return Err("ID de usuario Nebula inválido para la sesión.".to_string());
     }
-    Ok(format!("nebula-{clean}.dpapi"))
+    Ok(format!("nebula-{clean}{SESSION_EXT}"))
 }
 
 pub fn save_nebula_secret(
@@ -223,14 +223,8 @@ pub fn save_nebula_secret(
     secret: &NebulaSessionSecret,
 ) -> Result<String, String> {
     let file_name = nebula_vault_filename(user_id)?;
-    let vdir = vault_dir_path(data_dir);
-    fs::create_dir_all(&vdir)
-        .map_err(|e| format!("No se pudo crear vault DPAPI {}: {e}", vdir.display()))?;
-    let plain = serde_json::to_vec(secret)
-        .map_err(|e| format!("Error serializando sesión Nebula: {e}"))?;
-    let cipher = dpapi_protect(&plain)?;
-    fs::write(vdir.join(&file_name), cipher)
-        .map_err(|e| format!("Error guardando sesión Nebula en DPAPI: {e}"))?;
+    let bytes = serde_json::to_vec(secret).map_err(|e| e.to_string())?;
+    write_session(data_dir, &file_name, bytes)?;
     Ok(file_name)
 }
 
@@ -238,20 +232,8 @@ pub fn load_nebula_secret(
     data_dir: &Path,
     vault_file: &str,
 ) -> Result<NebulaSessionSecret, String> {
-    if vault_file.is_empty()
-        || vault_file.contains("..")
-        || vault_file.contains('/')
-        || vault_file.contains('\\')
-        || !vault_file.ends_with(".dpapi")
-    {
-        return Err("Nombre de archivo vault DPAPI inválido.".to_string());
-    }
-    let path = vault_dir_path(data_dir).join(vault_file);
-    let cipher = fs::read(&path)
-        .map_err(|e| format!("No se encontró sesión Nebula DPAPI: {e}"))?;
-    let plain = dpapi_unprotect(&cipher)?;
-    serde_json::from_slice::<NebulaSessionSecret>(&plain)
-        .map_err(|e| format!("Sesión Nebula DPAPI corrupta: {e}"))
+    let plain = read_session(data_dir, vault_file)?;
+    serde_json::from_slice(&plain).map_err(|_| "Sesión no válida. Vuelve a iniciar sesión.".into())
 }
 
 fn account_id_for_user(user_id: &str) -> String {
@@ -586,7 +568,7 @@ pub async fn refresh_nebula_session_if_needed(
     let vault_file = meta
         .vault_file
         .clone()
-        .ok_or_else(|| "La cuenta Nebula no tiene sesión DPAPI guardada.".to_string())?;
+        .ok_or_else(|| "La cuenta Nebula no tiene sesión guardada.".to_string())?;
     let secret = load_nebula_secret(data_dir, &vault_file)?;
 
     // Si aún le quedan > 60 s de vida, reutilizar access_token cifrado
@@ -750,12 +732,6 @@ pub async fn resolve_nebula_launch_profile(
         active_skin_url: cached.skin_url,
         skin_model: cached_model,
     })
-}
-
-pub fn remove_nebula_account_secret(data_dir: &Path, vault_file: Option<&str>) {
-    if let Some(vf) = vault_file {
-        delete_account_secret(data_dir, vf);
-    }
 }
 
 /// Public wrappers usando las constantes de proyecto (solo publishable key).
@@ -981,6 +957,9 @@ pub fn ensure_skin_agent_jar(data_dir: &Path, resource_dir: Option<&Path>) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::vault::delete_account_secret;
+    #[cfg(windows)]
+    use crate::core::vault::vault_dir_path;
     use crate::core::zip_extract::crc32_ieee;
     use flate2::write::ZlibEncoder;
     use flate2::Compression;
@@ -1035,7 +1014,8 @@ mod tests {
     }
 
     #[test]
-    fn nebula_dpapi_session_never_writes_plaintext_tokens() {
+    #[cfg_attr(target_os = "linux", ignore = "Requires an isolated desktop keyring")]
+    fn nebula_session_never_writes_plaintext_tokens() {
         let dir = unique_tmp("dpapi");
         let secret = NebulaSessionSecret {
             access_token: "NEBULA_ACCESS_TOKEN_SECRET_XYZ".to_string(),
@@ -1045,13 +1025,19 @@ mod tests {
             email: "test@example.com".to_string(),
         };
         let vf = save_nebula_secret(&dir, "user-1234", &secret).unwrap();
-        let raw = fs::read(vault_dir_path(&dir).join(&vf)).unwrap();
-        assert!(!String::from_utf8_lossy(&raw).contains("NEBULA_ACCESS_TOKEN_SECRET_XYZ"));
-        assert!(!String::from_utf8_lossy(&raw).contains("NEBULA_REFRESH_TOKEN_SECRET_XYZ"));
+        #[cfg(windows)]
+        {
+            let raw = fs::read(vault_dir_path(&dir).join(&vf)).unwrap();
+            assert!(!String::from_utf8_lossy(&raw).contains("NEBULA_ACCESS_TOKEN_SECRET_XYZ"));
+            assert!(!String::from_utf8_lossy(&raw).contains("NEBULA_REFRESH_TOKEN_SECRET_XYZ"));
+        }
+        #[cfg(target_os = "linux")]
+        assert!(!dir.join("vault").exists());
 
         let loaded = load_nebula_secret(&dir, &vf).unwrap();
         assert_eq!(loaded.access_token, secret.access_token);
         assert_eq!(loaded.refresh_token, secret.refresh_token);
+        delete_account_secret(&dir, &vf).unwrap();
 
         let uuid1 = compute_stable_offline_uuid_dashed("NebulaHero");
         let uuid2 = compute_stable_offline_uuid_dashed("NebulaHero");
@@ -1067,7 +1053,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn frontend_session_bridge_reads_unexpired_dpapi_secret() {
+    #[cfg_attr(target_os = "linux", ignore = "Requires an isolated desktop keyring")]
+    async fn frontend_session_bridge_reads_unexpired_secret() {
         let dir = unique_tmp("fe_session");
         let secret = NebulaSessionSecret {
             access_token: "ACCESS_OK_123".to_string(),
@@ -1093,6 +1080,7 @@ mod tests {
         assert_eq!(fe.refresh_token, "REFRESH_OK_456");
         assert_eq!(fe.user_id, "uid-fe-1");
         assert_eq!(fe.username, "FeTester");
+        delete_account_secret(&dir, &vf).unwrap();
         assert!(get_nebula_frontend_session(&dir, "nebula-missing").await.is_err());
         let _ = fs::remove_dir_all(&dir);
     }

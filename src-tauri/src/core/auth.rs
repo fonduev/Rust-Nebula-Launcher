@@ -63,12 +63,6 @@ struct MsTokenResponse {
 }
 
 #[derive(Debug, Deserialize)]
-struct MsTokenError {
-    error: Option<String>,
-    error_description: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
 struct XboxAuthResponse {
     #[serde(rename = "Token")]
     token: String,
@@ -236,9 +230,13 @@ fn open_in_system_browser(url: &str) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(windows))]
-fn open_in_system_browser(_url: &str) -> Result<(), String> {
-    Err("Apertura de navegador implementada solo para Windows.".to_string())
+#[cfg(target_os = "linux")]
+fn open_in_system_browser(url: &str) -> Result<(), String> {
+    std::process::Command::new("xdg-open")
+        .arg(url)
+        .spawn()
+        .map_err(|e| format!("No se pudo abrir el navegador: {e}"))?;
+    Ok(())
 }
 
 pub fn build_accounts_snapshot(data_dir: &Path) -> AccountsSnapshot {
@@ -274,7 +272,6 @@ pub async fn start_microsoft_pkce_login(
 
     let (code_verifier, code_challenge, expected_state) = generate_pkce_pair();
     let auth_url = build_authorize_url(&redirect_uri, &code_challenge, &expected_state)?;
-    eprintln!("[auth] Microsoft PKCE authorize URL: {auth_url}");
 
     let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
     {
@@ -285,9 +282,7 @@ pub async fn start_microsoft_pkce_login(
     emit_auth_progress(
         app,
         "browser",
-        format!(
-            "Abriendo navegador del sistema (escuchando callback en http://localhost:{port})..."
-        ),
+        "Continúa en tu navegador para iniciar sesión.",
     );
     open_in_system_browser(&auth_url)?;
 
@@ -307,7 +302,7 @@ pub async fn start_microsoft_pkce_login(
     };
 
     eprintln!("[auth] Callback OAuth capturado en puerto {port} (code recibido, length={}).", code.len());
-    emit_auth_progress(app, "token", "Intercambiando código PKCE con Microsoft consumers...");
+    emit_auth_progress(app, "token", "Verificando tu cuenta de Microsoft…");
     let client = build_http_client()?;
     let ms_tokens = exchange_code_for_tokens(&client, &code, &redirect_uri, &code_verifier).await?;
     eprintln!("[auth] Microsoft /token OK (refresh_token presente: {}).", ms_tokens.refresh_token.is_some());
@@ -430,8 +425,6 @@ async fn wait_for_loopback_code(
 
         // Ignorar favicon.ico, robots.txt, OPTIONS/HEAD o rutas sin parámetros OAuth.
         if is_stray_non_callback_request(&raw_req) {
-            let first = raw_req.lines().next().unwrap_or("");
-            eprintln!("[auth] Petición no-OAuth ignorada ({peer}): {first}");
             let _ = socket
                 .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
                 .await;
@@ -495,15 +488,7 @@ async fn exchange_code_for_tokens(
 
     if !resp.status().is_success() {
         let status = resp.status();
-        let text = resp.text().await.unwrap_or_default();
-        if let Ok(err_obj) = serde_json::from_str::<MsTokenError>(&text) {
-            return Err(format!(
-                "Microsoft /token ({status}): {} — {}",
-                err_obj.error.unwrap_or_default(),
-                err_obj.error_description.unwrap_or(text)
-            ));
-        }
-        return Err(format!("Microsoft /token respondió HTTP {status}: {text}"));
+        return Err(format!("Microsoft no pudo iniciar la sesión ({status}). Vuelve a intentarlo."));
     }
 
     resp.json::<MsTokenResponse>()
@@ -531,10 +516,7 @@ async fn refresh_ms_tokens(
 
     if !resp.status().is_success() {
         let status = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        return Err(format!(
-            "No se pudo renovar el refresh_token Microsoft (HTTP {status}): {body}"
-        ));
+        return Err(format!("No se pudo renovar la sesión de Microsoft ({status})."));
     }
 
     resp.json::<MsTokenResponse>()
@@ -578,9 +560,7 @@ async fn complete_minecraft_chain_and_save(
     let xbl_status = xbl_resp.status();
     eprintln!("[auth] Xbox Live HTTP {xbl_status}");
     if !xbl_status.is_success() {
-        let body = xbl_resp.text().await.unwrap_or_default();
-        let snippet: String = body.chars().take(400).collect();
-        return Err(format!("Xbox Live rechazó la autenticación (HTTP {xbl_status}): {snippet}"));
+        return Err(format!("Xbox Live rechazó el inicio de sesión ({xbl_status})."));
     }
     let xbl: XboxAuthResponse = xbl_resp
         .json()
@@ -593,7 +573,7 @@ async fn complete_minecraft_chain_and_save(
         .map(|x| x.uhs.clone())
         .ok_or_else(|| "Xbox Live no devolvió user hash (uhs).".to_string())?;
 
-    emit_auth_progress(app, "xsts", "Obteniendo token XSTS para Minecraft Services...");
+    emit_auth_progress(app, "xsts", "Verificando el acceso a Minecraft…");
     let xsts_body = serde_json::json!({
         "Properties": {
             "SandboxId": "RETAIL",
@@ -617,7 +597,7 @@ async fn complete_minecraft_chain_and_save(
                 return Err(describe_xbox_xerr(code));
             }
         }
-        return Err(format!("XSTS respondió HTTP {xsts_status}: {xsts_text}"));
+        return Err(format!("No se pudo verificar tu cuenta de Xbox ({xsts_status})."));
     }
     let xsts: XboxAuthResponse =
         serde_json::from_str(&xsts_text).map_err(|e| format!("XSTS JSON inválido: {e}"))?;
@@ -643,10 +623,8 @@ async fn complete_minecraft_chain_and_save(
     let mc_login_status = mc_login_resp.status();
     eprintln!("[auth] Minecraft login_with_xbox HTTP {mc_login_status}");
     if !mc_login_status.is_success() {
-        let body = mc_login_resp.text().await.unwrap_or_default();
-        let snippet: String = body.chars().take(400).collect();
         return Err(format!(
-            "Minecraft login_with_xbox falló (HTTP {mc_login_status}): {snippet}"
+            "Minecraft no pudo verificar el acceso ({mc_login_status}). La autorización de Nebula sigue pendiente."
         ));
     }
     let mc_login: MinecraftLoginResponse = mc_login_resp
@@ -741,7 +719,7 @@ async fn complete_minecraft_chain_and_save(
     emit_auth_progress(
         app,
         "done",
-        format!("Sesión verificada para {} (tokens protegidos con DPAPI).", profile.name),
+        format!("Sesión verificada para {}.", profile.name),
     );
     Ok(build_accounts_snapshot(data_dir))
 }
@@ -771,7 +749,7 @@ pub async fn resolve_microsoft_launch_session(
     let vault_file = meta
         .vault_file
         .as_deref()
-        .ok_or_else(|| "No hay bóveda DPAPI asociada a esta cuenta.".to_string())?;
+        .ok_or_else(|| "Vuelve a iniciar sesión para continuar.".to_string())?;
     let secret = load_account_secret(data_dir, vault_file)?;
 
     // Si el access_token de Minecraft sigue vigente (> 60s de margen), reutilizarlo
@@ -807,7 +785,7 @@ pub async fn resolve_microsoft_launch_session(
         updated_meta
             .vault_file
             .as_deref()
-            .ok_or_else(|| "Sin archivo DPAPI tras refresh.".to_string())?,
+            .ok_or_else(|| "No se pudo renovar la sesión.".to_string())?,
     )?;
 
     Ok(ValidatedSession {
@@ -836,7 +814,7 @@ pub fn remove_account(data_dir: &Path, account_id: &str) -> Result<AccountsSnaps
     if let Some(idx) = store.accounts.iter().position(|a| a.id == account_id) {
         let removed = store.accounts.remove(idx);
         if let Some(vf) = removed.vault_file {
-            delete_account_secret(data_dir, &vf);
+            delete_account_secret(data_dir, &vf)?;
         }
     }
     if store.active_account_id.as_deref() == Some(account_id) {

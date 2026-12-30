@@ -223,8 +223,18 @@ pub async fn copy_screenshot_to_clipboard(
     }
     #[cfg(not(windows))]
     {
-        let _ = checked_path;
-        Err("Copiar imagen al portapapeles solo está implementado en Windows.".to_string())
+        let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
+        let (program, args): (&str, &[&str]) = if wayland {
+            ("wl-copy", &["--type", "image/png"])
+        } else {
+            ("xclip", &["-selection", "clipboard", "-t", "image/png", "-i"])
+        };
+        let file = std::fs::File::open(checked_path).map_err(|e| e.to_string())?;
+        let status = Command::new(program).args(args).stdin(Stdio::from(file))
+            .stdout(Stdio::null()).stderr(Stdio::null()).status().await
+            .map_err(|_| format!("Instala {program} para copiar imágenes."))?;
+        if !status.success() { return Err("No se pudo copiar la imagen.".into()); }
+        Ok(())
     }
 }
 

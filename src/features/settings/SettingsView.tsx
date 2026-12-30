@@ -184,8 +184,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [gpuMsg, setGpuMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    void getGpuDiagnostics().then(setGpuDiag).catch(() => {});
-  }, []);
+    if (bootstrap.platform === "windows") void getGpuDiagnostics().then(setGpuDiag).catch(() => {});
+  }, [bootstrap.platform]);
 
   const handleToggleHighPerfGpu = async () => {
     const next = !Boolean(configDraft.gpuHighPerf);
@@ -397,7 +397,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div>
                 <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Cuentas</h2>
                 <p className="text-[11px] text-[#71717A]">
-                  Las sesiones se cifran en este equipo. El acceso a Minecraft sigue pendiente de aprobación.
+                  {bootstrap.platform === "linux" ? "Para guardar la sesión necesitas un llavero compatible con Secret Service." : "Las sesiones se cifran en este equipo."} El acceso a Minecraft sigue pendiente de aprobación.
                 </p>
               </div>
             </div>
@@ -763,7 +763,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onChange={(e) =>
                     setConfigDraft((p) => ({ ...p, prependCommand: e.target.value }))
                   }
-                  placeholder='Opcional (ej. "C:\Tools\wrapper.exe")'
+                  placeholder="Comando opcional"
                   className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 font-mono text-[11px] text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
                 />
               </label>
@@ -808,12 +808,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              <ObsSwitch
+              {bootstrap.nativeUpdates && <ObsSwitch
                 checked={configDraft.autoUpdate}
                 onClick={() => setConfigDraft((p) => ({ ...p, autoUpdate: !p.autoUpdate }))}
                 label={<span className="text-left text-[#FAFAFA]">Buscar actualizaciones al iniciar</span>}
                 className="w-full rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2.5 text-xs"
-              />
+              />}
 
               <ObsSwitch
                 checked={Boolean(configDraft.performanceMode)}
@@ -851,7 +851,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </section>
 
-          {/* Actualizaciones */}
+          {!bootstrap.nativeUpdates ? (
+            <section className="galaxy-glass space-y-2 p-5">
+              <h2 className="font-display text-base font-semibold">Actualizaciones</h2>
+              <p className="text-xs text-[#A1A1AA]">Versión {bootstrap.appVersion}. Para actualizar, instala el nuevo paquete de Nebula desde la página de descargas.</p>
+            </section>
+          ) : (
           <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
             <div className="flex items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
               <div>
@@ -928,6 +933,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </p>
             )}
           </section>
+          )}
 
           {/* Migración Electron (solo si se detecta) */}
           {mig.electronDetected && (
@@ -973,7 +979,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           )}
         </div>
 
-        {/* Rendimiento y GPU */}
+        {bootstrap.platform === "windows" && (
         <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-12">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
             <div className="flex items-center gap-2.5">
@@ -1115,6 +1121,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
         </section>
+        )}
 
         {/* Diagnóstico y Java */}
         <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-12">

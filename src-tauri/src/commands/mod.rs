@@ -955,6 +955,9 @@ pub fn open_instance_folder_cmd(
 ) -> Result<String, String> {
     let mc_dir = resolve_sandbox_mc_dir();
     let dir = resolve_safe_instance_folder(&mc_dir, &instance_folder, &target, sub_name.as_deref())?;
+    #[cfg(not(windows))]
+    let path_str = dir.to_string_lossy().to_string();
+    #[cfg(windows)]
     let path_str = dir.to_string_lossy().replace('/', "\\");
     #[cfg(windows)]
     {

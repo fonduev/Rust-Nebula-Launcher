@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nebula Launcher — Launcher de Minecraft nativo en Rust</title>
-  <meta name="description" content="Launcher independiente de Minecraft construido en Rust y Tauri 2: arranque rápido, menor uso de RAM, instancias aisladas y autenticación Microsoft OAuth 2.0 + PKCE con DPAPI.">
-  <meta name="theme-color" content="#090a0f">
+  <title>Nebula Launcher · Instancias y mods para Minecraft Java</title>
+  <meta name="description" content="Organiza versiones, mods, mundos y capturas de Minecraft Java Edition con Nebula Launcher, un proyecto independiente de código abierto.">
+  <meta name="theme-color" content="#09090b">
   <link rel="canonical" href="https://nebuladevstudios.com/">
   <meta property="og:title" content="Nebula Launcher">
   <meta property="og:description" content="Launcher independiente de Minecraft construido en Rust y Tauri 2. Sin anuncios, sin telemetría y con código abierto.">
@@ -15,10 +15,7 @@
   <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon.png?v=2">
   <link rel="icon" href="favicon.ico?v=2" sizes="any">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png?v=2">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/styles.css?v=2">
+  <link rel="stylesheet" href="assets/css/styles.css?v=8">
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skip">Saltar al contenido</a>
@@ -74,24 +71,24 @@
   <main id="main">
     <section class="hero">
       <div class="container hero-inner">
-        <span class="pill pill-accent hero-pill" data-i18n="idx.hero.pill">Microsoft OAuth en revisión de Mojang</span>
-        <h1 data-i18n="idx.hero.h1">Un launcher independiente para Minecraft, escrito en Rust.</h1>
-        <p class="hero-lead" data-i18n="idx.hero.lead">Arranque rápido, menor consumo de memoria y cada instancia aislada fuera de tu carpeta .minecraft. Sin anuncios, sin telemetría y con código abierto.</p>
+        <span class="pill pill-accent hero-pill" data-i18n="idx.hero.pill">Proyecto independiente de código abierto</span>
+        <h1 data-i18n="idx.hero.h1">Tus mundos de Minecraft, cada uno con sus mods.</h1>
+        <p class="hero-lead" data-i18n="idx.hero.lead">Mantén una partida de supervivencia y un servidor con amigos en versiones distintas. Nebula separa sus mods, ajustes y mundos sin tocar tu carpeta .minecraft.</p>
 
         <div class="hero-ctas">
-          <a class="btn btn-primary btn-lg" href="download.html" data-i18n="idx.hero.cta_dl">Descargar para Windows</a>
+          <a class="btn btn-primary btn-lg" href="download.html" data-i18n="idx.hero.cta_dl">Ver descargas</a>
           <a class="btn btn-secondary btn-lg" href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="idx.hero.cta_gh">Ver en GitHub</a>
         </div>
 
-        <p class="hero-meta" data-i18n="idx.hero.meta">v0.1.1 · Windows 10/11 x64 · Open Source · SHA-256</p>
+        <p class="hero-meta" data-i18n="idx.hero.meta">Minecraft Java Edition · Código abierto · Sin telemetría</p>
 
+        <p class="hero-note" data-i18n-html="idx.hero.note"><strong>El acceso a Minecraft sigue pendiente de aprobación.</strong> Puedes explorar Nebula. Para jugar se requiere una cuenta Microsoft con licencia verificada de Java Edition.</p>
         <div class="hero-stage">
           <div class="hero-frame">
             <img src="assets/img/home-hero.webp?v=2" width="1400" height="875" data-i18n-alt="idx.hero.img_alt" alt="Vista principal de Nebula Launcher con panorama de la instancia activa, visor 3D y accesos rápidos." fetchpriority="high">
           </div>
         </div>
 
-        <p class="hero-note" data-i18n-html="idx.hero.note"><strong>Nota de licencia:</strong> para jugar Minecraft se requiere una cuenta oficial de Microsoft con licencia adquirida. El login OAuth 2.0 + PKCE ya está implementado y espera la aprobación de Mojang.</p>
       </div>
     </section>
 
@@ -182,36 +179,17 @@
       <div class="container">
         <div class="section-head" data-reveal>
           <span class="section-label" data-i18n="idx.b.label">Ingeniería</span>
-          <h2 data-i18n="idx.b.h2">Pensado como software de escritorio serio.</h2>
-          <p data-i18n="idx.b.p">Un núcleo nativo en Rust + Tauri 2 para velocidad, aislamiento y verificación real en cada paso.</p>
+          <h2 data-i18n="idx.b.h2">Qué instala Nebula en tu equipo</h2>
+          <p data-i18n="idx.b.p">El launcher, las instancias y las versiones de Java se gestionan por separado.</p>
         </div>
 
         <div class="bento-grid">
           <article class="bento-card bento-7" data-reveal>
             <div>
-              <h3 data-i18n="idx.b1.h3">Motor nativo Rust + Tauri 2</h3>
-              <p data-i18n="idx.b1.p">Sin Chromium ni Node.js empaquetado. Usa el WebView2 de Windows para reducir peso y consumo en reposo.</p>
+              <h3 data-i18n="idx.b1.h3">Un instalador para el launcher</h3>
+              <p data-i18n="idx.b1.p">Nebula se desarrolla en Rust y Tauri. Usa el motor web del sistema. El tamaño del instalador no incluye el juego, Java ni los mods que elijas después.</p>
             </div>
-            <div class="mini-bars" aria-label="Comparativa de tamaño del instalador">
-              <div class="bar-row">
-                <div class="bar-meta">
-                  <span data-i18n="idx.b1.lbl1">Launcher Electron típico</span>
-                  <span class="mono" data-i18n="idx.b1.val1">~95–140 MiB</span>
-                </div>
-                <div class="bar-track">
-                  <div class="bar-fill" style="width: 100%;"></div>
-                </div>
-              </div>
-              <div class="bar-row">
-                <div class="bar-meta">
-                  <span data-i18n="idx.b1.lbl2">Nebula Launcher v0.1.1 (NSIS)</span>
-                  <span class="mono" data-i18n="idx.b1.val2">5.57 MiB</span>
-                </div>
-                <div class="bar-track">
-                  <div class="bar-fill is-nebula" style="width: 6%;"></div>
-                </div>
-              </div>
-            </div>
+            <a class="prose-link" href="guide.html" data-i18n="guide.more">Aprende a organizar tus instancias →</a>
           </article>
 
           <article class="bento-card bento-5" data-reveal>
@@ -324,8 +302,8 @@
           </article>
           <article class="oauth-step">
             <span class="oauth-num">04</span>
-            <h3 data-i18n="idx.oa.s4.h3">Windows DPAPI local</h3>
-            <p data-i18n-html="idx.oa.s4.p">Los tokens se cifran con <code>CryptProtectData</code> en <code>vault/*.dpapi</code> dentro de tu equipo.</p>
+            <h3 data-i18n="idx.oa.s4.h3">Sesiones protegidas</h3>
+            <p data-i18n-html="idx.oa.s4.p">Windows usa DPAPI. En Linux, el llavero del escritorio guarda la sesión solo si Secret Service está disponible.</p>
           </article>
         </div>
 
@@ -340,7 +318,7 @@
           </div>
           <div class="oauth-foot-item">
             <strong data-i18n="idx.oa.f3.t">Nebula Account opcional</strong>
-            <span data-i18n="idx.oa.f3.d">Solo perfil, amigos y chat en la nube; no sustituye tu licencia.</span>
+            <span data-i18n="idx.oa.f3.d">Solo perfil, amigos y chat en la nube. La licencia se comprueba con Microsoft.</span>
           </div>
         </div>
       </div>
@@ -350,11 +328,11 @@
       <div class="container">
         <div class="cta-band" data-reveal>
           <div>
-            <h2 data-i18n="idx.cta.h2">Listo para probar v0.1.1 en Windows.</h2>
-            <p data-i18n="idx.cta.p">Descarga oficial desde GitHub Releases con suma SHA-256 y desinstalador estándar NSIS.</p>
+            <h2 data-i18n="idx.cta.h2">Elige cómo instalar Nebula.</h2>
+            <p data-i18n="idx.cta.p">Comprueba el tamaño, la fecha y la suma SHA-256 de cada versión publicada.</p>
           </div>
           <div class="dl-actions">
-            <a class="btn btn-primary btn-lg" href="download.html" data-i18n="idx.cta.btn1">Descargar para Windows</a>
+            <a class="btn btn-primary btn-lg" href="download.html" data-i18n="idx.cta.btn1">Ver descargas</a>
             <a class="btn btn-secondary btn-lg" href="features.html" data-i18n="idx.cta.btn2">Ver funciones</a>
           </div>
         </div>
@@ -378,6 +356,7 @@
           <ul class="footer-links">
             <li><a href="features.html" data-i18n="nav.features">Funciones</a></li>
             <li><a href="download.html" data-i18n="nav.download">Descargar</a></li>
+            <li><a href="guide.html" data-i18n="guide.link">Guía de instancias</a></li>
             <li><a href="faq.html" data-i18n="nav.faq">FAQ</a></li>
             <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="footer.source">Código fuente</a></li>
           </ul>
@@ -395,12 +374,12 @@
       </div>
 
       <div class="footer-bottom">
-        <span data-i18n="footer.bottom_left">© 2026 Nebula Launcher · nebuladevstudios.com</span>
+        <span data-i18n="footer.bottom_left">© 2026 Nebula Studios · Mantenimiento a cargo de fonduev</span>
         <span data-i18n="footer.bottom_right">GitHub Releases · Sin telemetría ni anuncios</span>
       </div>
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=6" defer></script>
+  <script src="assets/js/main.js?v=8" defer></script>
 </body>
 </html>

@@ -110,7 +110,6 @@ impl DiscordRpcManager {
         let connected_bg = connected.clone();
 
         tokio::spawn(async move {
-            #[cfg(windows)]
             loop {
                 let is_on = *enabled_bg.lock().await;
                 if !is_on {
@@ -167,11 +166,6 @@ impl DiscordRpcManager {
                 }
             }
 
-            #[cfg(not(windows))]
-            {
-                let _ = state_rx.changed().await;
-                let _ = (enabled_bg, connected_bg);
-            }
         });
 
         Self {
@@ -287,9 +281,21 @@ async fn connect_any_discord_pipe(
     Err("Discord IPC no encontrado.".to_string())
 }
 
-#[cfg(windows)]
+#[cfg(target_os = "linux")]
+async fn connect_any_discord_pipe() -> Result<tokio::net::UnixStream, String> {
+    let root = dirs::runtime_dir().ok_or("No hay sesión de escritorio")?;
+    for base in [root.clone(), root.join("app/com.discordapp.Discord"), root.join("snap.discord")] {
+        for i in 0..10 {
+            if let Ok(socket) = tokio::net::UnixStream::connect(base.join(format!("discord-ipc-{i}"))).await {
+                return Ok(socket);
+            }
+        }
+    }
+    Err("Discord no está abierto.".into())
+}
+
 async fn write_frame(
-    pipe: &mut tokio::net::windows::named_pipe::NamedPipeClient,
+    pipe: &mut (impl tokio::io::AsyncWrite + Unpin),
     opcode: u32,
     payload: &str,
 ) -> Result<(), String> {
@@ -302,9 +308,8 @@ async fn write_frame(
         .map_err(|e| format!("Error haciendo flush Discord IPC: {e}"))
 }
 
-#[cfg(windows)]
 async fn read_frame_drain(
-    pipe: &mut tokio::net::windows::named_pipe::NamedPipeClient,
+    pipe: &mut (impl tokio::io::AsyncRead + Unpin),
 ) -> Result<(), String> {
     let mut header = [0u8; 8];
     tokio::time::timeout(Duration::from_secs(4), pipe.read_exact(&mut header))

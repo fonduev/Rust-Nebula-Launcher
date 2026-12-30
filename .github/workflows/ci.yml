@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main, linux-port]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri -> target
+            installer -> target
+      - name: Install Linux desktop libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential curl wget file pkg-config \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev \
+            libgtk-3-dev libdbus-1-dev dbus-x11 gnome-keyring libxdo-dev libfuse2 patchelf xdg-utils
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/check_i18n.js
+      - run: node --test scripts/release.test.js
+      - run: cargo check --locked --manifest-path src-tauri/Cargo.toml
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Test Windows bootstrapper
+        if: runner.os == 'Windows'
+        run: cargo test --locked --manifest-path installer/Cargo.toml
+      - name: Test Secret Service failure without a session bus
+        if: runner.os == 'Linux'
+        env:
+          DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent/nebula-ci
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml unavailable_keyring_never_creates_a_file -- --ignored
+      - name: Test Microsoft and Nebula storage in an isolated keyring
+        if: runner.os == 'Linux'
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          export XDG_DATA_HOME="$(mktemp -d)"
+          dbus-run-session -- bash -euc '
+            openssl rand -hex 32 | tr -d "\n" | gnome-keyring-daemon --unlock --components=secrets
+            gnome-keyring-daemon --start --components=secrets
+            cargo test --locked --manifest-path src-tauri/Cargo.toml -- --ignored \
+              vault_round_trips_secret nebula_session_never_writes frontend_session_bridge_reads
+          '
+      - name: Package AppImage and Debian without signing or publishing
+        if: runner.os == 'Linux' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/linux-port')
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          npm run tauri -- build --bundles appimage,deb --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          test -s src-tauri/target/release/bundle/appimage/*.AppImage
+          dpkg-deb --info src-tauri/target/release/bundle/deb/*.deb
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/linux-port')
+        with:
+          name: nebula-linux-x86_64-unsigned
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/deb/*.deb

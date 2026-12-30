@@ -169,9 +169,9 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-[#FAFAFA]">2. Tokens cifrados localmente (Windows DPAPI)</h3>
+                <h3 className="text-sm font-semibold text-[#FAFAFA]">2. Protección de las sesiones</h3>
                 <p className="text-[#A1A1AA]">
-                  Los tokens de sesión (<code>access_token</code> y <code>refresh_token</code>) de Microsoft y de Nebula Account se guardan <strong className="text-[#FAFAFA]">únicamente cifrados con Windows DPAPI</strong> (<code>CryptProtectData</code>) en archivos <code>vault/*.dpapi</code> dentro de tu equipo. Nunca se escriben en JSON plano.
+                  Las sesiones de Microsoft y Nebula se cifran en tu equipo. Windows usa DPAPI. En Linux, Nebula usa exclusivamente el llavero del escritorio (Secret Service). Si el llavero no está disponible, no se guarda la sesión. El launcher no escribe los tokens en archivos de Linux.
                 </p>
               </div>
 

@@ -598,12 +598,14 @@ mod tests {
 
         let zip = build_test_zip(&[
             ("META-INF/MANIFEST.MF", b"ignored", 0),
+            ("liblwjgl.so", b"shared-object", 8),
             ("lwjgl.dll", b"stored-dll", 0),
             ("sub/openal.dll", b"deflated-dll-content", 8),
         ]);
 
         let count = extract_zip_bytes(&zip, &dest, &["META-INF/".to_string()]).unwrap();
-        assert_eq!(count, 2);
+        assert_eq!(count, 3);
+        assert_eq!(fs::read(dest.join("liblwjgl.so")).unwrap(), b"shared-object");
         assert_eq!(fs::read(dest.join("lwjgl.dll")).unwrap(), b"stored-dll");
         assert_eq!(
             fs::read(dest.join("sub").join("openal.dll")).unwrap(),

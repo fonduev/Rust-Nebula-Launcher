@@ -136,6 +136,9 @@ pub fn parse_github_release_json(
         .to_string();
     let update_available = is_newer_version(current_version, &rel.tag_name)?;
 
+    #[cfg(target_os = "linux")]
+    let preferred_asset = rel.assets.iter().find(|a| a.name.ends_with(".AppImage"));
+    #[cfg(windows)]
     let preferred_asset = rel
         .assets
         .iter()
@@ -259,6 +262,11 @@ mod tests {
             "html_url": "https://github.com/fonduev/Rust-Nebula-Launcher/releases/tag/v0.2.0",
             "assets": [
                 {
+                    "name": "Nebula_amd64.AppImage",
+                    "browser_download_url": "https://example.com/Nebula_amd64.AppImage",
+                    "digest": "sha256:abcdef123456"
+                },
+                {
                     "name": "Nebula Launcher_0.2.0_x64-setup.exe",
                     "browser_download_url": "https://github.com/fonduev/Rust-Nebula-Launcher/releases/download/v0.2.0/Nebula.Launcher_0.2.0_x64-setup.exe",
                     "digest": "sha256:abcdef123456"
@@ -271,7 +279,7 @@ mod tests {
         assert_eq!(res.channel, "stable");
         assert_eq!(res.sha256.as_deref(), Some("abcdef123456"));
         assert!(!res.is_mock_source);
-        assert!(res.download_url.ends_with("_x64-setup.exe"));
+        assert!(res.download_url.ends_with(if cfg!(windows) { "_x64-setup.exe" } else { ".AppImage" }));
 
         let same = parse_github_release_json("0.2.0", sample).unwrap();
         assert!(!same.update_available);

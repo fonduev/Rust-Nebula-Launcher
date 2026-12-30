@@ -1,4 +1,5 @@
 use crate::core::http::build_http_client;
+#[cfg(windows)]
 use crate::core::zip_extract::extract_zip_bytes;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,8 @@ use std::os::windows::process::CommandExt;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+const JAVA_BIN: &str = if cfg!(windows) { "java.exe" } else { "java" };
 
 pub const SUPPORTED_JAVA_MAJORS: &[u32] = &[8, 17, 21, 25];
 
@@ -151,7 +154,11 @@ fn probe_java_binary(java_exe: &Path, source: &str) -> Option<JavaRuntime> {
     );
     let (major_version, version_string, vendor, arch) = parse_java_version_output(&combined)?;
 
+    #[cfg(windows)]
     let javaw_candidate = java_exe.with_file_name("javaw.exe");
+    #[cfg(not(windows))]
+    let preferred_gui_path = java_exe;
+    #[cfg(windows)]
     let preferred_gui_path = if javaw_candidate.is_file() {
         javaw_candidate
     } else {
@@ -174,7 +181,7 @@ fn push_java_home_candidate(
     source: &str,
     candidates: &mut Vec<(PathBuf, String)>,
 ) {
-    let java_exe = home.join("bin").join("java.exe");
+    let java_exe = home.join("bin").join(JAVA_BIN);
     if java_exe.is_file() {
         candidates.push((java_exe, source.to_string()));
     }
@@ -264,6 +271,7 @@ pub fn detect_installed_javas_with_data_dir(
     }
 
     // 4. Directorios estándar en Windows + runtime dentro del sandbox
+    #[cfg(windows)]
     let mut search_roots: Vec<(PathBuf, &str)> = vec![
         (PathBuf::from(r"C:\Program Files\Java"), "standard-dir"),
         (PathBuf::from(r"C:\Program Files\Eclipse Adoptium"), "standard-dir"),
@@ -272,8 +280,16 @@ pub fn detect_installed_javas_with_data_dir(
         (PathBuf::from(r"C:\Program Files\BellSoft"), "standard-dir"),
         (PathBuf::from(r"C:\Program Files (x86)\Java"), "standard-dir"),
     ];
+    #[cfg(windows)]
     if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
         search_roots.push((PathBuf::from(local_app).join("Programs").join("Eclipse Adoptium"), "standard-dir"));
+    }
+    #[cfg(target_os = "linux")]
+    let mut search_roots = vec![(PathBuf::from("/usr/lib/jvm"), "standard-dir")];
+    #[cfg(target_os = "linux")]
+    if let Some(home) = dirs::home_dir() {
+        search_roots.push((home.join(".jdks"), "standard-dir"));
+        search_roots.push((home.join(".sdkman/candidates/java"), "standard-dir"));
     }
     if let Some(mc_dir) = sandbox_mc_dir {
         search_roots.push((mc_dir.join("runtime"), "sandbox-runtime"));
@@ -292,7 +308,7 @@ pub fn detect_installed_javas_with_data_dir(
                     for sub in sub_entries.flatten() {
                         if sub.path().is_dir() {
                             push_java_home_candidate(&sub.path(), source, &mut candidates);
-                            let nested = sub.path().join("windows-x64");
+                            let nested = sub.path().join(if cfg!(windows) { "windows-x64" } else { "linux" });
                             push_java_home_candidate(&nested, source, &mut candidates);
                         }
                     }
@@ -304,7 +320,7 @@ pub fn detect_installed_javas_with_data_dir(
     // 4. PATH del sistema (incluyendo Oracle javapath como respaldo)
     if let Ok(path_env) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path_env) {
-            let java_exe = dir.join("java.exe");
+            let java_exe = dir.join(JAVA_BIN);
             if java_exe.is_file() {
                 candidates.push((java_exe, "path".to_string()));
             }
@@ -318,7 +334,9 @@ pub fn detect_installed_javas_with_data_dir(
         let canonical = std::fs::canonicalize(&exe)
             .unwrap_or_else(|_| exe.clone())
             .to_string_lossy()
-            .to_lowercase();
+            .into_owned();
+        #[cfg(windows)]
+        let canonical = canonical.to_lowercase();
         if !seen_paths.insert(canonical) {
             continue;
         }
@@ -461,8 +479,8 @@ pub fn adoptium_latest_asset_url(major: u32, image_type: &str) -> Result<String,
     }
     let img = if image_type == "jdk" { "jdk" } else { "jre" };
     Ok(format!(
-        "https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture={}&image_type={img}&os=windows&vendor=eclipse",
-        adoptium_arch()
+        "https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture={}&image_type={img}&os={}&vendor=eclipse",
+        adoptium_arch(), std::env::consts::OS
     ))
 }
 
@@ -546,7 +564,7 @@ pub fn verify_sha256_hex(bytes: &[u8], expected_hex: &str) -> Result<String, Str
 }
 
 fn find_java_exe_in_dir(root: &Path) -> Option<PathBuf> {
-    let direct = root.join("bin").join("java.exe");
+    let direct = root.join("bin").join(JAVA_BIN);
     if direct.is_file() {
         return Some(direct);
     }
@@ -554,7 +572,7 @@ fn find_java_exe_in_dir(root: &Path) -> Option<PathBuf> {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
-                let candidate = path.join("bin").join("java.exe");
+                let candidate = path.join("bin").join(JAVA_BIN);
                 if candidate.is_file() {
                     return Some(candidate);
                 }
@@ -570,15 +588,27 @@ fn emit_java_progress(app: Option<&AppHandle>, evt: JavaDownloadProgressEvent) {
     }
 }
 
+#[cfg(windows)]
+fn extract_runtime(bytes: &[u8], dest: &Path) -> Result<(), String> {
+    extract_zip_bytes(bytes, dest, &[]).map(|_| ())
+}
+
+#[cfg(target_os = "linux")]
+fn extract_runtime(bytes: &[u8], dest: &Path) -> Result<(), String> {
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(bytes));
+    archive.set_mask(0o022);
+    archive.unpack(dest).map_err(|err| err.to_string())
+}
+
 /// Valida SHA-256 ANTES de extraer, descomprime con protección Zip-Slip dentro de
 /// `runtimes_root/temurin-<major>` y verifica el binario `bin/java.exe`.
 pub fn install_java_archive_bytes(
-    zip_bytes: &[u8],
+    archive_bytes: &[u8],
     expected_sha256: &str,
     runtimes_root: &Path,
     major_version: u32,
 ) -> Result<JavaRuntime, String> {
-    verify_sha256_hex(zip_bytes, expected_sha256)?;
+    verify_sha256_hex(archive_bytes, expected_sha256)?;
 
     let staging_dir = runtimes_root.join(format!("temurin-{major_version}.staging"));
     let final_dir = runtimes_root.join(format!("temurin-{major_version}"));
@@ -588,7 +618,7 @@ pub fn install_java_archive_bytes(
     fs::create_dir_all(&staging_dir)
         .map_err(|e| format!("No se pudo crear carpeta temporal para Java {major_version}: {e}"))?;
 
-    if let Err(err) = extract_zip_bytes(zip_bytes, &staging_dir, &[]) {
+    if let Err(err) = extract_runtime(archive_bytes, &staging_dir) {
         let _ = fs::remove_dir_all(&staging_dir);
         return Err(format!("Error extrayendo archivo Java {major_version}: {err}"));
     }
@@ -596,7 +626,7 @@ pub fn install_java_archive_bytes(
     if find_java_exe_in_dir(&staging_dir).is_none() {
         let _ = fs::remove_dir_all(&staging_dir);
         return Err(format!(
-            "El archivo descomprimido de Java {major_version} no contiene bin/java.exe."
+            "El archivo descomprimido de Java {major_version} no contiene bin/{JAVA_BIN}."
         ));
     }
 
@@ -611,7 +641,7 @@ pub fn install_java_archive_bytes(
     })?;
 
     let java_exe = find_java_exe_in_dir(&final_dir)
-        .ok_or_else(|| format!("No se encontró java.exe tras instalar Java {major_version}."))?;
+        .ok_or_else(|| format!("No se encontró {JAVA_BIN} tras instalar Java {major_version}."))?;
     probe_java_binary(&java_exe, "managed-adoptium").ok_or_else(|| {
         format!(
             "Java {major_version} se extrajo en {} pero falló al ejecutar java -version.",
@@ -663,7 +693,7 @@ pub async fn download_and_install_adoptium_java(
     }
     let asset = asset.ok_or_else(|| {
         format!(
-            "No se encontró un build Windows {} de Adoptium Temurin para Java {major_version}.",
+            "No se encontró un paquete {} de Adoptium Temurin para Java {major_version}.",
             adoptium_arch()
         )
     })?;
@@ -681,16 +711,16 @@ pub async fn download_and_install_adoptium_java(
     }
 
     let total_bytes = resp.content_length().unwrap_or(asset.size_bytes);
-    let mut zip_bytes = Vec::with_capacity(total_bytes.min(128 * 1024 * 1024) as usize);
+    let mut archive_bytes = Vec::with_capacity(total_bytes.min(128 * 1024 * 1024) as usize);
     let mut stream = resp.bytes_stream();
     let mut last_pct: u32 = 0;
 
     while let Some(chunk_res) = stream.next().await {
         let chunk = chunk_res
             .map_err(|e| format!("Error leyendo flujo de descarga de Java {major_version}: {e}"))?;
-        zip_bytes.write_all(&chunk)
+        archive_bytes.write_all(&chunk)
             .map_err(|e| format!("Error acumulando archivo Java {major_version}: {e}"))?;
-        let downloaded = zip_bytes.len() as u64;
+        let downloaded = archive_bytes.len() as u64;
         let pct = if total_bytes > 0 {
             ((downloaded as f64 / total_bytes as f64) * 80.0).min(80.0) as f32 + 5.0
         } else {
@@ -723,7 +753,7 @@ pub async fn download_and_install_adoptium_java(
             major_version,
             stage: "verifying".to_string(),
             message: format!("Verificando checksum SHA-256 de Temurin {major_version}..."),
-            bytes_downloaded: zip_bytes.len() as u64,
+            bytes_downloaded: archive_bytes.len() as u64,
             total_bytes,
             percent: 88.0,
         },
@@ -732,7 +762,7 @@ pub async fn download_and_install_adoptium_java(
     let runtimes_root = data_dir.join("runtimes");
     let expected_sha = asset.sha256.clone();
     let runtime = tokio::task::spawn_blocking(move || {
-        install_java_archive_bytes(&zip_bytes, &expected_sha, &runtimes_root, major_version)
+        install_java_archive_bytes(&archive_bytes, &expected_sha, &runtimes_root, major_version)
     })
     .await
     .map_err(|e| format!("Error en tarea de instalación Java {major_version}: {e}"))??;
@@ -832,6 +862,29 @@ mod tests {
         );
         assert!(parse_adoptium_asset_json(&bad_hash, 25, "jre").is_err());
         assert!(adoptium_latest_asset_url(11, "jre").is_err());
+    }
+
+    #[test]
+    fn requests_platform_runtime() {
+        let url = adoptium_latest_asset_url(21, "jre").unwrap();
+        assert!(url.contains(&format!("os={}&", std::env::consts::OS)));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_runtime_keeps_executable_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dest = tempfile::tempdir().unwrap();
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default()));
+        let mut header = tar::Header::new_gnu();
+        header.set_size(4);
+        header.set_mode(0o755);
+        header.set_cksum();
+        tar.append_data(&mut header, "jdk/bin/java", &b"test"[..]).unwrap();
+        let bytes = tar.into_inner().unwrap().finish().unwrap();
+        extract_runtime(&bytes, dest.path()).unwrap();
+        let exe = find_java_exe_in_dir(dest.path()).unwrap();
+        assert_ne!(fs::metadata(exe).unwrap().permissions().mode() & 0o100, 0);
     }
 
     #[test]

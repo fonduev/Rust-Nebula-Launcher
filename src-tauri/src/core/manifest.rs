@@ -533,7 +533,7 @@ pub fn evaluate_rules(
 fn rule_matches(rule: &MojangRule, features: &HashMap<String, bool>) -> bool {
     if let Some(os) = &rule.os {
         if let Some(name) = &os.name {
-            if name != "windows" {
+            if name != std::env::consts::OS {
                 return false;
             }
         }
@@ -549,6 +549,14 @@ fn rule_matches(rule: &MojangRule, features: &HashMap<String, bool>) -> bool {
             }
         }
         if let Some(ver) = &os.version {
+            #[cfg(target_os = "linux")]
+            {
+                let kernel = sysinfo::System::kernel_version().unwrap_or_default();
+                if !regex::Regex::new(ver).is_ok_and(|re| re.is_match(&kernel)) {
+                    return false;
+                }
+            }
+            #[cfg(windows)]
             // Reglas de Mojang suelen usar "^10\\." para Windows 10/11
             if ver.contains("10") && ver.starts_with('^') {
                 // Windows 10/11 cumple >= 10
@@ -570,13 +578,17 @@ fn rule_matches(rule: &MojangRule, features: &HashMap<String, bool>) -> bool {
     true
 }
 
-fn is_non_x64_windows_native_name(name_or_path: &str) -> bool {
-    let lower = name_or_path.to_lowercase();
-    lower.contains("natives-windows-arm64")
-        || lower.contains("natives-windows-x86")
-        || lower.contains("natives-linux")
-        || lower.contains("natives-macos")
-        || lower.contains("natives-osx")
+fn incompatible_native(name_or_path: &str) -> bool {
+    let lower = name_or_path.to_ascii_lowercase();
+    let Some((_, classifier)) = lower.rsplit_once("natives-") else { return false };
+    let classifier = classifier.trim_end_matches(".jar");
+    let os = std::env::consts::OS;
+    if classifier == os || classifier == format!("{os}-64")
+        || classifier == format!("{os}-x86_64") || classifier == format!("{os}-x64") {
+        return false;
+    }
+    ["windows", "linux", "macos", "osx", "freebsd"]
+        .iter().any(|platform| classifier.starts_with(*platform))
 }
 
 fn maven_coords_to_rel_path(name: &str) -> Option<String> {
@@ -596,7 +608,7 @@ fn maven_coords_to_rel_path(name: &str) -> Option<String> {
     Some(format!("{group_path}/{artifact}/{version}/{filename}"))
 }
 
-pub fn resolve_windows_libraries(
+pub fn resolve_libraries(
     mc_dir: &Path,
     meta: &VersionMetadata,
 ) -> Vec<ResolvedLibrary> {
@@ -610,7 +622,7 @@ pub fn resolve_windows_libraries(
             continue;
         }
 
-        if cfg!(target_arch = "x86_64") && is_non_x64_windows_native_name(&lib.name) {
+        if cfg!(target_arch = "x86_64") && incompatible_native(&lib.name) {
             continue;
         }
 
@@ -619,7 +631,7 @@ pub fn resolve_windows_libraries(
             .as_ref()
             .map(|e| e.exclude.clone())
             .unwrap_or_default();
-        let has_extract = lib.extract.is_some();
+        let has_extract = lib.extract.is_some() && lib.natives.is_none();
 
         // 1. Artifact principal (incluye LWJGL 3.3+ `-natives-windows` en versiones 1.19+)
         if let Some(artifact) = lib.downloads.as_ref().and_then(|d| d.artifact.as_ref()) {
@@ -629,7 +641,7 @@ pub fn resolve_windows_libraries(
                 .or_else(|| maven_coords_to_rel_path(&lib.name));
 
             if let Some(rel) = rel_path {
-                if !(cfg!(target_arch = "x86_64") && is_non_x64_windows_native_name(&rel)) {
+                if !(cfg!(target_arch = "x86_64") && incompatible_native(&rel)) {
                     let full_path = libraries_dir.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
                     if seen_paths.insert(full_path.clone()) {
                         let clean_url = artifact.url.trim();
@@ -678,7 +690,7 @@ pub fn resolve_windows_libraries(
             lib.natives.as_ref(),
             lib.downloads.as_ref().and_then(|d| d.classifiers.as_ref()),
         ) {
-            if let Some(raw_key) = natives_map.get("windows") {
+            if let Some(raw_key) = natives_map.get(std::env::consts::OS) {
                 let arch_num = if cfg!(target_arch = "x86_64") {
                     "64"
                 } else {
@@ -779,7 +791,7 @@ mod tests {
     }
 
     #[test]
-    fn resolves_windows_x64_libraries_and_skips_arm64_and_x86_natives() {
+    fn resolves_host_x64_libraries_and_skips_arm64_and_x86_natives() {
         let json = r#"{
             "id": "1.21.1",
             "mainClass": "net.minecraft.client.main.Main",
@@ -810,13 +822,34 @@ mod tests {
                 }
             ]
         }"#;
-        let meta: VersionMetadata = serde_json::from_str(json).unwrap();
-        let libs = resolve_windows_libraries(Path::new("C:/NebulaSandbox"), &meta);
+        let json = json.replace("windows", std::env::consts::OS);
+        let meta: VersionMetadata = serde_json::from_str(&json).unwrap();
+        let libs = resolve_libraries(Path::new("C:/NebulaSandbox"), &meta);
         let names: Vec<&str> = libs.iter().map(|l| l.name.as_str()).collect();
         assert_eq!(
             names,
-            vec!["org.lwjgl:lwjgl:3.3.3", "org.lwjgl:lwjgl:3.3.3:natives-windows"]
+            vec!["org.lwjgl:lwjgl:3.3.3", &format!("org.lwjgl:lwjgl:3.3.3:natives-{}", std::env::consts::OS)]
         );
+    }
+
+    #[test]
+    fn legacy_classifier_matches_host_and_is_extracted_separately() {
+        let meta: VersionMetadata = serde_json::from_value(serde_json::json!({
+            "id":"1.12.2", "mainClass":"Main",
+            "libraries":[{
+                "name":"org.lwjgl:lwjgl-platform:2.9.4",
+                "natives":{"linux":"natives-linux-${arch}","windows":"natives-windows"},
+                "downloads":{"classifiers":{
+                    "natives-linux-64":{"url":"https://example.com/l","path":"linux.jar"},
+                    "natives-windows":{"url":"https://example.com/w","path":"windows.jar"}
+                }}
+            }]
+        })).unwrap();
+        let libs = resolve_libraries(Path::new("mc"), &meta);
+        assert_eq!(libs.len(), 1);
+        assert!(libs[0].jar_path.ends_with(format!("{}.jar", std::env::consts::OS)));
+        assert!(libs[0].extract_natives && !libs[0].add_to_classpath);
+        assert!(incompatible_native(if cfg!(windows) {"natives-linux"} else {"natives-windows"}));
     }
 
     #[test]
@@ -887,7 +920,7 @@ mod tests {
             merged.meta.main_class,
             "net.fabricmc.loader.impl.launch.knot.KnotClient"
         );
-        let libs = resolve_windows_libraries(Path::new("C:/NebulaSandbox"), &merged.meta);
+        let libs = resolve_libraries(Path::new("C:/NebulaSandbox"), &merged.meta);
         let names: Vec<&str> = libs.iter().map(|l| l.name.as_str()).collect();
         assert_eq!(
             names,

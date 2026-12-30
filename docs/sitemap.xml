@@ -30,4 +30,8 @@
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
+  <url>
+    <loc>https://nebuladevstudios.com/guide.html</loc>
+    <changefreq>monthly</changefreq>
+  </url>
 </urlset>

@@ -1,9 +1,12 @@
+#[cfg(windows)]
 use crate::core::http::build_http_client;
 use crate::core::validate_instance_folder;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
 use std::process::Stdio;
+#[cfg(windows)]
 use tokio::process::Command;
 
 #[cfg(windows)]
@@ -131,7 +134,7 @@ pub fn set_windows_gpu_preference(exe_path: &Path, high_perf: bool) -> Result<Op
 
 #[cfg(not(windows))]
 pub fn set_windows_gpu_preference(_exe_path: &Path, _high_perf: bool) -> Result<Option<String>, String> {
-    Ok(None)
+    Err("Esta opción solo está disponible en Windows.".into())
 }
 
 #[cfg(windows)]
@@ -389,6 +392,12 @@ pub fn select_mesa3d_asset_url(release_json: &str) -> Result<(String, String, u6
     ))
 }
 
+#[cfg(not(windows))]
+pub async fn download_and_install_mesa3d(_: &Path) -> Result<Mesa3dStatus, String> {
+    Err("En Linux, instala el controlador de tu distribución.".to_string())
+}
+
+#[cfg(windows)]
 pub async fn download_and_install_mesa3d(data_dir: &Path) -> Result<Mesa3dStatus, String> {
     let client = build_http_client()?;
     let resp = client

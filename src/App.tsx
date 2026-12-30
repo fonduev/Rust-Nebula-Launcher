@@ -1,3 +1,4 @@
+import { ResizeEdges } from "./components/layout/ResizeEdges";
 import { EmptyState, notify, useEscape } from "./components/ui/Feedback";
 import { Server } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -61,6 +62,8 @@ import { SettingsView } from "./features/settings/SettingsView";
 const INITIAL_BOOTSTRAP: AppBootstrap = {
   appVersion: "0.1.0",
   buildMode: "development",
+  platform: "",
+  nativeUpdates: false,
   activeTheme: "galaxy",
   offlineDevUnlocked: true,
   sandboxMcDir: "",
@@ -333,10 +336,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!bootstrap.config.autoUpdate) return;
+    if (!bootstrap.nativeUpdates || !bootstrap.config.autoUpdate) return;
     void handleCheckUpdates(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bootstrap.config.autoUpdate]);
+  }, [bootstrap.nativeUpdates, bootstrap.config.autoUpdate]);
 
   useEffect(() => {
     return () => {
@@ -733,6 +736,7 @@ export function App() {
             }}
           />
         </div>
+        {bootstrap.platform === "linux" && <ResizeEdges />}
         {closePromptModal}
         {introActive && (
           <SplashIntro reducedMotion={introReducedMotion} onDone={handleIntroDone} />
@@ -985,6 +989,7 @@ export function App() {
           }}
         />
       )}
+      {bootstrap.platform === "linux" && <ResizeEdges />}
       {closePromptModal}
     </div>
     {introActive && (

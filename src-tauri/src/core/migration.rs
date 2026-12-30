@@ -101,6 +101,11 @@ fn now_ms() -> u64 {
 }
 
 pub fn resolve_electron_data_dir() -> PathBuf {
+    #[cfg(target_os = "linux")]
+    if let Some(config) = dirs::config_dir() {
+        return config.join("astral-nebula-launcher");
+    }
+    #[cfg(windows)]
     if let Ok(appdata) = std::env::var("APPDATA") {
         return PathBuf::from(appdata).join("astral-nebula-launcher");
     }

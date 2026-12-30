@@ -145,7 +145,7 @@ pub fn validate_offline_policy(
 ) -> Result<(), String> {
     if !has_verified_minecraft_ownership && is_release_build {
         return Err(
-            "El modo offline está bloqueado en compilaciones release hasta verificar una cuenta Microsoft que posea Minecraft."
+            "Para jugar sin conexión, verifica primero tu licencia de Minecraft con Microsoft."
                 .to_string(),
         );
     }
@@ -168,7 +168,7 @@ pub fn ensure_nebula_launch_allowed_with_ownership(
     let is_release_build = !cfg!(debug_assertions);
     if !has_verified_minecraft_ownership && is_release_build {
         return Err(
-            "Para lanzar Minecraft en compilaciones release necesitas una cuenta Microsoft verificada con licencia de Minecraft. Nebula Account es un perfil complementario opcional."
+            "Para jugar necesitas una cuenta Microsoft verificada con licencia de Minecraft. Nebula Account es un perfil complementario opcional."
                 .to_string(),
         );
     }
@@ -307,11 +307,12 @@ pub fn build_game_command_args(
     height: Option<u32>,
     connect_server: Option<&(String, u16)>,
 ) -> Vec<String> {
+    let separator = if cfg!(windows) { ";" } else { ":" };
     let cp_joined = classpath
         .iter()
         .map(|p| p.to_string_lossy().to_string())
         .collect::<Vec<_>>()
-        .join(";");
+        .join(separator);
 
     let mut features = HashMap::new();
     let has_res = width.is_some() && height.is_some();
@@ -356,7 +357,7 @@ pub fn build_game_command_args(
         env!("CARGO_PKG_VERSION").to_string(),
     );
     vars.insert("classpath".to_string(), cp_joined);
-    vars.insert("classpath_separator".to_string(), ";".to_string());
+    vars.insert("classpath_separator".to_string(), separator.to_string());
     vars.insert(
         "library_directory".to_string(),
         mc_dir.join("libraries").to_string_lossy().to_string(),
@@ -689,6 +690,9 @@ pub async fn launch_game_flow(
 
     let java_console_path = if let Some(custom) = custom_java {
         let p = PathBuf::from(custom.trim());
+        #[cfg(not(windows))]
+        let console_candidate = p;
+        #[cfg(windows)]
         let console_candidate = if p
             .file_name()
             .and_then(|n| n.to_str())
@@ -738,7 +742,7 @@ pub async fn launch_game_flow(
         report
             .selected
             .map(|r| r.console_path)
-            .ok_or_else(|| "No se encontró binario java.exe compatible.".to_string())?
+            .ok_or_else(|| "No se encontró una versión compatible de Java.".to_string())?
     };
 
     let mut extra_jvm_flags = launcher_cfg.jvm_flags.clone();
@@ -837,6 +841,7 @@ pub async fn launch_game_flow(
     );
 
     // Preferencia GPU de alto rendimiento (HKCU DirectX\UserGpuPreferences) si está activada
+    #[cfg(windows)]
     if launcher_cfg.gpu_high_perf {
         let java_p = Path::new(&java_console_path);
         match crate::core::gpu_perf::set_windows_gpu_preference(java_p, true) {
@@ -852,6 +857,7 @@ pub async fn launch_game_flow(
     }
 
     // Modo compatibilidad Mesa3D (solo si el usuario lo activó y descargó previamente)
+    #[cfg(windows)]
     if launcher_cfg.gpu_compat_mode {
         let mesa = crate::core::gpu_perf::get_mesa3d_status(&data_dir);
         if let Some(ref ogl_path) = mesa.opengl32_path {
@@ -885,6 +891,7 @@ pub async fn launch_game_flow(
         .stderr(Stdio::piped())
         .stdin(Stdio::null());
 
+    #[cfg(windows)]
     if launcher_cfg.gpu_compat_mode {
         let mesa = crate::core::gpu_perf::get_mesa3d_status(&data_dir);
         if let Some(ref ogl_path) = mesa.opengl32_path {
@@ -1404,7 +1411,7 @@ mod tests {
             Path::new("C:/mc"),
             Path::new("C:/inst"),
             Path::new("C:/nat"),
-            &[],
+            &[PathBuf::from("a.jar"), PathBuf::from("b.jar")],
             None,
             "17",
             &auth,
@@ -1414,6 +1421,8 @@ mod tests {
             None,
             Some(&target),
         );
+        let cp = if cfg!(windows) { "a.jar;b.jar" } else { "a.jar:b.jar" };
+        assert!(modern_args.iter().any(|arg| arg == cp));
         let qpm_idx = modern_args.iter().position(|a| a == "--quickPlayMultiplayer").unwrap();
         assert_eq!(modern_args[qpm_idx + 1], "mc.hypixel.net");
         assert!(!modern_args.contains(&"--server".to_string()));

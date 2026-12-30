@@ -1,6 +1,6 @@
 use crate::core::http::{build_http_client, download_verified_file};
 use crate::core::manifest::{
-    ensure_version_chain_merged, resolve_windows_libraries, VersionMetadata,
+    ensure_version_chain_merged, resolve_libraries, VersionMetadata,
 };
 use crate::core::zip_extract::extract_zip_natives;
 use futures_util::stream::{self, StreamExt};
@@ -315,8 +315,8 @@ pub async fn prepare_version_files(
         None
     };
 
-    // 3. Librerías Windows x64 + extracción de nativos heredados si existen
-    let resolved_libs = resolve_windows_libraries(mc_dir, &meta);
+    // 3. Librerías del sistema + extracción de nativos heredados si existen
+    let resolved_libs = resolve_libraries(mc_dir, &meta);
     let lib_items: Vec<DownloadItem> = resolved_libs
         .iter()
         .filter_map(|lib| {

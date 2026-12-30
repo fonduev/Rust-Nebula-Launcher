@@ -23,6 +23,8 @@ pub mod social;
 pub mod stats;
 pub mod supabase;
 pub mod updater;
+#[cfg(target_os = "linux")]
+mod linux_vault;
 pub mod vault;
 pub mod version_panoramas;
 pub mod worlds;
@@ -44,6 +46,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[cfg(windows)]
 pub const DEFAULT_SANDBOX_MC_DIR: &str = "C:/Users/renee/Documents/Web/Nebula-Minecraft-Sandbox";
 
 pub const GALAXY_WALLPAPERS: &[&str] = &[
@@ -81,6 +84,8 @@ pub struct SandboxInstance {
 pub struct AppBootstrap {
     pub app_version: String,
     pub build_mode: String,
+    pub platform: String,
+    pub native_updates: bool,
     pub active_theme: String,
     pub offline_dev_unlocked: bool,
     pub sandbox_mc_dir: String,
@@ -120,7 +125,14 @@ pub fn resolve_sandbox_mc_dir() -> PathBuf {
             return PathBuf::from(trimmed);
         }
     }
-    PathBuf::from(DEFAULT_SANDBOX_MC_DIR)
+    #[cfg(windows)]
+    return PathBuf::from(DEFAULT_SANDBOX_MC_DIR);
+
+    #[cfg(target_os = "linux")]
+    dirs::data_local_dir()
+        .expect("No se pudo localizar el directorio de datos de usuario")
+        .join("nebula-launcher")
+        .join("Nebula-Minecraft-Sandbox")
 }
 
 pub fn resolve_launcher_data_dir(mc_dir: &Path) -> PathBuf {
@@ -600,6 +612,8 @@ pub fn build_bootstrap(discord_rpc: DiscordRpcStatus) -> AppBootstrap {
 
     AppBootstrap {
         app_version: env!("CARGO_PKG_VERSION").to_string(),
+        platform: std::env::consts::OS.to_string(),
+        native_updates: cfg!(windows) || std::env::var_os("APPIMAGE").is_some(),
         build_mode: if cfg!(debug_assertions) {
             "development".to_string()
         } else {
@@ -638,7 +652,7 @@ mod tests {
 
     #[test]
     fn sandbox_path_never_uses_roaming_dot_minecraft() {
-        let dir = PathBuf::from(DEFAULT_SANDBOX_MC_DIR);
+        let dir = resolve_sandbox_mc_dir();
         let normalized = dir.to_string_lossy().to_lowercase();
         assert!(!normalized.contains("appdata\\roaming\\.minecraft"));
         assert!(!normalized.contains("appdata/roaming/.minecraft"));

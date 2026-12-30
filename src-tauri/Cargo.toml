@@ -29,12 +29,23 @@ base64 = "0.22"
 url = "2"
 uuid = { version = "1", features = ["v3", "v4"] }
 flate2 = "1"
-winreg = "0.56"
 sysinfo = { version = "0.33.1", default-features = false, features = ["system"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "zip"] }
 tauri-plugin-process = "2"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dirs = "7"
+keyring = { version = "3.6.3", default-features = false, features = ["sync-secret-service", "crypto-openssl"] }
+tar = { version = "0.4", default-features = false }
+regex = "1"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tempfile = "3"
 
 [profile.release]
 panic = "abort"

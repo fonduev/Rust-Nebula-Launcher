@@ -15,6 +15,34 @@
 
   var I18N = {
     es: {
+      "guide.p4": "Comprueba primero la versión de Java de la instancia. Si el fallo apareció al instalar un mod, muévelo a cuarentena y prueba de nuevo. Cambia una sola cosa por intento. Para pedir ayuda, indica las versiones del juego, de Java y del cargador. Omite correos, rutas personales y tokens.",
+      "guide.h5": "04 · Si el juego se cierra",
+      "guide.p3": "Cierra el juego y selecciona la instancia correcta en Inicio. En Mundos, respalda el mundo y guarda otra copia del ZIP fuera de la carpeta de la instancia. Abre el ZIP y comprueba que contiene level.dat y los datos del mundo. Para probar una versión nueva, utiliza una copia en otra instancia.",
+      "guide.h4": "03 · Haz una copia antes de actualizar",
+      "guide.p2": "En Explorar, abre Mods. Comprueba la instancia de destino, la versión del juego y el cargador antes de elegir un archivo. Un mod para Forge no siempre funciona en Fabric aunque coincida el número de Minecraft. Si el autor exige una biblioteca adicional, revisa también su versión.",
+      "guide.h3": "02 · Comprueba el destino antes de instalar",
+      "guide.p1": "Pregunta qué versión de Minecraft y qué cargador de mods usa el servidor. En Instancias, pulsa Nueva instancia, elige esa combinación y ponle un nombre reconocible, por ejemplo «Amigos · Fabric 1.21.1». Si juegas sin mods en tu mundo personal, crea otra instancia con Vanilla.",
+      "guide.h2": "01 · Empieza por la versión del servidor",
+      "guide.lead": "Cómo separar una partida de supervivencia de la que usas con amigos y probar cambios sin arriesgar el mundo original.",
+      "guide.h1": "Dos partidas, dos configuraciones",
+      "desc.guide": "Crea instancias separadas, elige mods compatibles y protege tus mundos antes de actualizar en Nebula Launcher.",
+      "title.guide": "Cómo organizar instancias y respaldar mundos · Nebula Launcher",
+      "guide.more": "Aprende a organizar tus instancias →",
+      "guide.link": "Guía de instancias",
+      "dl.c2.p.linux": "En la carpeta de descargas, ejecuta este comando. Compara el resultado con la línea de tu archivo en <code>SHA256SUMS.txt</code>. Si difiere, descártalo.",
+      "dl.c1.li2.linux": "WebKitGTK 4.1 para Debian. AppImage puede requerir FUSE 2.",
+      "dl.c1.li1.linux": "Linux x86_64 con escritorio X11 o Wayland.",
+      "dl.t4.d.linux": "Elimina el archivo AppImage o desinstala el paquete .deb con tu gestor de aplicaciones.",
+      "dl.t4.t.linux": "Desinstalación",
+      "dl.t3.d.linux": "Necesitas Secret Service desbloqueado para guardar la sesión.",
+      "dl.t3.t.linux": "Sesión privada",
+      "dl.chmod": "Después de verificar el archivo, dale permiso de ejecución y ábrelo.",
+      "dl.btn.deb": "Paquete Debian (.deb)",
+      "dl.btn.image": "Descargar AppImage",
+      "dl.box.desc.linux": "Al instalar aceptas los <a href=\"terms.html\">Términos y EULA</a> y la <a href=\"privacy.html\">Política de privacidad</a>.",
+      "dl.box.title.linux": "Nebula Launcher para Linux x86_64",
+      "dl.fallback.note": "Consulta en GitHub qué instaladores están disponibles.",
+      "dl.platforms": "Sistema operativo",
       "skip": "Saltar al contenido",
       "nav.home": "Inicio",
       "nav.features": "Funciones",
@@ -31,31 +59,31 @@
       "footer.col_legal": "Legal y soporte",
       "footer.source": "Código fuente",
       "footer.issues": "GitHub Issues",
-      "footer.bottom_left": "© 2026 Nebula Launcher · nebuladevstudios.com",
+      "footer.bottom_left": "© 2026 Nebula Studios · Mantenimiento a cargo de fonduev",
       "footer.bottom_right": "GitHub Releases · Sin telemetría ni anuncios",
 
-      "title.index": "Nebula Launcher — Launcher de Minecraft nativo en Rust",
-      "desc.index": "Launcher independiente de Minecraft construido en Rust y Tauri 2: arranque rápido, menor uso de RAM, instancias aisladas y autenticación Microsoft OAuth 2.0 + PKCE con DPAPI.",
+      "title.index": "Nebula Launcher · Instancias y mods para Minecraft Java",
+      "desc.index": "Organiza versiones, mods, mundos y capturas de Minecraft Java Edition con Nebula Launcher, un proyecto independiente de código abierto.",
       "title.features": "Funciones — Nebula Launcher",
       "desc.features": "Instancias aisladas para 6 loaders, explorador Modrinth, Armario 3D, editor 2D, servidores NBT, analizador de crashes y Java Adoptium Temurin.",
-      "title.download": "Descargar — Nebula Launcher para Windows",
-      "desc.download": "Descarga directa de Nebula Launcher para Windows 10/11 64-bit desde GitHub Releases con verificación SHA-256.",
+      "title.download": "Descargar Nebula Launcher",
+      "desc.download": "Consulta los instaladores disponibles en GitHub Releases y comprueba su integridad antes de instalar Nebula Launcher.",
       "title.faq": "Preguntas frecuentes — Nebula Launcher",
       "desc.faq": "Respuestas sobre licencia de Minecraft, seguridad OAuth 2.0 + PKCE, aislamiento de .minecraft, actualizaciones y soporte.",
       "title.terms": "Términos de Servicio y EULA — Nebula Launcher",
       "desc.terms": "Términos de Servicio de Nebula Launcher, EULA de Minecraft y aviso de marca de Mojang y Microsoft.",
       "title.privacy": "Política de Privacidad — Nebula Launcher",
-      "desc.privacy": "Privacidad en Nebula Launcher: DPAPI local, cuenta Nebula opcional en Supabase, cero telemetría, cero anuncios y cero rastreadores.",
+      "desc.privacy": "Cómo maneja Nebula tus sesiones, perfiles, archivos de juego y preferencias del sitio web.",
 
       /* index.html */
-      "idx.hero.pill": "Microsoft OAuth en revisión de Mojang",
-      "idx.hero.h1": "Un launcher independiente para Minecraft, escrito en Rust.",
-      "idx.hero.lead": "Arranque rápido, menor consumo de memoria y cada instancia aislada fuera de tu carpeta .minecraft. Sin anuncios, sin telemetría y con código abierto.",
-      "idx.hero.cta_dl": "Descargar para Windows",
+      "idx.hero.pill": "Proyecto independiente de código abierto",
+      "idx.hero.h1": "Tus mundos de Minecraft, cada uno con sus mods.",
+      "idx.hero.lead": "Mantén una partida de supervivencia y un servidor con amigos en versiones distintas. Nebula separa sus mods, ajustes y mundos sin tocar tu carpeta .minecraft.",
+      "idx.hero.cta_dl": "Ver descargas",
       "idx.hero.cta_gh": "Ver en GitHub",
-      "idx.hero.meta": "v0.1.3 · Windows 10/11 x64 · Open Source · SHA-256",
+      "idx.hero.meta": "Minecraft Java Edition · Código abierto · Sin telemetría",
       "idx.hero.img_alt": "Vista principal de Nebula Launcher con panorama de la instancia activa, visor 3D y accesos rápidos.",
-      "idx.hero.note": "<strong>Nota de licencia:</strong> para jugar Minecraft se requiere una cuenta oficial de Microsoft con licencia adquirida. El login OAuth 2.0 + PKCE ya está implementado y espera la aprobación de Mojang.",
+      "idx.hero.note": "<strong>El acceso a Minecraft sigue pendiente de aprobación.</strong> Puedes explorar Nebula. Para jugar se requiere una cuenta Microsoft con licencia verificada de Java Edition.",
 
       "idx.sc.label": "Interfaz real",
       "idx.sc.h2": "Diseñado para quitar fricción antes de jugar.",
@@ -95,15 +123,11 @@
 
       /* Bento */
       "idx.b.label": "Ingeniería",
-      "idx.b.h2": "Pensado como software de escritorio serio.",
-      "idx.b.p": "Un núcleo nativo en Rust + Tauri 2 para velocidad, aislamiento y verificación real en cada paso.",
+      "idx.b.h2": "Qué instala Nebula en tu equipo",
+      "idx.b.p": "El launcher, las instancias y las versiones de Java se gestionan por separado.",
 
-      "idx.b1.h3": "Motor nativo Rust + Tauri 2",
-      "idx.b1.p": "Sin Chromium ni Node.js empaquetado. Usa el WebView2 de Windows para reducir peso y consumo en reposo.",
-      "idx.b1.lbl1": "Launcher Electron típico",
-      "idx.b1.val1": "~95–140 MiB",
-      "idx.b1.lbl2": "NebulaSetup.exe (v0.1.3)",
-      "idx.b1.val2": "2.46 MiB",
+      "idx.b1.h3": "Un instalador para el launcher",
+      "idx.b1.p": "Nebula se desarrolla en Rust y Tauri. Usa el motor web del sistema. El tamaño del instalador no incluye el juego, Java ni los mods que elijas después.",
 
       "idx.b2.h3": "Aislamiento total de .minecraft",
       "idx.b2.p": "Seis loaders coexistiendo sin sobrescribir configuraciones ni mezclar librerías.",
@@ -137,18 +161,18 @@
       "idx.oa.s2.p": "Se abre <code>login.microsoftonline.com</code> en tu navegador habitual; nunca en una WebView embebida.",
       "idx.oa.s3.h3": "Callback en localhost",
       "idx.oa.s3.p": "Un servidor loopback temporal (IPv4/IPv6) recibe el código y valida <code>state</code> antes de cerrarse.",
-      "idx.oa.s4.h3": "Windows DPAPI local",
-      "idx.oa.s4.p": "Los tokens se cifran con <code>CryptProtectData</code> en <code>vault/*.dpapi</code> dentro de tu equipo.",
+      "idx.oa.s4.h3": "Sesiones protegidas",
+      "idx.oa.s4.p": "Windows usa DPAPI. En Linux, el llavero del escritorio guarda la sesión solo si Secret Service está disponible.",
       "idx.oa.f1.t": "Cero contraseñas",
       "idx.oa.f1.d": "El launcher jamás solicita ni guarda tu contraseña de Microsoft.",
       "idx.oa.f2.t": "Cero terceros",
       "idx.oa.f2.d": "Los tokens solo viajan directo entre tu PC y Microsoft/Mojang.",
       "idx.oa.f3.t": "Nebula Account opcional",
-      "idx.oa.f3.d": "Solo perfil, amigos y chat en la nube; no sustituye tu licencia.",
+      "idx.oa.f3.d": "Solo perfil, amigos y chat en la nube. La licencia se comprueba con Microsoft.",
 
-      "idx.cta.h2": "Listo para probar v0.1.3 en Windows.",
-      "idx.cta.p": "Descarga oficial con NebulaSetup.exe desde GitHub Releases, firma Ed25519 y suma SHA-256 verificable.",
-      "idx.cta.btn1": "Descargar para Windows",
+      "idx.cta.h2": "Elige cómo instalar Nebula.",
+      "idx.cta.p": "Comprueba el tamaño, la fecha y la suma SHA-256 de cada versión publicada.",
+      "idx.cta.btn1": "Ver descargas",
       "idx.cta.btn2": "Ver funciones",
 
       /* features.html */
@@ -203,11 +227,11 @@
 
       /* download.html */
       "dl.hero.label": "Descargas",
-      "dl.hero.h1": "Descargar para Windows",
-      "dl.hero.p": "Datos consultados en vivo desde GitHub Releases. Distribución directa sin instaladores de terceros.",
+      "dl.hero.h1": "Descargar Nebula Launcher",
+      "dl.hero.p": "Elige un paquete de la última versión publicada en GitHub. Comprueba la suma SHA-256 antes de abrirlo.",
       "dl.status.loading": "Consultando GitHub Releases…",
-      "dl.status.live": "Release pública disponible",
-      "dl.status.fallback": "Ver releases en GitHub",
+      "dl.status.live": "Versión publicada",
+      "dl.status.fallback": "No pudimos consultar la última versión",
       "dl.box.title": "Nebula Launcher (Windows x64)",
       "dl.box.desc": "Windows 10 y Windows 11 de 64 bits. Al instalar aceptas nuestros <a href=\"terms.html\">Términos y EULA</a> y la <a href=\"privacy.html\">Política de Privacidad</a>.",
       "dl.meta.ver": "Versión",
@@ -232,7 +256,7 @@
       "dl.c1.li3": "4 GB de RAM mínimo (8 GB+ recomendados con mods).",
       "dl.c1.li4": "Cuenta oficial de Microsoft con Minecraft adquirido.",
       "dl.c2.h3": "Verificar integridad (SHA-256)",
-      "dl.c2.p": "Descarga <code>SHA256SUMS.txt</code> junto con el instalador y ejecuta en PowerShell:",
+      "dl.c2.p": "Abre PowerShell en la carpeta de descargas y ejecuta el comando. Compara el resultado con la línea del archivo en <code>SHA256SUMS.txt</code>. Si difiere, descártalo.",
       "dl.note": "<strong>Windows SmartScreen y firma de código:</strong> al ser un proyecto independiente en fase inicial, el instalador puede mostrar un aviso mientras completamos la firma gratuita proporcionada por <a href=\"https://signpath.io/\" target=\"_blank\" rel=\"noopener\">SignPath.io</a> con certificado de <a href=\"https://signpath.org/\" target=\"_blank\" rel=\"noopener\">SignPath Foundation</a> (<em>&ldquo;Free code signing provided by SignPath.io, certificate by SignPath Foundation — application in progress&rdquo;</em>). Consulta nuestra <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher#code-signing-policy\" target=\"_blank\" rel=\"noopener\">Code Signing Policy</a> o audita el código y la compilación de GitHub Actions antes de ejecutarlo.",
 
       /* faq.html */
@@ -242,17 +266,17 @@
       "faq.q1": "¿Necesito tener Minecraft comprado?",
       "faq.a1": "Sí, siempre. Jugar a Minecraft requiere una cuenta oficial de Microsoft con Minecraft Java Edition adquirido y cumplir el <a href=\"https://www.minecraft.net/es-es/eula\" target=\"_blank\" rel=\"noopener\">EULA de Minecraft</a>. Las compilaciones oficiales exigen licencia verificada.",
       "faq.q2": "¿Es seguro iniciar sesión con Microsoft?",
-      "faq.a2": "Sí. Usa OAuth 2.0 + PKCE en tu navegador del sistema (sin WebViews embebidas), no maneja ni almacena contraseñas, recibe el código en un servidor temporal de <code>localhost</code> y cifra los tokens localmente con Windows DPAPI (<code>vault/*.dpapi</code>). Ningún token de Microsoft se envía a terceros.",
+      "faq.a2": "El inicio de sesión usa OAuth 2.0 con PKCE en tu navegador. Nebula no pide tu contraseña de Microsoft. Windows protege las sesiones con DPAPI. Linux usa exclusivamente Secret Service. Si no está disponible, la sesión no se guarda.",
       "faq.q3": "¿Por qué el login de Microsoft aparece pendiente de aprobación?",
-      "faq.a3": "El flujo OAuth 2.0 + PKCE, Xbox Live y XSTS ya está implementado y probado. El paso final en Minecraft Services está pendiente de aprobación oficial del registro de aplicación por parte de Mojang.",
+      "faq.a3": "El registro de la aplicación necesita autorización para acceder a los servicios de Minecraft Java. Mientras siga pendiente, no podemos garantizar el acceso al juego. Crear una cuenta Nebula no desbloquea Minecraft.",
       "faq.q4": "¿Toca mi carpeta .minecraft?",
       "faq.a4": "No. Todas las instancias, mods, mundos y capturas viven en una carpeta aislada independiente; tu <code>%APPDATA%/.minecraft</code> original permanece intacta.",
       "faq.q5": "¿Qué es Nebula Account?",
       "faq.a5": "Un perfil complementario opcional en Supabase para personalización, amigos y chat en tiempo real. No sustituye tu cuenta Microsoft ni se usa para autenticar Minecraft.",
       "faq.q6": "¿Cómo se actualiza?",
-      "faq.a6": "Consulta la API pública de GitHub Releases para avisarte de versiones nuevas. Nunca instala cambios silenciosos sin tu confirmación.",
+      "faq.a6": "Windows y AppImage permiten verificar e instalar actualizaciones firmadas desde Ajustes. Si usas un paquete Debian, instala la nueva versión con el gestor de paquetes.",
       "faq.q7": "¿Cómo lo desinstalo o reporto un error?",
-      "faq.a7": "Desinstala desde <strong>Configuración de Windows → Aplicaciones → Nebula Launcher</strong>. Para reportar errores abre un ticket en <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher/issues\" target=\"_blank\" rel=\"noopener\">GitHub Issues</a> sin incluir correos ni tokens.",
+      "faq.a7": "En Windows, abre Configuración → Aplicaciones y desinstala Nebula Launcher. En Linux elimina el AppImage o desinstala el paquete con tu gestor. Antes de borrar tus datos, respalda tus mundos. Informa de fallos en <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher/issues\">GitHub Issues</a> sin incluir datos privados.",
 
       /* terms.html */
       "terms.hero.label": "Legal",
@@ -269,7 +293,7 @@
       "terms.s1.p1": "Ejecutar Minecraft mediante Nebula Launcher requiere una licencia oficial de Minecraft Java Edition y el cumplimiento del <a href=\"https://www.minecraft.net/es-es/eula\" target=\"_blank\" rel=\"noopener\">Acuerdo de Licencia de Usuario Final (EULA)</a> de Mojang Studios.",
       "terms.s1.p2": "Nebula Launcher no redistribuye archivos propietarios del juego: cuando cuentas con licencia verificada, los descarga directo desde los servidores oficiales de Mojang y Microsoft.",
       "terms.s2.h2": "2. Cuenta Microsoft y Nebula Account",
-      "terms.s2.li1": "<strong>Cuenta Microsoft (requerida para jugar):</strong> autenticada vía OAuth 2.0 + PKCE en tu navegador con tokens cifrados localmente mediante Windows DPAPI.",
+      "terms.s2.li1": "<strong>Cuenta Microsoft (necesaria para jugar).</strong> El inicio de sesión usa OAuth 2.0 y PKCE en el navegador. Windows protege la sesión con DPAPI y Linux usa únicamente Secret Service.",
       "terms.s2.li2": "<strong>Nebula Account (opcional):</strong> perfil complementario en Supabase para amigos, chat y personalización. No sustituye una licencia oficial de Minecraft.",
       "terms.s3.h2": "3. Uso aceptable",
       "terms.s3.p": "Al usar el software te comprometes a no:",
@@ -287,7 +311,7 @@
       "priv.hero.p": "Última actualización: 29 de diciembre de 2026.",
       "priv.toc.title": "Índice",
       "priv.toc.1": "Compromiso",
-      "priv.toc.2": "Datos locales y DPAPI",
+      "priv.toc.2": "Datos locales y sesiones",
       "priv.toc.3": "Nebula Account",
       "priv.toc.4": "APIs externas",
       "priv.toc.5": "Sitio web",
@@ -295,7 +319,7 @@
       "priv.callout": "<strong>Cero telemetría, cero anuncios, cero venta de datos.</strong> Nebula Launcher no recopila estadísticas de uso ni rastrea tu navegación.",
       "priv.s1.h2": "1. Autenticación Microsoft y datos locales",
       "priv.s1.p": "El login de Microsoft ocurre en tu navegador mediante OAuth 2.0 + PKCE. El launcher nunca ve tu contraseña ni envía tokens de Microsoft a terceros. Todo permanece en tu equipo:",
-      "priv.s1.li1": "<code>vault/*.dpapi</code>: tokens cifrados con Windows DPAPI (<code>CryptProtectData</code>).",
+      "priv.s1.li1": "Windows cifra los tokens de Microsoft y Nebula con DPAPI en <code>vault/*.dpapi</code>. Linux utiliza exclusivamente el llavero del escritorio (Secret Service). Si no está disponible, Nebula no guarda la sesión ni escribe tokens en archivos. Al quitar una cuenta desde Ajustes se solicita la eliminación de su sesión.",
       "priv.s1.li2": "<code>config.json</code>: ajustes locales (RAM, flags JVM, idioma y opción explícita de GPU).",
       "priv.s1.li3": "<code>accounts.json</code> y <code>stats.json</code>: metadatos no sensibles e historial local.",
       "priv.s2.h2": "2. Nebula Account opcional (Supabase)",
@@ -309,12 +333,40 @@
       "priv.s3.li3": "<strong>GitHub Releases / Adoptium:</strong> avisos de versión y descarga opcional de Java Temurin.",
       "priv.s3.li4": "<strong>bytebin.lucko.me y catbox.moe:</strong> solo si decides compartir un modpack o subir una captura.",
       "priv.s4.h2": "4. Almacenamiento en este sitio web",
-      "priv.s4.p": "Este sitio no utiliza cookies de rastreo, analítica ni scripts publicitarios. Solo guarda <code>nebula_lang</code> en <code>localStorage</code> para recordar ES o EN.",
+      "priv.s4.p": "Este sitio no carga anuncios ni analítica. Guarda <code>nebula_lang</code> en tu navegador para recordar el idioma. GitHub Pages sirve el sitio. La página de descargas consulta la API de GitHub para obtener la última versión. GitHub recibe la dirección IP y las cabeceras de estas solicitudes.",
       "priv.s5.h2": "5. Eliminación de datos y contacto",
       "priv.s5.p": "Puedes eliminar los archivos locales en cualquier momento o desinstalar la app. Para eliminar una cuenta Nebula opcional en Supabase, abre un issue en <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher/issues\" target=\"_blank\" rel=\"noopener\">GitHub Issues</a> (sin publicar contraseñas ni tokens)."
     },
 
     en: {
+      "guide.p4": "First check the Java version selected for that instance. If the problem started after installing a mod, move it to quarantine and try again. Change one thing at a time. For help, provide the game, Java and loader versions. Leave out email addresses, personal paths and tokens.",
+      "guide.h5": "04 · If the game closes",
+      "guide.p3": "Close the game and choose the right instance in Inicio. Open Mundos, back up the world and keep another copy of the ZIP outside the instance folder. Check the archive for level.dat and your world data. Test the new version with a copy in a separate instance.",
+      "guide.h4": "03 · Back up before upgrading",
+      "guide.p2": "Open Mods in Explorar. Check the destination, game version and loader before selecting a file. A Forge mod may not run on Fabric even with the same Minecraft version. If the author requires another library, check its version too.",
+      "guide.h3": "02 · Check the destination before installing",
+      "guide.p1": "Ask which Minecraft version and mod loader the server uses. Open Instancias, select Nueva instancia, choose that combination and use a recognizable name such as “Friends · Fabric 1.21.1”. Create a separate Vanilla instance for a personal world without mods.",
+      "guide.h2": "01 · Start with the server version",
+      "guide.lead": "Keep your survival world separate from the one you play with friends, then test changes without risking the original save.",
+      "guide.h1": "Two worlds, two setups",
+      "desc.guide": "Create separate instances, choose compatible mods and protect your saves before updating in Nebula Launcher.",
+      "title.guide": "Organize instances and back up worlds · Nebula Launcher",
+      "guide.more": "Learn how to organize your instances →",
+      "guide.link": "Instance guide",
+      "dl.c2.p.linux": "Run this command in your downloads folder. Compare the result with the matching filename in <code>SHA256SUMS.txt</code>. Discard the file if the values differ.",
+      "dl.c1.li2.linux": "WebKitGTK 4.1 for Debian. AppImage may require FUSE 2.",
+      "dl.c1.li1.linux": "Linux x86_64 with an X11 or Wayland desktop.",
+      "dl.t4.d.linux": "Delete the AppImage file or remove the .deb using your package manager.",
+      "dl.t4.t.linux": "Uninstalling",
+      "dl.t3.d.linux": "An unlocked Secret Service keyring is required to save your session.",
+      "dl.t3.t.linux": "Private session",
+      "dl.chmod": "After verifying the file, make it executable and open it.",
+      "dl.btn.deb": "Debian package (.deb)",
+      "dl.btn.image": "Download AppImage",
+      "dl.box.desc.linux": "Installing means agreeing to the <a href=\"terms.html\">Terms & EULA</a> and <a href=\"privacy.html\">Privacy Policy</a>.",
+      "dl.box.title.linux": "Nebula Launcher for Linux x86_64",
+      "dl.fallback.note": "Check GitHub for available installers.",
+      "dl.platforms": "Operating system",
       "skip": "Skip to content",
       "nav.home": "Home",
       "nav.features": "Features",
@@ -331,31 +383,31 @@
       "footer.col_legal": "Legal & Support",
       "footer.source": "Source Code",
       "footer.issues": "GitHub Issues",
-      "footer.bottom_left": "© 2026 Nebula Launcher · nebuladevstudios.com",
+      "footer.bottom_left": "© 2026 Nebula Studios · Maintained by fonduev",
       "footer.bottom_right": "GitHub Releases · Zero telemetry, zero ads",
 
-      "title.index": "Nebula Launcher — Native Rust Minecraft Launcher",
-      "desc.index": "Independent Minecraft launcher built in Rust and Tauri 2: fast startup, low RAM footprint, isolated instances, and Microsoft OAuth 2.0 + PKCE with DPAPI.",
+      "title.index": "Nebula Launcher · Instances and mods for Minecraft Java",
+      "desc.index": "Manage Minecraft Java Edition versions, mods, worlds and screenshots in Nebula Launcher, an independent open-source project.",
       "title.features": "Features — Nebula Launcher",
       "desc.features": "Isolated instances for 6 loaders, Modrinth browser, 3D Wardrobe, 2D editor, NBT servers, crash analyzer, and Adoptium Temurin Java.",
-      "title.download": "Download — Nebula Launcher for Windows",
-      "desc.download": "Direct download for Nebula Launcher on 64-bit Windows 10/11 from GitHub Releases with SHA-256 verification.",
+      "title.download": "Download Nebula Launcher",
+      "desc.download": "Find the installers available from GitHub Releases and verify their integrity before installing Nebula Launcher.",
       "title.faq": "FAQ — Nebula Launcher",
       "desc.faq": "Answers about Minecraft license requirements, OAuth 2.0 + PKCE security, .minecraft isolation, updates, and support.",
       "title.terms": "Terms of Service & EULA — Nebula Launcher",
       "desc.terms": "Nebula Launcher Terms of Service, Minecraft EULA reference, and Mojang/Microsoft trademark notice.",
       "title.privacy": "Privacy Policy — Nebula Launcher",
-      "desc.privacy": "Privacy at Nebula Launcher: local DPAPI, optional Supabase Nebula Account, zero telemetry, zero ads, and zero trackers.",
+      "desc.privacy": "How Nebula handles your sessions, profiles, game files and website preferences.",
 
       /* index.html */
-      "idx.hero.pill": "Microsoft OAuth pending Mojang review",
-      "idx.hero.h1": "An independent Minecraft launcher, written in Rust.",
-      "idx.hero.lead": "Fast startup, lower memory usage, and every instance isolated outside your .minecraft folder. No ads, no telemetry, and open source.",
-      "idx.hero.cta_dl": "Download for Windows",
+      "idx.hero.pill": "Independent open-source project",
+      "idx.hero.h1": "Your Minecraft worlds, each with its own mods.",
+      "idx.hero.lead": "Keep your survival world and your friends’ server on different versions. Nebula separates mods, settings and saves while leaving your .minecraft folder untouched.",
+      "idx.hero.cta_dl": "View downloads",
       "idx.hero.cta_gh": "View on GitHub",
-      "idx.hero.meta": "v0.1.3 · Windows 10/11 x64 · Open Source · SHA-256",
+      "idx.hero.meta": "Minecraft Java Edition · Open source · No telemetry",
       "idx.hero.img_alt": "Nebula Launcher main view showing the active version panorama, 3D skin viewer, and quick actions.",
-      "idx.hero.note": "<strong>License notice:</strong> playing Minecraft requires an official Microsoft account that owns Minecraft. OAuth 2.0 + PKCE is implemented and awaiting Mojang app review approval.",
+      "idx.hero.note": "<strong>Minecraft access is still pending approval.</strong> You can explore Nebula. Playing requires a Microsoft account with a verified Java Edition license.",
 
       "idx.sc.label": "Real interface",
       "idx.sc.h2": "Built to remove friction before you play.",
@@ -395,15 +447,11 @@
 
       /* Bento */
       "idx.b.label": "Engineering",
-      "idx.b.h2": "Built like serious desktop software.",
-      "idx.b.p": "A native Rust + Tauri 2 core for speed, isolation, and verified downloads at every step.",
+      "idx.b.h2": "What Nebula installs on your computer",
+      "idx.b.p": "The launcher, instances and Java runtimes are managed separately.",
 
-      "idx.b1.h3": "Native Rust + Tauri 2 engine",
-      "idx.b1.p": "No bundled Chromium or Node.js. Uses Windows WebView2 to keep binary size and idle RAM low.",
-      "idx.b1.lbl1": "Typical Electron launcher",
-      "idx.b1.val1": "~95–140 MiB",
-      "idx.b1.lbl2": "NebulaSetup.exe (v0.1.3)",
-      "idx.b1.val2": "2.46 MiB",
+      "idx.b1.h3": "An installer for the launcher",
+      "idx.b1.p": "Nebula is built with Rust and Tauri and uses your system web engine. Installer size excludes game files, Java and the mods you choose later.",
 
       "idx.b2.h3": "Total .minecraft isolation",
       "idx.b2.p": "Six loaders side by side without overwriting settings or mixing libraries.",
@@ -437,18 +485,18 @@
       "idx.oa.s2.p": "Opens <code>login.microsoftonline.com</code> in your default browser; never inside an embedded WebView.",
       "idx.oa.s3.h3": "Localhost callback",
       "idx.oa.s3.p": "A temporary dual-stack loopback server receives the code and validates <code>state</code> before closing.",
-      "idx.oa.s4.h3": "Local Windows DPAPI",
-      "idx.oa.s4.p": "Tokens are encrypted with <code>CryptProtectData</code> into <code>vault/*.dpapi</code> on your PC.",
+      "idx.oa.s4.h3": "Protected sessions",
+      "idx.oa.s4.p": "Windows uses DPAPI. On Linux, sessions are saved only when the desktop Secret Service is available.",
       "idx.oa.f1.t": "Zero passwords",
       "idx.oa.f1.d": "The launcher never prompts for or stores your Microsoft password.",
       "idx.oa.f2.t": "Zero third parties",
       "idx.oa.f2.d": "Tokens travel strictly between your PC and Microsoft/Mojang.",
       "idx.oa.f3.t": "Optional Nebula Account",
-      "idx.oa.f3.d": "Companion cloud profile for friends and chat; never replaces your license.",
+      "idx.oa.f3.d": "Profile, friends and chat in the cloud. Microsoft verifies your game license.",
 
-      "idx.cta.h2": "Ready to try v0.1.3 on Windows.",
-      "idx.cta.p": "Direct official download via NebulaSetup.exe from GitHub Releases with Ed25519 verification and SHA-256 checksum.",
-      "idx.cta.btn1": "Download for Windows",
+      "idx.cta.h2": "Choose how to install Nebula.",
+      "idx.cta.p": "Check the size, date and SHA-256 checksum of the published version.",
+      "idx.cta.btn1": "View downloads",
       "idx.cta.btn2": "See features",
 
       /* features.html */
@@ -503,11 +551,11 @@
 
       /* download.html */
       "dl.hero.label": "Downloads",
-      "dl.hero.h1": "Download for Windows",
-      "dl.hero.p": "Release metadata loaded live from GitHub Releases. Direct distribution without third-party installers.",
+      "dl.hero.h1": "Download Nebula Launcher",
+      "dl.hero.p": "Choose a package from the latest GitHub release. Check its SHA-256 checksum before opening it.",
       "dl.status.loading": "Checking GitHub Releases…",
-      "dl.status.live": "Public release available",
-      "dl.status.fallback": "View releases on GitHub",
+      "dl.status.live": "Published release",
+      "dl.status.fallback": "Could not load the latest release",
       "dl.box.title": "Nebula Launcher (Windows x64)",
       "dl.box.desc": "64-bit Windows 10 and Windows 11. Installing means agreeing to our <a href=\"terms.html\">Terms & EULA</a> and <a href=\"privacy.html\">Privacy Policy</a>.",
       "dl.meta.ver": "Version",
@@ -532,7 +580,7 @@
       "dl.c1.li3": "4 GB RAM minimum (8 GB+ recommended with mods).",
       "dl.c1.li4": "Official Microsoft account owning Minecraft.",
       "dl.c2.h3": "Verify integrity (SHA-256)",
-      "dl.c2.p": "Download <code>SHA256SUMS.txt</code> alongside the installer and run in PowerShell:",
+      "dl.c2.p": "Open PowerShell in the downloads folder and run the command. Compare the result to the matching file in <code>SHA256SUMS.txt</code>. Discard it if the values differ.",
       "dl.note": "<strong>Windows SmartScreen &amp; code signing:</strong> as an early independent project, the installer may show a SmartScreen warning until signing is active. Free code signing provided by <a href=\"https://signpath.io/\" target=\"_blank\" rel=\"noopener\">SignPath.io</a>, certificate by <a href=\"https://signpath.org/\" target=\"_blank\" rel=\"noopener\">SignPath Foundation</a> — application in progress. Read our <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher#code-signing-policy\" target=\"_blank\" rel=\"noopener\">Code Signing Policy</a> or audit the source code and GitHub Actions build before running it.",
 
       /* faq.html */
@@ -542,17 +590,17 @@
       "faq.q1": "Do I need to own Minecraft?",
       "faq.a1": "Yes, always. Playing Minecraft requires an official Microsoft account that owns Minecraft Java Edition and complies with the <a href=\"https://www.minecraft.net/en-us/eula\" target=\"_blank\" rel=\"noopener\">Minecraft EULA</a>. Production builds enforce verified ownership.",
       "faq.q2": "Is it safe to sign in with Microsoft?",
-      "faq.a2": "Yes. It uses OAuth 2.0 + PKCE in your system browser (no embedded WebViews), never sees or stores passwords, receives the authorization code on a temporary <code>localhost</code> listener, and encrypts tokens locally via Windows DPAPI (<code>vault/*.dpapi</code>). Zero Microsoft tokens leave your PC for third-party servers.",
+      "faq.a2": "Sign-in uses OAuth 2.0 with PKCE in your browser. Nebula never asks for your Microsoft password. Windows protects sessions with DPAPI. Linux uses Secret Service exclusively. If it is unavailable, the session is not saved.",
       "faq.q3": "Why is Microsoft sign-in pending approval?",
-      "faq.a3": "The OAuth 2.0 + PKCE, Xbox Live, and XSTS flow is implemented and verified. Final access to Minecraft Services awaits official app registration approval from Mojang.",
+      "faq.a3": "The app registration needs authorization to access Minecraft Java services. While approval is pending we cannot guarantee access to the game. Creating a Nebula account does not unlock Minecraft.",
       "faq.q4": "Does it touch my .minecraft folder?",
       "faq.a4": "No. Every instance, mod, world, and screenshot lives in an isolated directory; your original <code>%APPDATA%/.minecraft</code> remains untouched.",
       "faq.q5": "What is a Nebula Account?",
       "faq.a5": "An optional companion profile on Supabase for profile customization, friends, and real-time chat. It never replaces Microsoft sign-in or authenticates Minecraft.",
       "faq.q6": "How does it update?",
-      "faq.a6": "It checks the public GitHub Releases API to notify you when a newer release exists. It never installs silent updates without your confirmation.",
+      "faq.a6": "On Windows and AppImage, use Settings to check for and install signed updates. For Debian packages, install the newer version using your package manager.",
       "faq.q7": "How do I uninstall or report a bug?",
-      "faq.a7": "Uninstall via <strong>Windows Settings → Apps → Nebula Launcher</strong>. To report bugs, open an issue on <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher/issues\" target=\"_blank\" rel=\"noopener\">GitHub Issues</a> without sharing emails or tokens.",
+      "faq.a7": "On Windows, remove Nebula Launcher in Settings → Apps. On Linux, delete the AppImage or remove the package with your package manager. Back up your worlds before deleting data. Report bugs on <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher/issues\">GitHub Issues</a> without sharing private data.",
 
       /* terms.html */
       "terms.hero.label": "Legal",
@@ -569,7 +617,7 @@
       "terms.s1.p1": "Playing Minecraft through Nebula Launcher requires an official Minecraft Java Edition license and compliance with the <a href=\"https://www.minecraft.net/en-us/eula\" target=\"_blank\" rel=\"noopener\">Minecraft End User License Agreement (EULA)</a>.",
       "terms.s1.p2": "Nebula Launcher does not redistribute proprietary game files; when verified, it downloads them straight from official Mojang and Microsoft servers.",
       "terms.s2.h2": "2. Microsoft Account & Nebula Account",
-      "terms.s2.li1": "<strong>Microsoft Account (required to play):</strong> authenticated via browser OAuth 2.0 + PKCE with tokens encrypted locally in Windows DPAPI.",
+      "terms.s2.li1": "<strong>Microsoft account (required to play).</strong> Sign-in uses OAuth 2.0 and PKCE in the browser. Windows protects sessions with DPAPI and Linux uses only Secret Service.",
       "terms.s2.li2": "<strong>Nebula Account (optional):</strong> companion Supabase profile for friends, chat, and customization. Never replaces an official Minecraft license.",
       "terms.s3.h2": "3. Acceptable Use",
       "terms.s3.p": "By using the software, you agree not to:",
@@ -587,7 +635,7 @@
       "priv.hero.p": "Last updated: December 29, 2026.",
       "priv.toc.title": "Contents",
       "priv.toc.1": "Commitment",
-      "priv.toc.2": "Local data & DPAPI",
+      "priv.toc.2": "Local data and sessions",
       "priv.toc.3": "Nebula Account",
       "priv.toc.4": "External APIs",
       "priv.toc.5": "Website",
@@ -595,7 +643,7 @@
       "priv.callout": "<strong>Zero telemetry, zero ads, zero data selling.</strong> Nebula Launcher does not collect usage analytics or track your browsing.",
       "priv.s1.h2": "1. Microsoft Auth & Local Data",
       "priv.s1.p": "Microsoft login runs in your browser via OAuth 2.0 + PKCE. The launcher never sees your password or sends Microsoft tokens to third parties. Everything stays on your PC:",
-      "priv.s1.li1": "<code>vault/*.dpapi</code>: tokens encrypted with Windows DPAPI (<code>CryptProtectData</code>).",
+      "priv.s1.li1": "Windows encrypts Microsoft and Nebula tokens with DPAPI in <code>vault/*.dpapi</code>. Linux uses only the desktop keyring (Secret Service). If unavailable, Nebula does not save the session or write tokens to files. Removing an account in Settings requests removal of its saved session.",
       "priv.s1.li2": "<code>config.json</code>: local settings (RAM, JVM flags, language, explicit GPU toggle).",
       "priv.s1.li3": "<code>accounts.json</code> and <code>stats.json</code>: non-sensitive metadata and local history.",
       "priv.s2.h2": "2. Optional Nebula Account (Supabase)",
@@ -609,7 +657,7 @@
       "priv.s3.li3": "<strong>GitHub Releases / Adoptium:</strong> release notifications and optional Java Temurin downloads.",
       "priv.s3.li4": "<strong>bytebin.lucko.me & catbox.moe:</strong> only when you click share modpack or upload screenshot.",
       "priv.s4.h2": "4. Website Storage",
-      "priv.s4.p": "This website uses no tracking cookies, no analytics, and no advertising scripts. It only saves <code>nebula_lang</code> in <code>localStorage</code> to remember ES or EN.",
+      "priv.s4.p": "This site loads no ads or analytics. It saves <code>nebula_lang</code> in your browser to remember the language. GitHub Pages serves the site. The download page requests the latest release from the GitHub API. GitHub receives your IP address and request headers.",
       "priv.s5.h2": "5. Data Deletion & Contact",
       "priv.s5.p": "You can remove local files anytime or uninstall the app. To request deletion of an optional Supabase Nebula Account, open an issue on <a href=\"https://github.com/fonduev/Rust-Nebula-Launcher/issues\" target=\"_blank\" rel=\"noopener\">GitHub Issues</a> (never post passwords or tokens)."
     }
@@ -691,6 +739,14 @@
       drawer.classList.toggle("is-open", !open);
     });
 
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && drawer.classList.contains("is-open")) {
+        toggle.setAttribute("aria-expanded", "false");
+        drawer.classList.remove("is-open");
+        toggle.focus();
+      }
+    });
+
     drawer.querySelectorAll("a").forEach(function (link) {
       link.addEventListener("click", function () {
         toggle.setAttribute("aria-expanded", "false");
@@ -755,6 +811,7 @@
       els.forEach(function (el) { el.classList.add("is-visible"); });
       return;
     }
+    document.documentElement.classList.add("with-motion");
     var obs = new IntersectionObserver(
       function (entries) {
         entries.forEach(function (entry) {
@@ -787,108 +844,77 @@
     }
   }
 
+  var requestedPlatform = /linux/i.test(navigator.platform || navigator.userAgent)
+    && !/android/i.test(navigator.userAgent) ? "linux" : "windows";
+
   function renderDownloadRelease(data) {
     var box = document.getElementById("release-box");
     if (!box) return;
-    var elStatus = document.getElementById("dl-status");
-    var elVersion = document.getElementById("dl-version");
-    var elDate = document.getElementById("dl-date");
-    var elSize = document.getElementById("dl-size");
-    var elBtn = document.getElementById("dl-primary-btn");
-    var elSumBtn = document.getElementById("dl-checksum-btn");
-    var elFile = document.getElementById("dl-filename");
-    var elClassicWrap = document.getElementById("dl-classic-wrap");
-    var elClassicLink = document.getElementById("dl-classic-link");
-
-    if (!data || !data.tag_name) {
-      if (elStatus) {
-        elStatus.textContent = t("dl.status.fallback");
-        elStatus.className = "pill pill-warn";
-      }
-      if (elVersion) elVersion.textContent = "—";
-      if (elDate) elDate.textContent = "—";
-      if (elSize) elSize.textContent = "—";
-      if (elBtn) {
-        elBtn.href = GITHUB_RELEASES_URL;
-        elBtn.textContent = t("dl.btn.primary_fallback");
-      }
-      if (elSumBtn) elSumBtn.hidden = true;
-      if (elClassicWrap) elClassicWrap.hidden = true;
-      if (elFile) {
-        elFile.textContent = currentLang === "en"
-          ? "Open GitHub Releases to check available installers."
-          : "Abre GitHub Releases para consultar los instaladores disponibles.";
-      }
-      return;
+    var assets = data && data.tag_name && Array.isArray(data.assets) ? data.assets : [];
+    function asset(pattern) {
+      return assets.find(function (a) {
+        return a && pattern.test(a.name) && typeof a.browser_download_url === "string"
+          && a.browser_download_url.startsWith(GITHUB_RELEASES_URL + "/download/");
+      });
     }
 
-    var assets = Array.isArray(data.assets) ? data.assets : [];
-    var bootstrap = assets.find(function (a) {
-      return typeof a.name === "string" && a.name.toLowerCase() === "nebulasetup.exe";
+    var image = asset(/\.AppImage$/i);
+    var deb = asset(/\.deb$/i);
+    var bootstrap = asset(/^NebulaSetup\.exe$/i);
+    var nsis = asset(/-setup\.exe$/i);
+    var sums = asset(/^SHA256SUMS\.txt$/i);
+    var hasLinux = !!(image || deb);
+    var hasWindows = !!(bootstrap || nsis);
+    var linux = hasLinux && (requestedPlatform === "linux" || !hasWindows);
+    var platform = linux ? "linux" : "windows";
+    var primary = linux ? image || deb : bootstrap || nsis;
+    var secondary = linux ? image && deb : bootstrap && nsis;
+
+    document.getElementById("dl-platforms").hidden = !hasLinux || !hasWindows;
+    document.querySelectorAll("[data-platform]").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(button.dataset.platform === platform));
     });
-    var nsis = assets.find(function (a) {
-      return typeof a.name === "string" && a.name.toLowerCase().endsWith("-setup.exe");
-    }) || assets.find(function (a) {
-      return typeof a.name === "string" && a.name.toLowerCase().endsWith(".exe") && a.name.toLowerCase() !== "nebulasetup.exe";
+    document.querySelectorAll("[data-linux-key]").forEach(function (el) {
+      var key = linux ? el.dataset.linuxKey : el.dataset.i18n || el.dataset.i18nHtml;
+      if (el.hasAttribute("data-i18n-html")) el.innerHTML = t(key);
+      else el.textContent = t(key);
     });
-    var sums = assets.find(function (a) {
-      return typeof a.name === "string" && a.name.toUpperCase() === "SHA256SUMS.TXT";
-    });
-
-    if (elStatus) {
-      elStatus.textContent = t("dl.status.live");
-      elStatus.className = "pill pill-ok";
-    }
-    if (elVersion) elVersion.textContent = data.tag_name;
-    if (elDate) elDate.textContent = formatDateLocale(data.published_at);
-
-    if (bootstrap && bootstrap.browser_download_url) {
-      if (elSize) elSize.textContent = formatMiB(bootstrap.size);
-      if (elBtn) {
-        elBtn.href = bootstrap.browser_download_url;
-        elBtn.textContent = t("dl.btn.bootstrap");
-      }
-      if (elFile) {
-        elFile.textContent = bootstrap.name;
-      }
-      if (elClassicWrap) elClassicWrap.hidden = true;
-    } else if (nsis) {
-      if (elSize) elSize.textContent = formatMiB(nsis.size);
-      if (elBtn) {
-        elBtn.href = nsis.browser_download_url;
-        elBtn.textContent = (currentLang === "en" ? "Download " : "Descargar ") + data.tag_name + " (Windows)";
-      }
-      if (elFile) {
-        elFile.textContent = nsis.name;
-      }
-      if (elClassicWrap) elClassicWrap.hidden = true;
-    } else {
-      if (elSize) elSize.textContent = "GitHub";
-      if (elBtn) {
-        elBtn.href = data.html_url || GITHUB_RELEASES_URL;
-        elBtn.textContent = (currentLang === "en" ? "Open release " : "Abrir release ") + data.tag_name;
-      }
-      if (elFile) {
-        elFile.textContent = currentLang === "en"
-          ? "No Windows installer attached yet."
-          : "Sin instalador Windows adjunto todavía.";
-      }
-      if (elClassicWrap) elClassicWrap.hidden = true;
-    }
-
-    if (elSumBtn) {
-      if (sums && sums.browser_download_url) {
-        elSumBtn.href = sums.browser_download_url;
-        elSumBtn.textContent = t("dl.btn.checksum");
-        elSumBtn.hidden = false;
-      } else {
-        elSumBtn.hidden = true;
-      }
-    }
+    var status = document.getElementById("dl-status");
+    status.textContent = t(primary ? "dl.status.live" : "dl.status.fallback");
+    status.className = primary ? "pill pill-ok" : "pill";
+    document.getElementById("dl-version").textContent = primary ? data.tag_name : "—";
+    document.getElementById("dl-date").textContent = primary ? formatDateLocale(data.published_at) : "—";
+    document.getElementById("dl-size").textContent = formatMiB(primary && primary.size);
+    var btn = document.getElementById("dl-primary-btn");
+    btn.href = primary ? primary.browser_download_url : GITHUB_RELEASES_URL;
+    btn.textContent = t(!primary ? "dl.btn.primary_fallback" : linux
+      ? image ? "dl.btn.image" : "dl.btn.deb"
+      : bootstrap ? "dl.btn.bootstrap" : "dl.btn.classic_nsis");
+    var alt = document.getElementById("dl-secondary-btn");
+    alt.hidden = !secondary;
+    alt.href = secondary ? secondary.browser_download_url : GITHUB_RELEASES_URL;
+    alt.textContent = secondary ? t(linux ? "dl.btn.deb" : "dl.btn.classic_nsis") : "";
+    var checksum = document.getElementById("dl-checksum-btn");
+    checksum.hidden = !primary || !sums;
+    checksum.href = sums ? sums.browser_download_url : GITHUB_RELEASES_URL;
+    document.getElementById("dl-filename").textContent = primary ? primary.name : t("dl.fallback.note");
+    var chmod = document.getElementById("dl-chmod");
+    chmod.hidden = !linux || !image;
+    if (linux && image) chmod.querySelector("code").textContent = "chmod +x ./" + image.name;
+    document.getElementById("dl-verify").textContent = linux
+      ? "sha256sum ./" + primary.name
+      : "Get-FileHash -Algorithm SHA256 .\\" + (primary ? primary.name : "NebulaSetup.exe");
+    document.getElementById("dl-verify-card").hidden = !primary || !sums;
   }
 
   function initDownloadInfo() {
     if (!document.getElementById("release-box")) return;
+    document.querySelectorAll("[data-platform]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        requestedPlatform = button.dataset.platform;
+        renderDownloadRelease(latestReleaseCache);
+      });
+    });
     fetch(GITHUB_LATEST_API, {
       headers: { Accept: "application/vnd.github+json" },
     })

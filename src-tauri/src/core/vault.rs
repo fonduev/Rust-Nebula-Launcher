@@ -45,6 +45,7 @@ pub struct AccountsStore {
     pub accounts: Vec<StoredAccountMeta>,
 }
 
+#[cfg(windows)]
 const DPAPI_ENTROPY: &[u8] = b"NebulaLauncherRust.TokenVault.v1";
 
 #[cfg(windows)]
@@ -150,20 +151,36 @@ pub fn dpapi_unprotect(cipher: &[u8]) -> Result<Vec<u8>, String> {
     Ok(decrypted)
 }
 
-#[cfg(not(windows))]
-pub fn dpapi_protect(_plain: &[u8]) -> Result<Vec<u8>, String> {
-    Err("DPAPI solo está disponible en Windows.".to_string())
+pub(super) const SESSION_EXT: &str = if cfg!(windows) { ".dpapi" } else { ".keyring" };
+
+pub(super) fn write_session(data: &Path, name: &str, plain: Vec<u8>) -> Result<(), String> {
+    validate_vault_file_name(name)?;
+    #[cfg(windows)]
+    {
+        let dir = vault_dir_path(data);
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        fs::write(dir.join(name), dpapi_protect(&plain)?).map_err(|e| e.to_string())
+    }
+    #[cfg(target_os = "linux")]
+    super::linux_vault::save(data, name, &plain)
 }
 
-#[cfg(not(windows))]
-pub fn dpapi_unprotect(_cipher: &[u8]) -> Result<Vec<u8>, String> {
-    Err("DPAPI solo está disponible en Windows.".to_string())
+pub(super) fn read_session(data: &Path, name: &str) -> Result<Vec<u8>, String> {
+    validate_vault_file_name(name)?;
+    #[cfg(windows)]
+    {
+        let cipher = fs::read(vault_dir_path(data).join(name)).map_err(|e| e.to_string())?;
+        dpapi_unprotect(&cipher)
+    }
+    #[cfg(target_os = "linux")]
+    super::linux_vault::load(data, name)
 }
 
 pub fn accounts_json_path(data_dir: &Path) -> PathBuf {
     data_dir.join("accounts.json")
 }
 
+#[cfg(windows)]
 pub fn vault_dir_path(data_dir: &Path) -> PathBuf {
     data_dir.join("vault")
 }
@@ -173,9 +190,9 @@ fn validate_vault_file_name(name: &str) -> Result<(), String> {
         || name.contains("..")
         || name.contains('/')
         || name.contains('\\')
-        || !name.ends_with(".dpapi")
+        || !name.ends_with(SESSION_EXT)
     {
-        return Err("Nombre de archivo vault DPAPI inválido.".to_string());
+        return Err("Identificador de sesión inválido.".to_string());
     }
     Ok(())
 }
@@ -207,20 +224,11 @@ pub fn save_account_secret(
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
         .collect();
     if clean_id.is_empty() {
-        return Err("ID de cuenta inválido para vault DPAPI.".to_string());
+        return Err("ID de cuenta inválido para la sesión.".to_string());
     }
-    let file_name = format!("{clean_id}.dpapi");
-    validate_vault_file_name(&file_name)?;
-
-    let vdir = vault_dir_path(data_dir);
-    fs::create_dir_all(&vdir)
-        .map_err(|e| format!("No se pudo crear vault {}: {e}", vdir.display()))?;
-
-    let plain = serde_json::to_vec(payload)
-        .map_err(|e| format!("Error serializando secreto para DPAPI: {e}"))?;
-    let cipher = dpapi_protect(&plain)?;
-    fs::write(vdir.join(&file_name), cipher)
-        .map_err(|e| format!("Error escribiendo vault DPAPI: {e}"))?;
+    let file_name = format!("{clean_id}{SESSION_EXT}");
+    let bytes = serde_json::to_vec(payload).map_err(|e| e.to_string())?;
+    write_session(data_dir, &file_name, bytes)?;
     Ok(file_name)
 }
 
@@ -228,19 +236,19 @@ pub fn load_account_secret(
     data_dir: &Path,
     vault_file: &str,
 ) -> Result<AccountSecretPayload, String> {
-    validate_vault_file_name(vault_file)?;
-    let path = vault_dir_path(data_dir).join(vault_file);
-    let cipher = fs::read(&path)
-        .map_err(|e| format!("No se encontró secreto DPAPI {}: {e}", path.display()))?;
-    let plain = dpapi_unprotect(&cipher)?;
-    serde_json::from_slice::<AccountSecretPayload>(&plain)
-        .map_err(|e| format!("Payload DPAPI corrupto: {e}"))
+    let plain = read_session(data_dir, vault_file)?;
+    serde_json::from_slice(&plain).map_err(|_| "Sesión no válida. Vuelve a iniciar sesión.".into())
 }
 
-pub fn delete_account_secret(data_dir: &Path, vault_file: &str) {
-    if validate_vault_file_name(vault_file).is_ok() {
+pub fn delete_account_secret(data_dir: &Path, vault_file: &str) -> Result<(), String> {
+    validate_vault_file_name(vault_file)?;
+    #[cfg(windows)]
+    {
         let _ = fs::remove_file(vault_dir_path(data_dir).join(vault_file));
+        Ok(())
     }
+    #[cfg(target_os = "linux")]
+    super::linux_vault::remove(data_dir, vault_file)
 }
 
 pub fn has_verified_minecraft_account(store: &AccountsStore) -> bool {
@@ -264,7 +272,8 @@ mod tests {
     }
 
     #[test]
-    fn dpapi_round_trips_secret_and_never_writes_plaintext_json() {
+    #[cfg_attr(target_os = "linux", ignore = "Requires an isolated desktop keyring")]
+    fn vault_round_trips_secret_and_never_writes_plaintext_json() {
         let dir = unique_tmp("roundtrip");
         let secret = AccountSecretPayload {
             ms_refresh_token: "M.R3_BAY.super_secret_refresh_token_12345".into(),
@@ -274,16 +283,22 @@ mod tests {
         };
 
         let vault_name = save_account_secret(&dir, "msa-abc123", &secret).unwrap();
-        assert_eq!(vault_name, "msa-abc123.dpapi");
+        assert_eq!(vault_name, format!("msa-abc123{SESSION_EXT}"));
 
-        // El archivo en disco es binario DPAPI y NO contiene el refresh_token en texto claro
-        let raw_cipher = fs::read(vault_dir_path(&dir).join(&vault_name)).unwrap();
-        assert!(!String::from_utf8_lossy(&raw_cipher).contains("super_secret_refresh_token"));
+        #[cfg(windows)]
+        {
+            let raw_cipher = fs::read(vault_dir_path(&dir).join(&vault_name)).unwrap();
+            assert!(!String::from_utf8_lossy(&raw_cipher).contains("super_secret_refresh_token"));
+        }
+        #[cfg(target_os = "linux")]
+        assert!(!dir.join("vault").exists());
 
         let loaded = load_account_secret(&dir, &vault_name).unwrap();
         assert_eq!(loaded.ms_refresh_token, secret.ms_refresh_token);
         assert_eq!(loaded.mc_access_token, secret.mc_access_token);
         assert_eq!(loaded.xuid, secret.xuid);
+        delete_account_secret(&dir, &vault_name).unwrap();
+        assert!(load_account_secret(&dir, &vault_name).is_err());
 
         let _ = fs::remove_dir_all(&dir);
     }

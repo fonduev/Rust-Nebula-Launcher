@@ -3,17 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Descargar — Nebula Launcher para Windows</title>
-  <meta name="description" content="Descarga directa de Nebula Launcher para Windows 10/11 64-bit desde GitHub Releases con verificación SHA-256.">
-  <meta name="theme-color" content="#090a0f">
+  <title>Descargar Nebula Launcher</title>
+  <meta name="description" content="Consulta los instaladores disponibles en GitHub Releases y comprueba su integridad antes de instalar Nebula Launcher.">
+  <meta name="theme-color" content="#09090b">
   <link rel="canonical" href="https://nebuladevstudios.com/download.html">
   <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon.png?v=2">
   <link rel="icon" href="favicon.ico?v=2" sizes="any">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png?v=2">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/styles.css?v=2">
+  <link rel="stylesheet" href="assets/css/styles.css?v=8">
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skip">Saltar al contenido</a>
@@ -70,18 +67,23 @@
     <section class="page-hero">
       <div class="container">
         <span class="section-label" data-i18n="dl.hero.label">Descargas</span>
-        <h1 data-i18n="dl.hero.h1">Descargar para Windows</h1>
-        <p data-i18n="dl.hero.p">Datos consultados en vivo desde GitHub Releases. Distribución directa sin instaladores de terceros.</p>
+        <h1 data-i18n="dl.hero.h1">Descargar Nebula Launcher</h1>
+        <p data-i18n="dl.hero.p">Elige un paquete de la última versión publicada en GitHub. Comprueba la suma SHA-256 antes de abrirlo.</p>
       </div>
     </section>
 
     <section class="section" style="border-top: 0; padding-top: 48px;">
       <div class="container">
+        <p class="release-notice" data-i18n-html="idx.hero.note"><strong>El acceso a Minecraft sigue pendiente de aprobación.</strong> Puedes explorar Nebula. Para jugar se requiere una cuenta Microsoft con licencia verificada de Java Edition.</p>
         <div class="download-box" id="release-box">
           <div>
-            <span class="pill" id="dl-status" data-i18n="dl.status.loading">Consultando GitHub Releases…</span>
-            <h2 style="margin-top: 16px; font-size: clamp(1.5rem, 2.6vw, 2rem);" data-i18n="dl.box.title">Nebula Launcher (Windows x64)</h2>
-            <p style="margin-top: 10px; font-size: 0.94rem;" data-i18n-html="dl.box.desc">Windows 10 y Windows 11 de 64 bits. Al instalar aceptas nuestros <a href="terms.html">Términos y EULA</a> y la <a href="privacy.html">Política de Privacidad</a>.</p>
+            <div class="platforms" id="dl-platforms" hidden role="group" data-i18n-aria="dl.platforms" aria-label="Sistema operativo">
+              <button type="button" data-platform="windows" aria-pressed="true">Windows</button>
+              <button type="button" data-platform="linux" aria-pressed="false">Linux</button>
+            </div>
+            <span class="pill" role="status" id="dl-status" data-i18n="dl.status.loading">Consultando GitHub Releases…</span>
+            <h2 style="margin-top: 16px; font-size: clamp(1.5rem, 2.6vw, 2rem);" data-i18n="dl.box.title" data-linux-key="dl.box.title.linux">Nebula Launcher (Windows x64)</h2>
+            <p style="margin-top: 10px; font-size: 0.94rem;" data-i18n-html="dl.box.desc" data-linux-key="dl.box.desc.linux">Windows 10 y Windows 11 de 64 bits. Al instalar aceptas nuestros <a href="terms.html">Términos y EULA</a> y la <a href="privacy.html">Política de Privacidad</a>.</p>
 
             <div class="download-meta">
               <div class="dl-stat">
@@ -100,11 +102,15 @@
 
             <div class="dl-actions">
               <a class="btn btn-primary btn-lg" id="dl-primary-btn" href="https://github.com/fonduev/Rust-Nebula-Launcher/releases" target="_blank" rel="noopener" data-i18n="dl.btn.primary_fallback">Ver releases en GitHub</a>
-              <a class="btn btn-secondary" id="dl-checksum-btn" href="https://github.com/fonduev/Rust-Nebula-Launcher/releases" target="_blank" rel="noopener" hidden data-i18n="dl.btn.checksum">SHA256SUMS.txt</a>
-              <a class="btn btn-ghost" href="https://github.com/fonduev/Rust-Nebula-Launcher/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="dl.btn.changelog">Changelog</a>
+              <a class="btn btn-secondary" id="dl-secondary-btn" target="_blank" rel="noopener" hidden></a>
+            </div>
+            <p class="dl-subnote" id="dl-filename">GitHub Releases</p>
+            <p class="dl-hint" id="dl-chmod" hidden><span data-i18n="dl.chmod">Después de verificar el archivo, dale permiso de ejecución y ábrelo.</span><code></code></p>
+            <div class="dl-links">
+              <a id="dl-checksum-btn" href="https://github.com/fonduev/Rust-Nebula-Launcher/releases" target="_blank" rel="noopener" hidden data-i18n="dl.btn.checksum">SHA256SUMS.txt</a>
+              <a href="https://github.com/fonduev/Rust-Nebula-Launcher/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="dl.btn.changelog">Changelog</a>
             </div>
 
-            <p class="dl-subnote" id="dl-filename">github.com/fonduev/Rust-Nebula-Launcher/releases</p>
           </div>
 
           <aside class="dl-trust">
@@ -117,12 +123,12 @@
               <span data-i18n="dl.t2.d">Cero anuncios, barras, extensiones ni utilidades de terceros.</span>
             </div>
             <div class="dl-trust-item">
-              <strong data-i18n="dl.t3.t">Registro intacto por defecto</strong>
-              <span data-i18n="dl.t3.d">El ajuste de GPU es opt-in explícito desde Ajustes.</span>
+              <strong data-i18n="dl.t3.t" data-linux-key="dl.t3.t.linux">Registro intacto por defecto</strong>
+              <span data-i18n="dl.t3.d" data-linux-key="dl.t3.d.linux">El ajuste de GPU es opt-in explícito desde Ajustes.</span>
             </div>
             <div class="dl-trust-item">
-              <strong data-i18n="dl.t4.t">Desinstalación estándar</strong>
-              <span data-i18n="dl.t4.d">Disponible en Configuración de Windows → Aplicaciones.</span>
+              <strong data-i18n="dl.t4.t" data-linux-key="dl.t4.t.linux">Desinstalación estándar</strong>
+              <span data-i18n="dl.t4.d" data-linux-key="dl.t4.d.linux">Disponible en Configuración de Windows → Aplicaciones.</span>
             </div>
           </aside>
         </div>
@@ -131,17 +137,17 @@
           <article class="compact-card">
             <h3 data-i18n="dl.c1.h3">Requisitos del sistema</h3>
             <ul class="clean-list">
-              <li data-i18n="dl.c1.li1">Windows 10 o Windows 11 (64 bits).</li>
-              <li data-i18n="dl.c1.li2">Microsoft Edge WebView2 (incluido en Windows 11).</li>
+              <li data-i18n="dl.c1.li1" data-linux-key="dl.c1.li1.linux">Windows 10 o Windows 11 (64 bits).</li>
+              <li data-i18n="dl.c1.li2" data-linux-key="dl.c1.li2.linux">Microsoft Edge WebView2 (incluido en Windows 11).</li>
               <li data-i18n="dl.c1.li3">4 GB de RAM mínimo (8 GB+ recomendados con mods).</li>
               <li data-i18n="dl.c1.li4">Cuenta oficial de Microsoft con Minecraft adquirido.</li>
             </ul>
           </article>
 
-          <article class="compact-card">
+          <article class="compact-card" id="dl-verify-card" hidden>
             <h3 data-i18n="dl.c2.h3">Verificar integridad (SHA-256)</h3>
-            <p data-i18n-html="dl.c2.p">Descarga <code>SHA256SUMS.txt</code> junto con el instalador y ejecuta en PowerShell:</p>
-            <p style="margin-top: 14px;"><code>Get-FileHash -Algorithm SHA256 .\NebulaSetup.exe</code></p>
+            <p data-i18n-html="dl.c2.p" data-linux-key="dl.c2.p.linux">Abre PowerShell en la carpeta de descargas y ejecuta el comando. Compara el resultado con la línea del archivo en <code>SHA256SUMS.txt</code>. Si difiere, descártalo.</p>
+            <p style="margin-top: 14px;"><code id="dl-verify">Get-FileHash -Algorithm SHA256 .\NebulaSetup.exe</code></p>
           </article>
         </div>
 
@@ -168,6 +174,7 @@
           <ul class="footer-links">
             <li><a href="features.html" data-i18n="nav.features">Funciones</a></li>
             <li><a href="download.html" data-i18n="nav.download">Descargar</a></li>
+            <li><a href="guide.html" data-i18n="guide.link">Guía de instancias</a></li>
             <li><a href="faq.html" data-i18n="nav.faq">FAQ</a></li>
             <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="footer.source">Código fuente</a></li>
           </ul>
@@ -185,12 +192,12 @@
       </div>
 
       <div class="footer-bottom">
-        <span data-i18n="footer.bottom_left">© 2026 Nebula Launcher · nebuladevstudios.com</span>
+        <span data-i18n="footer.bottom_left">© 2026 Nebula Studios · Mantenimiento a cargo de fonduev</span>
         <span data-i18n="footer.bottom_right">GitHub Releases · Sin telemetría ni anuncios</span>
       </div>
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=6" defer></script>
+  <script src="assets/js/main.js?v=8" defer></script>
 </body>
 </html>

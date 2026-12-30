@@ -527,6 +527,8 @@ export interface JavaDownloadProgressEvent {
 }
 
 export interface AppBootstrap {
+  platform: string;
+  nativeUpdates: boolean;
   appVersion: string;
   buildMode: "development" | "release" | string;
   activeTheme: "galaxy" | string;
@@ -664,6 +666,8 @@ const DEFAULT_CONFIG: LauncherConfig = {
 const FALLBACK_BOOTSTRAP: AppBootstrap = {
   appVersion: "0.1.0",
   buildMode: "development",
+  platform: "preview",
+  nativeUpdates: false,
   activeTheme: "galaxy",
   offlineDevUnlocked: true,
   sandboxMcDir: "Nebula-Minecraft-Sandbox",

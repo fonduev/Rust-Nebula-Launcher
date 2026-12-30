@@ -109,7 +109,7 @@ pub fn run() {
 
             let mut tray_builder = TrayIconBuilder::with_id("nebula-tray")
                 .menu(&menu)
-                .tooltip("Nebula Launcher — Tema Galaxia")
+                .tooltip("Nebula Launcher")
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app_handle, ev| match ev.id().as_ref() {
                     "tray_open" => focus_main_window(app_handle),

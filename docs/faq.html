@@ -5,15 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Preguntas frecuentes — Nebula Launcher</title>
   <meta name="description" content="Respuestas sobre licencia de Minecraft, seguridad OAuth 2.0 + PKCE, aislamiento de .minecraft, actualizaciones y soporte.">
-  <meta name="theme-color" content="#090a0f">
+  <meta name="theme-color" content="#09090b">
   <link rel="canonical" href="https://nebuladevstudios.com/faq.html">
   <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon.png?v=2">
   <link rel="icon" href="favicon.ico?v=2" sizes="any">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png?v=2">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/styles.css?v=2">
+  <link rel="stylesheet" href="assets/css/styles.css?v=8">
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skip">Saltar al contenido</a>
@@ -94,7 +91,7 @@
               <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-panel" id="faq-2" hidden data-i18n-html="faq.a2">
-              Sí. Usa OAuth 2.0 + PKCE en tu navegador del sistema (sin WebViews embebidas), no maneja ni almacena contraseñas, recibe el código en un servidor temporal de <code>localhost</code> y cifra los tokens localmente con Windows DPAPI (<code>vault/*.dpapi</code>). Ningún token de Microsoft se envía a terceros.
+              El inicio de sesión usa OAuth 2.0 con PKCE en tu navegador. Nebula no pide tu contraseña de Microsoft. Windows protege las sesiones con DPAPI. Linux usa exclusivamente Secret Service. Si no está disponible, la sesión no se guarda.
             </div>
           </div>
 
@@ -104,7 +101,7 @@
               <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-panel" id="faq-3" hidden data-i18n="faq.a3">
-              El flujo OAuth 2.0 + PKCE, Xbox Live y XSTS ya está implementado y probado. El paso final en Minecraft Services está pendiente de aprobación oficial del registro de aplicación por parte de Mojang.
+              El registro de la aplicación necesita autorización para acceder a los servicios de Minecraft Java. Mientras siga pendiente, no podemos garantizar el acceso al juego. Crear una cuenta Nebula no desbloquea Minecraft.
             </div>
           </div>
 
@@ -144,7 +141,7 @@
               <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-panel" id="faq-7" hidden data-i18n-html="faq.a7">
-              Desinstala desde <strong>Configuración de Windows → Aplicaciones → Nebula Launcher</strong>. Para reportar errores abre un ticket en <a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues" target="_blank" rel="noopener">GitHub Issues</a> sin incluir correos ni tokens.
+              En Windows, abre Configuración → Aplicaciones y desinstala Nebula Launcher. En Linux elimina el AppImage o desinstala el paquete con tu gestor. Antes de borrar tus datos, respalda tus mundos. Informa de fallos en <a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues">GitHub Issues</a> sin incluir datos privados.
             </div>
           </div>
         </div>
@@ -168,6 +165,7 @@
           <ul class="footer-links">
             <li><a href="features.html" data-i18n="nav.features">Funciones</a></li>
             <li><a href="download.html" data-i18n="nav.download">Descargar</a></li>
+            <li><a href="guide.html" data-i18n="guide.link">Guía de instancias</a></li>
             <li><a href="faq.html" data-i18n="nav.faq">FAQ</a></li>
             <li><a href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="footer.source">Código fuente</a></li>
           </ul>
@@ -185,12 +183,12 @@
       </div>
 
       <div class="footer-bottom">
-        <span data-i18n="footer.bottom_left">© 2026 Nebula Launcher · nebuladevstudios.com</span>
+        <span data-i18n="footer.bottom_left">© 2026 Nebula Studios · Mantenimiento a cargo de fonduev</span>
         <span data-i18n="footer.bottom_right">GitHub Releases · Sin telemetría ni anuncios</span>
       </div>
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=2" defer></script>
+  <script src="assets/js/main.js?v=8" defer></script>
 </body>
 </html>

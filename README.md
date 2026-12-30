@@ -1,6 +1,6 @@
 # Nebula Launcher
 
-An independent, open-source Minecraft launcher for Windows written in **Rust**, **Tauri 2**, and **React 19**.
+An independent, open-source Minecraft launcher for Windows and Linux (x86_64) written in **Rust**, **Tauri 2**, and **React 19**.
 
 Website: [https://nebuladevstudios.com/](https://nebuladevstudios.com/)
 
@@ -11,7 +11,7 @@ Website: [https://nebuladevstudios.com/](https://nebuladevstudios.com/)
 
 - **Native Rust + Tauri 2 engine** with low memory usage and fast startup.
 - **Isolated instances** for Vanilla, Fabric, Quilt, Forge, NeoForge, and OptiFine without touching `%APPDATA%/.minecraft`.
-- **Microsoft OAuth 2.0 + PKCE** in the system browser (no embedded WebView) with tokens encrypted locally via Windows DPAPI.
+- **Microsoft OAuth 2.0 + PKCE** in the system browser (no embedded WebView) with sessions protected by Windows DPAPI or the Linux desktop Secret Service. Without Secret Service, Linux does not persist the session.
 - **Modrinth browser** with version picker, hash verification, safe `.mrpack`/`.zip` import (zip-slip guarded), and mod quarantine.
 - **Worlds, screenshots, and servers**: NBT `level.dat` backups, `options.txt` management, screenshot lightbox, and atomic `servers.dat` editing with live TCP SLP ping.
 - **3D Wardrobe & 2D Skin Editor** (`skinview3d`), layered outfits, and public skin lookup.
@@ -28,9 +28,15 @@ cargo test --release --offline --manifest-path src-tauri/Cargo.toml
 npm run tauri dev
 ```
 
+## Linux desktop builds
+
+Install the [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/) plus libdbus-1-dev. The desktop needs xdg-utils, a Secret Service provider (e.g. GNOME Keyring) to save sessions, and wl-clipboard on Wayland or xclip on X11 to copy screenshots. The default game data folder is `$XDG_DATA_HOME/nebula-launcher/Nebula-Minecraft-Sandbox` (normally under `~/.local/share`). Use `NEBULA_SANDBOX_MC_DIR` for a custom location.
+
+The CI workflow runs checks on Windows and Ubuntu 22.04. Pushes to linux-port and manual CI runs also create **unsigned test packages** without publishing a release. The tagged release workflow requires both builds and signs the NSIS and AppImage updater artifacts. Debian users should install the newer .deb through their package manager. The custom installer is Windows-only.
+
 ## Releases & Verification
 
-Official Windows installers, SHA-256 checksums (`SHA256SUMS.txt`), Ed25519 signatures (`.sig`), and updater manifests (`latest.json`) are published exclusively from [GitHub Releases](https://github.com/fonduev/Rust-Nebula-Launcher/releases).
+Check the latest release for platform availability. Windows installers, Linux AppImage and Debian packages, SHA-256 checksums (`SHA256SUMS.txt`), Ed25519 signatures (`.sig`), and updater manifests (`latest.json`) are published exclusively from [GitHub Releases](https://github.com/fonduev/Rust-Nebula-Launcher/releases).
 
 Verify an installer in PowerShell:
 
