@@ -139,6 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 type="button"
+                data-tour={item.id}
                 aria-label={item.label}
                 aria-current={active ? "page" : undefined}
                 onClick={() => onSelectTab(item.id)}
@@ -188,6 +189,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <button
           type="button"
+          data-tour="settings"
           aria-label="Abrir ajustes"
           aria-current={activeTab === "settings" ? "page" : undefined}
           onClick={() => onSelectTab("settings")}

@@ -1266,6 +1266,112 @@ pub async fn clean_unused_versions_cmd(ids: Vec<String>) -> Result<CleanerResult
         .map_err(|e| format!("Error limpiando versiones sin usar: {e}"))?
 }
 
+#[tauri::command]
+pub async fn pick_directory_cmd(initial_dir: Option<String>) -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(move || {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let init = initial_dir
+                .filter(|s| !s.trim().is_empty())
+                .map(|s| s.replace('\'', "''"))
+                .unwrap_or_default();
+            let script = format!(
+                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; \
+                 Add-Type -AssemblyName System.Windows.Forms | Out-Null; \
+                 $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+                 $d.ShowNewFolderButton = $true; \
+                 $d.Description = 'Selecciona la carpeta de datos e instancias de Nebula'; \
+                 if ('{init}' -and (Test-Path -LiteralPath '{init}')) {{ $d.SelectedPath = '{init}' }}; \
+                 if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.SelectedPath }}"
+            );
+            let output = std::process::Command::new("powershell.exe")
+                .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", &script])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|e| format!("No se pudo abrir el selector de carpetas: {e}"))?;
+            if !output.status.success() {
+                return Err("No se pudo abrir el selector de carpetas. Escribe la ruta manualmente.".to_string());
+            }
+            let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if selected.is_empty() {
+                return Ok(None);
+            }
+            return Ok(Some(selected));
+        }
+        #[cfg(not(windows))]
+        {
+            let mut zenity = std::process::Command::new("zenity");
+            zenity.args(["--file-selection", "--directory", "--title=Nebula Launcher"]);
+            if let Some(ref init) = initial_dir {
+                if !init.trim().is_empty() && std::path::Path::new(init).is_dir() {
+                    zenity.arg(format!("--filename={}/", init.trim_end_matches('/')));
+                }
+            }
+            if let Ok(output) = zenity.output() {
+                if output.status.success() {
+                    let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    return Ok(if selected.is_empty() { None } else { Some(selected) });
+                }
+                if output.status.code() == Some(1) {
+                    return Ok(None);
+                }
+            }
+            let mut kdialog = std::process::Command::new("kdialog");
+            kdialog.arg("--getexistingdirectory");
+            if let Some(ref init) = initial_dir {
+                if !init.trim().is_empty() && std::path::Path::new(init).is_dir() {
+                    kdialog.arg(init);
+                }
+            }
+            if let Ok(output) = kdialog.output() {
+                if output.status.success() {
+                    let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    return Ok(if selected.is_empty() { None } else { Some(selected) });
+                }
+                if output.status.code() == Some(1) {
+                    return Ok(None);
+                }
+            }
+            Err("Selector gráfico no disponible. Escribe la ruta manualmente.".to_string())
+        }
+    })
+    .await
+    .map_err(|e| format!("Error abriendo el selector de carpetas: {e}"))?
+}
+
+#[tauri::command]
+pub fn open_directory_cmd(path: String) -> Result<String, String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("La ruta de carpeta está vacía.".to_string());
+    }
+    let dir = std::path::PathBuf::from(trimmed);
+    if !dir.exists() || !dir.is_dir() {
+        return Err("La carpeta aún no existe en este equipo.".to_string());
+    }
+    #[cfg(windows)]
+    let display = dir.to_string_lossy().replace('/', "\\");
+    #[cfg(not(windows))]
+    let display = dir.to_string_lossy().to_string();
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(&display)
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&dir)
+            .spawn()
+            .map_err(|e| format!("No se pudo abrir la carpeta: {e}"))?;
+    }
+    Ok(display)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

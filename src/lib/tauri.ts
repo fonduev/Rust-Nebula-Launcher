@@ -58,6 +58,7 @@ export interface LauncherConfig {
   autoUpdate: boolean;
   performanceMode: boolean;
   onboardingCompleted?: boolean;
+  walkthroughCompleted?: boolean;
   customDataDir?: string;
   migratedFromElectronAt?: number | null;
   omittedPlaintextSecretsCount: number;
@@ -1316,6 +1317,15 @@ export async function scanUnusedVersions(): Promise<UnusedVersionEntry[]> {
 
 export async function cleanUnusedVersions(ids: string[]): Promise<CleanerResult> {
   return invoke<CleanerResult>("clean_unused_versions_cmd", { ids });
+}
+
+export async function pickDirectory(initialDir?: string | null): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<string | null>("pick_directory_cmd", { initialDir: initialDir ?? null });
+}
+
+export async function openDirectory(path: string): Promise<string> {
+  return invoke<string>("open_directory_cmd", { path });
 }
 
 export async function listenGameCrash(

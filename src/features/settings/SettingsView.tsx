@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileText,
   FolderCheck,
+  FolderOpen,
   Gamepad2,
   History,
   KeyRound,
@@ -16,6 +17,7 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
+  Sparkles,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -39,7 +41,9 @@ import {
   exportDiagnosticsZip,
   exportProfileJson,
   getGpuDiagnostics,
+  openDirectory,
   openExternalUrl,
+  pickDirectory,
   previewCleanup,
   removeSavedAccount,
   runElectronMigration,
@@ -70,6 +74,7 @@ interface SettingsViewProps {
   onActiveAccountRemoved?: () => void;
   onSignOut?: () => void;
   onOpenOnboarding?: () => void;
+  onOpenWalkthrough?: () => void;
   onActiveAccountSelected?: (id: string | null, selected?: StoredAccountMeta | null) => void;
   updaterState?: UpdaterSnapshot;
   onCheckUpdates?: () => void;
@@ -142,6 +147,27 @@ const ObsSwitch: React.FC<{
   </button>
 );
 
+type SettingsTabId = "account" | "appearance" | "performance" | "support";
+
+const SETTINGS_TABS: { id: SettingsTabId; label: string; labelEn: string }[] = [
+  { id: "account", label: "Cuenta", labelEn: "Account" },
+  { id: "appearance", label: "Apariencia y Juego", labelEn: "Appearance & Game" },
+  { id: "performance", label: "Rendimiento y Java", labelEn: "Performance & Java" },
+  { id: "support", label: "Limpieza y Soporte", labelEn: "Cleanup & Support" },
+];
+
+function readInitialSettingsTab(): SettingsTabId {
+  try {
+    const raw = sessionStorage.getItem("nebula:settingsTab");
+    if (raw === "account" || raw === "appearance" || raw === "performance" || raw === "support") {
+      return raw;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return "account";
+}
+
 export const SettingsView: React.FC<SettingsViewProps> = ({
   bootstrap,
   authProgress,
@@ -149,6 +175,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onActiveAccountRemoved,
   onSignOut,
   onOpenOnboarding,
+  onOpenWalkthrough,
   onActiveAccountSelected,
   updaterState,
   onCheckUpdates,
@@ -206,6 +233,55 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [cleanerMsg, setCleanerMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmCleanCache, setConfirmCleanCache] = useState(false);
   const [confirmCleanVersions, setConfirmCleanVersions] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTabId>(() => readInitialSettingsTab());
+  const [pickingDataDir, setPickingDataDir] = useState(false);
+  const [dataDirFeedback, setDataDirFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const selectSettingsTab = (tab: SettingsTabId) => {
+    setSettingsTab(tab);
+    try {
+      sessionStorage.setItem("nebula:settingsTab", tab);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handlePickDataDir = async () => {
+    setPickingDataDir(true);
+    setDataDirFeedback(null);
+    const current = (configDraft.customDataDir || "").trim() || bootstrap.sandboxMcDir;
+    try {
+      const picked = await pickDirectory(current);
+      if (picked) {
+        const nextVal = picked === bootstrap.sandboxMcDir ? "" : picked;
+        const nextCfg = { ...configDraft, customDataDir: nextVal };
+        setConfigDraft(nextCfg);
+        await updateLauncherConfig(nextCfg);
+        await onRefreshBootstrap();
+        setDataDirFeedback({ ok: true, text: "Carpeta actualizada y guardada." });
+      }
+    } catch (err) {
+      setDataDirFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : "No se pudo abrir el selector.",
+      });
+    } finally {
+      setPickingDataDir(false);
+    }
+  };
+
+  const handleOpenDataDir = async () => {
+    setDataDirFeedback(null);
+    const current = (configDraft.customDataDir || "").trim() || bootstrap.sandboxMcDir;
+    try {
+      await openDirectory(current);
+    } catch (err) {
+      setDataDirFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : "No se pudo abrir la carpeta.",
+      });
+    }
+  };
 
   const refreshCleanerState = async () => {
     try {
@@ -489,12 +565,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const mig = bootstrap.electronMigration;
   const primaryJava = bootstrap.detectedJavas[0];
+  const isEn = configDraft.language === "en";
+  const effectiveDataDir = (configDraft.customDataDir || "").trim() || bootstrap.sandboxMcDir;
 
   return (
     <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden px-6 pb-6 pt-4">
+      {/* Navegación por pestañas compacta */}
+      <div
+        role="tablist"
+        aria-label={isEn ? "Settings sections" : "Secciones de ajustes"}
+        className="mb-4 flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#1F1F23] pb-3"
+      >
+        {SETTINGS_TABS.map((tab) => {
+          const active = settingsTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => selectSettingsTab(tab.id)}
+              className={`cursor-pointer rounded-[7px] border px-3 py-1.5 text-xs font-medium transition-colors ${
+                active
+                  ? "border-[#FAFAFA] bg-[#27272A] text-[#FAFAFA]"
+                  : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#27272A] hover:text-[#FAFAFA]"
+              }`}
+            >
+              {isEn ? tab.labelEn : tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="galaxy-scrollbar grid min-h-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto overscroll-contain pr-1 lg:grid-cols-12">
         {/* Cuentas */}
-        <section className="flex flex-col gap-4 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-7">
+        {settingsTab === "account" && (
+        <section className="flex flex-col gap-4 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-12">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] pb-3.5">
             <div className="flex items-center gap-2.5">
               <KeyRound className="h-4 w-4 text-[#A1A1AA]" />
@@ -591,7 +697,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           }
                         />
                       )}
-                      <div>
+                      <div title={acc.uuid ? `ID: ${acc.uuid}` : undefined}>
                         <div className="flex items-center gap-2 font-medium text-[#FAFAFA]">
                           <span>{acc.username}</span>
                           <span className="inline-flex items-center gap-1 rounded-[5px] border border-[#27272A] bg-[#18181B] px-1.5 py-0.5 text-[10px] font-normal text-[#A1A1AA]">
@@ -602,7 +708,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 : "Sin licencia"}
                           </span>
                         </div>
-                        <div className="font-mono text-[10px] text-[#71717A]">{acc.uuid || "—"}</div>
+                        <div className="text-[11px] text-[#71717A]">
+                          {acc.accountType === "nebula"
+                            ? "Perfil complementario"
+                            : acc.ownsMinecraft
+                              ? "Licencia verificada"
+                              : "Solo lectura"}
+                        </div>
                       </div>
                     </div>
 
@@ -660,7 +772,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setForgetConfirmId(acc.id)}
-                          title="Olvidar cuenta en este equipo"
+                          aria-label="Olvidar cuenta"
+                          title="Olvidar cuenta"
                           className="obs-btn-secondary cursor-pointer p-1.5 hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -754,9 +867,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </div>
         </section>
+        )}
 
-        {/* Derecha: Apariencia + Preferencias + Actualizaciones + Migración */}
-        <div className="flex flex-col gap-4 lg:col-span-5">
+        {/* Apariencia, carpeta y preferencias de juego */}
+        {settingsTab === "appearance" && (
+        <div className="grid grid-cols-1 items-start gap-4 lg:col-span-12 lg:grid-cols-12">
+          <div className="flex flex-col gap-4 lg:col-span-5">
           {/* Apariencia (selector de tema/wallpaper movido desde TopNav) */}
           <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
             <div className="border-b border-[#1F1F23] pb-3">
@@ -819,26 +935,181 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </section>
 
+          {/* Carpeta de datos e instancias */}
+          <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
+            <div className="border-b border-[#1F1F23] pb-3">
+              <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
+                {isEn ? "Data & instances folder" : "Carpeta de datos e instancias"}
+              </h2>
+              <p className="text-[11px] text-[#71717A]">
+                {isEn
+                  ? "Isolated from your default .minecraft folder."
+                  : "Aislada de tu carpeta .minecraft original."}
+              </p>
+            </div>
+            <input
+              type="text"
+              value={effectiveDataDir}
+              onChange={(e) => {
+                const v = e.target.value;
+                setConfigDraft((p) => ({
+                  ...p,
+                  customDataDir: v.trim() === bootstrap.sandboxMcDir ? "" : v,
+                }));
+                setDataDirFeedback(null);
+              }}
+              placeholder={bootstrap.sandboxMcDir}
+              className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={pickingDataDir}
+                onClick={() => void handlePickDataDir()}
+                className="obs-btn-secondary cursor-pointer px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
+              >
+                {pickingDataDir
+                  ? isEn
+                    ? "Opening..."
+                    : "Abriendo..."
+                  : isEn
+                    ? "Change"
+                    : "Cambiar"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleOpenDataDir()}
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                {isEn ? "Open" : "Abrir"}
+              </button>
+            </div>
+            {dataDirFeedback && (
+              <div
+                className={`rounded-[7px] border px-3 py-1.5 text-[11px] ${
+                  dataDirFeedback.ok
+                    ? "border-[#27272A] bg-[#18181B] text-[#A1A1AA]"
+                    : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
+                }`}
+              >
+                {dataDirFeedback.text}
+              </div>
+            )}
+          </section>
+
+          {!bootstrap.nativeUpdates ? (
+            <section className="rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 space-y-2">
+              <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Actualizaciones</h2>
+              <p className="text-xs text-[#A1A1AA]">Versión {bootstrap.appVersion}. Para actualizar, instala el nuevo paquete de Nebula desde la página de descargas.</p>
+            </section>
+          ) : (
+          <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
+            <div className="flex items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
+              <div>
+                <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Actualizaciones</h2>
+                <p className="tabular-nums text-[11px] text-[#71717A]">
+                  Versión actual v{bootstrap.appVersion}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={updaterState?.stage === "checking" || updaterState?.stage === "downloading"}
+                onClick={() => onCheckUpdates?.()}
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${updaterState?.stage === "checking" ? "animate-spin" : ""}`} />
+                Buscar
+              </button>
+            </div>
+
+            {updaterState?.stage === "error" && updaterState.message && (
+              <div className="rounded-[7px] border border-[#FAFAFA]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FAFAFA]">
+                {updaterState.message}
+              </div>
+            )}
+
+            {updaterState?.stage === "available" && updaterState.latestVersion ? (
+              <div className="space-y-2.5 rounded-[8px] border border-[#27272A] bg-[#09090B] p-3 text-[11px]">
+                <div className="font-medium text-[#FAFAFA]">
+                  Disponible: v{updaterState.latestVersion}
+                </div>
+                {updaterState.notes && <p className="text-[#A1A1AA]">{updaterState.notes}</p>}
+                <button
+                  type="button"
+                  onClick={() => onDownloadUpdate?.()}
+                  className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Descargar v{updaterState.latestVersion}
+                </button>
+              </div>
+            ) : updaterState?.stage === "downloading" ? (
+              <div className="space-y-2 rounded-[8px] border border-[#27272A] bg-[#09090B] p-3 text-[11px]">
+                <div className="flex items-center justify-between gap-2 text-[#FAFAFA]">
+                  <span>Descargando v{updaterState.latestVersion}...</span>
+                  <span className="tabular-nums text-[#A1A1AA]">
+                    {formatMb(updaterState.downloadedBytes)}
+                    {updaterState.contentLength > 0 ? ` / ${formatMb(updaterState.contentLength)}` : ""}
+                  </span>
+                </div>
+                <div className="h-1 w-full overflow-hidden rounded-full bg-[#27272A]">
+                  <div
+                    className="h-full rounded-full bg-[#FAFAFA] transition-all duration-150"
+                    style={{ width: `${updaterState.percent ?? 15}%` }}
+                  />
+                </div>
+              </div>
+            ) : updaterState?.stage === "ready" ? (
+              <div className="space-y-2.5 rounded-[8px] border border-[#27272A] bg-[#09090B] p-3 text-[11px]">
+                <p className="font-medium text-[#FAFAFA]">
+                  Actualización v{updaterState.latestVersion} lista.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onApplyUpdate?.()}
+                  className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Reiniciar y aplicar
+                </button>
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#71717A]">
+                {updaterState?.message || "Comprueba si hay una versión nueva disponible."}
+              </p>
+            )}
+          </section>
+          )}
+          </div>
+
+          <div className="flex flex-col gap-4 lg:col-span-7">
           {/* Preferencias + Discord */}
           <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
-            <div className="flex items-center justify-between border-b border-[#1F1F23] pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
               <div className="flex items-center gap-2.5">
                 <Gamepad2 className="h-4 w-4 text-[#A1A1AA]" />
                 <div>
                   <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Preferencias</h2>
-                  <p className="flex items-center gap-1.5 text-[11px] text-[#71717A]">
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        bootstrap.discordRpc.connected ? "bg-[#FAFAFA]" : "bg-[#71717A]"
-                      }`}
-                    />
-                    Discord: {bootstrap.discordRpc.connected ? "Conectado" : "Sin conexión"}
+                  <p className="text-[11px] text-[#71717A]">
+                    Ajustes generales del juego y la ventana.
                   </p>
                 </div>
               </div>
               <ObsSwitch
                 checked={configDraft.discordRpc}
                 onClick={() => void handleToggleDiscord(!configDraft.discordRpc)}
+                label={
+                  <span className="flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        bootstrap.discordRpc.connected ? "bg-[#FAFAFA]" : "bg-[#71717A]"
+                      }`}
+                    />
+                    Discord Rich Presence
+                  </span>
+                }
+                className="rounded-[7px] border border-[#1F1F23] bg-[#09090B] px-2.5 py-1.5"
               />
             </div>
 
@@ -1030,90 +1301,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </section>
 
-          {!bootstrap.nativeUpdates ? (
-            <section className="galaxy-glass space-y-2 p-5">
-              <h2 className="font-display text-base font-semibold">Actualizaciones</h2>
-              <p className="text-xs text-[#A1A1AA]">Versión {bootstrap.appVersion}. Para actualizar, instala el nuevo paquete de Nebula desde la página de descargas.</p>
-            </section>
-          ) : (
-          <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
-            <div className="flex items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
-              <div>
-                <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Actualizaciones</h2>
-                <p className="tabular-nums text-[11px] text-[#71717A]">
-                  Versión actual v{bootstrap.appVersion}
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={updaterState?.stage === "checking" || updaterState?.stage === "downloading"}
-                onClick={() => onCheckUpdates?.()}
-                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${updaterState?.stage === "checking" ? "animate-spin" : ""}`} />
-                Buscar
-              </button>
-            </div>
-
-            {updaterState?.stage === "error" && updaterState.message && (
-              <div className="rounded-[7px] border border-[#FAFAFA]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FAFAFA]">
-                {updaterState.message}
-              </div>
-            )}
-
-            {updaterState?.stage === "available" && updaterState.latestVersion ? (
-              <div className="space-y-2.5 rounded-[8px] border border-[#27272A] bg-[#09090B] p-3 text-[11px]">
-                <div className="font-medium text-[#FAFAFA]">
-                  Disponible: v{updaterState.latestVersion}
-                </div>
-                {updaterState.notes && <p className="text-[#A1A1AA]">{updaterState.notes}</p>}
-                <button
-                  type="button"
-                  onClick={() => onDownloadUpdate?.()}
-                  className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Descargar v{updaterState.latestVersion}
-                </button>
-              </div>
-            ) : updaterState?.stage === "downloading" ? (
-              <div className="space-y-2 rounded-[8px] border border-[#27272A] bg-[#09090B] p-3 text-[11px]">
-                <div className="flex items-center justify-between gap-2 text-[#FAFAFA]">
-                  <span>Descargando v{updaterState.latestVersion}...</span>
-                  <span className="tabular-nums text-[#A1A1AA]">
-                    {formatMb(updaterState.downloadedBytes)}
-                    {updaterState.contentLength > 0 ? ` / ${formatMb(updaterState.contentLength)}` : ""}
-                  </span>
-                </div>
-                <div className="h-1 w-full overflow-hidden rounded-full bg-[#27272A]">
-                  <div
-                    className="h-full rounded-full bg-[#FAFAFA] transition-all duration-150"
-                    style={{ width: `${updaterState.percent ?? 15}%` }}
-                  />
-                </div>
-              </div>
-            ) : updaterState?.stage === "ready" ? (
-              <div className="space-y-2.5 rounded-[8px] border border-[#27272A] bg-[#09090B] p-3 text-[11px]">
-                <p className="font-medium text-[#FAFAFA]">
-                  Actualización v{updaterState.latestVersion} lista.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onApplyUpdate?.()}
-                  className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Reiniciar y aplicar
-                </button>
-              </div>
-            ) : (
-              <p className="text-[11px] text-[#71717A]">
-                {updaterState?.message || "Comprueba si hay una versión nueva disponible."}
-              </p>
-            )}
-          </section>
-          )}
-
           {/* Migración Electron (solo si se detecta) */}
           {mig.electronDetected && (
             <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
@@ -1156,9 +1343,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </section>
           )}
+          </div>
         </div>
+        )}
 
-        {bootstrap.platform === "windows" && (
+        {settingsTab === "performance" && bootstrap.platform === "windows" && (
         <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-12">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
             <div className="flex items-center gap-2.5">
@@ -1306,6 +1495,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         )}
 
         {/* Diagnóstico y Java */}
+        {settingsTab === "performance" && (
         <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-12">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
             <div className="flex items-center gap-2.5">
@@ -1453,48 +1643,79 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {javaFeedback.text}
               </div>
             )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1F1F23] pt-3">
-              <div className="text-[11px] text-[#71717A]">
-                Incluye versión, sistema, estado de Java y últimos registros sanitizados. Sin contraseñas ni tokens.
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {onOpenOnboarding && (
-                  <button
-                    type="button"
-                    onClick={onOpenOnboarding}
-                    className="obs-btn-secondary cursor-pointer px-3 py-1.5 text-[11px] font-medium"
-                  >
-                    Reabrir asistente inicial
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={diagBusy}
-                  onClick={() => void handleExportDiagnostics()}
-                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  {diagBusy ? "Exportando..." : "Exportar diagnóstico"}
-                </button>
-              </div>
-            </div>
-
-            {diagMsg && (
-              <div
-                className={`rounded-[7px] border px-3 py-2 text-[11px] ${
-                  diagMsg.ok
-                    ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
-                    : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
-                }`}
-              >
-                {diagMsg.text}
-              </div>
-            )}
           </div>
         </section>
+        )}
+
+        {/* Diagnóstico y guías */}
+        {settingsTab === "support" && (
+        <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-12">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="h-4 w-4 text-[#A1A1AA]" />
+              <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
+                {isEn ? "Diagnostics & guides" : "Diagnóstico y guías"}
+              </h2>
+            </div>
+            <span className="text-[11px] text-[#71717A]">
+              {isEn
+                ? "Sanitized report without passwords or tokens."
+                : "Informe sanitizado sin contraseñas ni tokens."}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              disabled={diagBusy}
+              onClick={() => void handleExportDiagnostics()}
+              className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {diagBusy
+                ? isEn
+                  ? "Exporting..."
+                  : "Exportando..."
+                : isEn
+                  ? "Export diagnostics"
+                  : "Exportar diagnóstico"}
+            </button>
+            {onOpenOnboarding && (
+              <button
+                type="button"
+                onClick={onOpenOnboarding}
+                className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs font-medium"
+              >
+                {isEn ? "Reopen setup wizard" : "Reabrir asistente inicial"}
+              </button>
+            )}
+            {onOpenWalkthrough && (
+              <button
+                type="button"
+                onClick={onOpenWalkthrough}
+                className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs font-medium"
+              >
+                {isEn ? "View quick guide" : "Ver guía rápida"}
+              </button>
+            )}
+          </div>
+
+          {diagMsg && (
+            <div
+              className={`rounded-[7px] border px-3 py-2 text-[11px] ${
+                diagMsg.ok
+                  ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
+                  : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
+              }`}
+            >
+              {diagMsg.text}
+            </div>
+          )}
+        </section>
+        )}
 
         {/* Limpieza y cachés */}
+        {settingsTab === "support" && (
         <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-12">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] pb-3">
             <div className="flex items-center gap-2.5">
@@ -1602,8 +1823,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
         </section>
+        )}
 
         {/* Soporte y Legal */}
+        {settingsTab === "support" && (
         <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-6">
           <div className="flex items-center gap-2.5 border-b border-[#1F1F23] pb-3">
             <MessageSquare className="h-4 w-4 text-[#A1A1AA]" />
@@ -1652,8 +1875,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
         </section>
+        )}
 
         {/* Novedades */}
+        {settingsTab === "support" && (
         <section className="flex flex-col gap-3 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-6">
           <div className="flex items-center gap-2.5 border-b border-[#1F1F23] pb-3">
             <History className="h-4 w-4 text-[#A1A1AA]" />
@@ -1673,6 +1898,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             ))}
           </div>
         </section>
+        )}
 
         {/* Pie legal */}
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1F1F23] px-1 pt-3 text-[11px] text-[#71717A] lg:col-span-12">
@@ -1721,25 +1947,39 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Eliminar cuenta Nebula"
+          aria-label={isEn ? "Delete Nebula account" : "Eliminar cuenta Nebula"}
           className="fixed inset-0 z-[190] flex items-center justify-center bg-[#09090B]/88 p-4"
         >
           <div className="w-full max-w-md space-y-4 rounded-[12px] border border-[#27272A] bg-[#111113] p-5 shadow-2xl">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <h3 className="font-display text-base font-semibold text-[#FAFAFA]">
-                Eliminar cuenta Nebula ({nebulaAccount.username})
+                {isEn
+                  ? `Delete Nebula account (${nebulaAccount.username})`
+                  : `Eliminar cuenta Nebula (${nebulaAccount.username})`}
               </h3>
               <p className="text-xs leading-relaxed text-[#A1A1AA]">
-                Para borrar tu cuenta de Supabase de forma definitiva se requiere desplegar la función de servidor incluida en el repositorio (<code className="text-[#FAFAFA]">supabase/functions/delete-account</code>). Nebula nunca realiza un borrado simulado ni incluye llaves maestras en el cliente.
+                {isEn
+                  ? "Automatic direct deletion is not enabled yet in this version. If you want to permanently remove your Nebula account and associated data, confirm below to open a deletion request."
+                  : "El borrado automático directo aún no está activado en esta versión. Si quieres eliminar de forma definitiva tu cuenta Nebula y tus datos asociados, confirma abajo para abrir una solicitud de eliminación."}
               </p>
             </div>
             <label className="block space-y-1 text-[11px] text-[#A1A1AA]">
-              <span>Escribe <strong className="text-[#FAFAFA]">ELIMINAR</strong> para confirmar solicitud o consulta el soporte:</span>
+              <span>
+                {isEn ? (
+                  <>
+                    Type <strong className="text-[#FAFAFA]">DELETE</strong> to confirm your request:
+                  </>
+                ) : (
+                  <>
+                    Escribe <strong className="text-[#FAFAFA]">ELIMINAR</strong> para confirmar tu solicitud:
+                  </>
+                )}
+              </span>
               <input
                 type="text"
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
-                placeholder="ELIMINAR"
+                placeholder={isEn ? "DELETE" : "ELIMINAR"}
                 className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
             </label>
@@ -1749,18 +1989,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={() => setDeleteNebulaOpen(false)}
                 className="obs-btn-secondary cursor-pointer px-3.5 py-2 text-xs"
               >
-                Cancelar
+                {isEn ? "Cancel" : "Cancelar"}
               </button>
               <button
                 type="button"
-                disabled={deleteConfirmText.trim().toUpperCase() !== "ELIMINAR" && deleteConfirmText.trim().toUpperCase() !== "DELETE"}
+                disabled={
+                  deleteConfirmText.trim().toUpperCase() !== "ELIMINAR" &&
+                  deleteConfirmText.trim().toUpperCase() !== "DELETE"
+                }
                 onClick={() => {
                   void openExternalUrl(GITHUB_ISSUES_URL);
                   setDeleteNebulaOpen(false);
                 }}
                 className="obs-btn-primary cursor-pointer px-3.5 py-2 text-xs font-semibold disabled:opacity-40"
               >
-                Abrir solicitud de borrado
+                {isEn ? "Open deletion request" : "Abrir solicitud de eliminación"}
               </button>
             </div>
           </div>

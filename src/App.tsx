@@ -55,7 +55,8 @@ import {
 } from "./components/layout/SplashIntro";
 import { TopNav } from "./components/layout/TopNav";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
-import { OnboardingModal } from "./components/onboarding/OnboardingModal";
+import { OnboardingModal, type OnboardingSaveValues } from "./components/onboarding/OnboardingModal";
+import { SidebarWalkthrough } from "./components/onboarding/SidebarWalkthrough";
 import { HomeView } from "./features/home/HomeView";
 import { AccountGateView } from "./features/accounts/AccountGateView";
 import { InstancesView } from "./features/instances/InstancesView";
@@ -164,6 +165,7 @@ export function App() {
   const [closePromptOpen, setClosePromptOpen] = useState(false);
   const [closePromptRemember, setClosePromptRemember] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const onboardingCheckedRef = useRef(false);
   const [javaDownloadProgress, setJavaDownloadProgress] = useState<JavaDownloadProgressEvent | null>(null);
   const [javaDownloadingMajor, setJavaDownloadingMajor] = useState<number | null>(null);
@@ -687,8 +689,9 @@ export function App() {
   }, [accountGateMode, bootstrap, refreshBootstrap]);
 
   const handleOnboardingSave = useCallback(
-    async (vals?: { language: string; ramMb: number; customDataDir: string }) => {
+    async (vals?: OnboardingSaveValues) => {
       setOnboardingOpen(false);
+      const completed = Boolean(vals);
       const nextCfg = {
         ...bootstrap.config,
         onboardingCompleted: true,
@@ -697,19 +700,35 @@ export function App() {
               language: vals.language,
               ramMb: vals.ramMb,
               customDataDir: vals.customDataDir,
+              performanceMode: vals.performanceMode,
             }
           : {}),
       };
       if (vals?.ramMb) setRamMb(vals.ramMb);
+      if (vals) setShowWallpaper(vals.showWallpaper);
       try {
         await updateLauncherConfig(nextCfg);
         await refreshBootstrap();
       } catch {
         // Silencioso en preview
       }
+      if (completed && !bootstrap.config.walkthroughCompleted) {
+        setWalkthroughOpen(true);
+      }
     },
     [bootstrap.config, refreshBootstrap]
   );
+
+  const handleWalkthroughFinish = useCallback(async () => {
+    setWalkthroughOpen(false);
+    if (bootstrap.config.walkthroughCompleted) return;
+    try {
+      await updateLauncherConfig({ ...bootstrap.config, walkthroughCompleted: true });
+      await refreshBootstrap();
+    } catch {
+      // Silencioso en preview
+    }
+  }, [bootstrap.config, refreshBootstrap]);
 
   const handleCrashAction = useCallback(
     (action: string, report: typeof crashReport) => {
@@ -1137,6 +1156,7 @@ export function App() {
           onActiveAccountRemoved={returnToAccountGate}
           onSignOut={returnToAccountGate}
           onOpenOnboarding={() => setOnboardingOpen(true)}
+          onOpenWalkthrough={() => setWalkthroughOpen(true)}
           onActiveAccountSelected={handleActiveAccountSelected}
           updaterState={updaterState}
           onCheckUpdates={() => void handleCheckUpdates(false)}
@@ -1206,8 +1226,21 @@ export function App() {
         systemRamTotalMb={bootstrap.systemRamTotalMb || 0}
         currentDataDir={bootstrap.sandboxMcDir}
         customDataDir={bootstrap.config.customDataDir || ""}
+        initialPerformanceMode={Boolean(bootstrap.config.performanceMode)}
+        initialShowWallpaper={showWallpaper}
+        detectedJavas={bootstrap.detectedJavas}
+        onDownloadJava={handleDownloadJava}
+        javaDownloadingMajor={javaDownloadingMajor}
+        javaDownloadProgress={javaDownloadProgress}
+        javaDownloadError={javaDownloadError}
         onSkip={() => void handleOnboardingSave()}
         onComplete={(vals) => void handleOnboardingSave(vals)}
+      />
+
+      <SidebarWalkthrough
+        open={walkthroughOpen}
+        language={bootstrap.config.language}
+        onFinish={() => void handleWalkthroughFinish()}
       />
     </div>
     {introActive && (

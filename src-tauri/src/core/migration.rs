@@ -36,6 +36,8 @@ pub struct LauncherConfig {
     #[serde(default)]
     pub onboarding_completed: bool,
     #[serde(default)]
+    pub walkthrough_completed: bool,
+    #[serde(default)]
     pub custom_data_dir: String,
     pub migrated_from_electron_at: Option<u64>,
     pub omitted_plaintext_secrets_count: usize,
@@ -67,6 +69,7 @@ impl Default for LauncherConfig {
             auto_update: true,
             performance_mode: false,
             onboarding_completed: false,
+            walkthrough_completed: false,
             custom_data_dir: String::new(),
             migrated_from_electron_at: None,
             omitted_plaintext_secrets_count: 0,

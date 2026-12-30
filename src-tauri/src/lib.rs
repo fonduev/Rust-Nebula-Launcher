@@ -288,6 +288,8 @@ pub fn run() {
             commands::execute_cleanup_cmd,
             commands::scan_unused_versions_cmd,
             commands::clean_unused_versions_cmd,
+            commands::pick_directory_cmd,
+            commands::open_directory_cmd,
             commands::export_diagnostics_zip_cmd,
             commands::export_profile_json_cmd,
             commands::detect_external_launchers_cmd,
