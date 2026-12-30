@@ -5,6 +5,7 @@ fn main() {
     let tauri_conf_path = Path::new("../src-tauri/tauri.conf.json");
     println!("cargo:rerun-if-changed={}", tauri_conf_path.display());
     println!("cargo:rerun-if-changed=../src-tauri/icons/icon.ico");
+    println!("cargo:rerun-if-changed=../src-tauri/icons/128x128@2x.png");
 
     let raw = fs::read_to_string(tauri_conf_path)
         .expect("Failed to read ../src-tauri/tauri.conf.json (single source of truth for pubkey)");

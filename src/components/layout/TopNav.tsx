@@ -131,13 +131,14 @@ export const TopNav: React.FC<TopNavProps> = ({
       data-tauri-drag-region
       className="relative z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#1F1F23] bg-[#09090B] px-3"
     >
-      {/* Marca izquierda limpia: solo ícono + Nebula */}
+      {/* Marca izquierda limpia: nuevo logo + Nebula */}
       <div data-tauri-drag-region className="flex shrink-0 items-center gap-2">
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border border-[#1F1F23] bg-[#111113]">
-          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-[#FAFAFA]" fill="currentColor">
-            <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
-          </svg>
-        </div>
+        <img
+          src="/logos/nebula-logo.png"
+          alt="Nebula"
+          className="h-7 w-7 shrink-0 select-none object-contain"
+          draggable={false}
+        />
         <span className="font-display whitespace-nowrap text-sm font-semibold tracking-tight text-[#FAFAFA]">
           Nebula
         </span>

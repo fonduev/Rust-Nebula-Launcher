@@ -30,12 +30,13 @@ use windows_sys::Win32::Graphics::GdiPlus::{
     GdipCreateFontFamilyFromName, GdipCreateFromHDC, GdipCreatePath, GdipCreatePen1,
     GdipCreateSolidFill, GdipCreateStringFormat, GdipDeleteBrush, GdipDeleteFont,
     GdipDeleteFontFamily, GdipDeleteGraphics, GdipDeletePath, GdipDeletePen,
-    GdipDeleteStringFormat, GdipDrawLine, GdipDrawPath, GdipDrawString, GdipFillPath,
-    GdipMeasureString, GdipSetSmoothingMode, GdipSetStringFormatAlign,
+    GdipDeleteStringFormat, GdipDrawImageRect, GdipDrawLine, GdipDrawPath, GdipDrawString,
+    GdipFillPath, GdipLoadImageFromStream, GdipMeasureString, GdipSetInterpolationMode,
+    GdipSetPixelOffsetMode, GdipSetSmoothingMode, GdipSetStringFormatAlign,
     GdipSetStringFormatLineAlign, GdipSetTextRenderingHint, GdipStringFormatGetGenericTypographic,
     GdiplusShutdown, GdiplusStartup, GdiplusStartupInput, GpBrush, GpFont, GpFontFamily,
-    GpGraphics, GpPath, GpPen, GpSolidFill, GpStringFormat, PointF, RectF, SmoothingModeAntiAlias,
-    TextRenderingHintClearTypeGridFit, UnitPixel,
+    GpGraphics, GpImage, GpPath, GpPen, GpSolidFill, GpStringFormat, PointF, RectF,
+    SmoothingModeAntiAlias, TextRenderingHintClearTypeGridFit, UnitPixel,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
@@ -129,6 +130,39 @@ struct AppCtx {
 }
 
 static APP_CTX: OnceLock<Mutex<AppCtx>> = OnceLock::new();
+static LOGO_IMAGE: OnceLock<usize> = OnceLock::new();
+const LOGO_PNG: &[u8] = include_bytes!("../../src-tauri/icons/128x128@2x.png");
+
+#[link(name = "shlwapi")]
+extern "system" {
+    fn SHCreateMemStream(p_init: *const u8, cb_init: u32) -> *mut std::ffi::c_void;
+}
+
+#[repr(C)]
+struct IStreamVtbl {
+    query_interface: usize,
+    add_ref: usize,
+    release: unsafe extern "system" fn(*mut std::ffi::c_void) -> u32,
+}
+
+fn load_embedded_logo() -> *mut GpImage {
+    let raw = *LOGO_IMAGE.get_or_init(|| unsafe {
+        let stream = SHCreateMemStream(LOGO_PNG.as_ptr(), LOGO_PNG.len() as u32);
+        if stream.is_null() {
+            return 0;
+        }
+        let mut img: *mut GpImage = null_mut();
+        let status = GdipLoadImageFromStream(stream as *mut _, &mut img);
+        let vtbl = *(stream as *const *const IStreamVtbl);
+        ((*vtbl).release)(stream);
+        if status == 0 && !img.is_null() {
+            img as usize
+        } else {
+            0
+        }
+    });
+    raw as *mut GpImage
+}
 
 fn to_wide(s: &str) -> Vec<u16> {
     OsStr::new(s).encode_wide().chain(Some(0)).collect()
@@ -166,26 +200,6 @@ fn make_round_rect(x: f32, y: f32, w: f32, h: f32, radius: f32) -> *mut GpPath {
             GdipAddPathArc(path, x + w - d, y + h - d, d, d, 0.0, 90.0);
             GdipAddPathArc(path, x, y + h - d, d, d, 90.0, 90.0);
         }
-        GdipClosePathFigure(path);
-    }
-    path
-}
-
-fn make_star_path(cx: f32, cy: f32, outer: f32, inner: f32) -> *mut GpPath {
-    let mut path: *mut GpPath = null_mut();
-    let pts = [
-        PointF { X: cx, Y: cy - outer },
-        PointF { X: cx + inner, Y: cy - inner },
-        PointF { X: cx + outer, Y: cy },
-        PointF { X: cx + inner, Y: cy + inner },
-        PointF { X: cx, Y: cy + outer },
-        PointF { X: cx - inner, Y: cy + inner },
-        PointF { X: cx - outer, Y: cy },
-        PointF { X: cx - inner, Y: cy - inner },
-    ];
-    unsafe {
-        GdipCreatePath(0, &mut path);
-        GdipAddPathPolygon(path, pts.as_ptr(), pts.len() as i32);
         GdipClosePathFigure(path);
     }
     path
@@ -545,28 +559,35 @@ fn draw_logo_and_title(
     title_font: *mut GpFont,
     mono_font: *mut GpFont,
 ) {
-    let badge_scale = if is_error { 1.0 } else { 1.0 + pulse * 0.03 };
-    let badge_size = sx(56.0) * badge_scale;
+    let badge_scale = if is_error { 1.0 } else { 1.0 + pulse * 0.02 };
+    let badge_size = sx(60.0) * badge_scale;
     let badge_x = fw * 0.5 - badge_size * 0.5;
     let badge_y = logo_cy - badge_size * 0.5;
 
-    let badge_path = make_round_rect(badge_x, badge_y, badge_size, badge_size, sx(12.0) * badge_scale);
-    fill_solid(g, badge_path, argb(255, 17, 17, 19));
-    let border_col = if is_error {
-        argb(140, 239, 68, 68)
+    let logo_img = load_embedded_logo();
+    if !logo_img.is_null() {
+        unsafe {
+            GdipSetInterpolationMode(g, 7 /* InterpolationModeHighQualityBicubic */);
+            GdipSetPixelOffsetMode(g, 4 /* PixelOffsetModeHighQuality */);
+            GdipDrawImageRect(g, logo_img, badge_x, badge_y, badge_size, badge_size);
+        }
+        if is_error {
+            let err_path = make_round_rect(
+                badge_x - sx(1.0),
+                badge_y - sx(1.0),
+                badge_size + sx(2.0),
+                badge_size + sx(2.0),
+                sx(13.0),
+            );
+            stroke_path(g, err_path, argb(190, 239, 68, 68), 1.4);
+            unsafe { GdipDeletePath(err_path) };
+        }
     } else {
-        argb(255, 31, 31, 35)
-    };
-    stroke_path(g, badge_path, border_col, 1.0);
-    unsafe { GdipDeletePath(badge_path) };
-
-    let star = make_star_path(fw * 0.5, logo_cy, sx(14.5) * badge_scale, sx(4.0) * badge_scale);
-    fill_solid(
-        g,
-        star,
-        if is_error { argb(255, 239, 68, 68) } else { argb(255, 250, 250, 250) },
-    );
-    unsafe { GdipDeletePath(star) };
+        let badge_path = make_round_rect(badge_x, badge_y, badge_size, badge_size, sx(12.0));
+        fill_solid(g, badge_path, argb(255, 17, 17, 19));
+        stroke_path(g, badge_path, argb(255, 31, 31, 35), 1.0);
+        unsafe { GdipDeletePath(badge_path) };
+    }
 
     let title_text = "Nebula Launcher";
     let title_m = measure_text(g, title_text, title_font, fw);

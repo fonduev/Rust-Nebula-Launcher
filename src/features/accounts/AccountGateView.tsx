@@ -150,11 +150,12 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
         <div className="w-full max-w-5xl space-y-6">
           {/* Encabezado */}
           <div className="flex flex-col items-center text-center">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-[12px] border border-[#1F1F23] bg-[#111113]">
-              <svg viewBox="0 0 24 24" className="h-7 w-7 text-[#FAFAFA]" fill="currentColor">
-                <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
-              </svg>
-            </div>
+            <img
+              src="/logos/nebula-logo.png"
+              alt="Nebula Launcher"
+              className="mb-3 h-14 w-14 select-none object-contain"
+              draggable={false}
+            />
             <h1 className="font-display text-2xl font-semibold tracking-tight text-[#FAFAFA]">
               Nebula Launcher
             </h1>
