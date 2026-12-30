@@ -771,7 +771,7 @@ export function App() {
         logCount={logs.length}
       />
 
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <TopNav transparent={Boolean(activeHomeBackgroundUrl) && activeTab === "home"} />
 
       {bootstrapError && (

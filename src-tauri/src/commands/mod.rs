@@ -277,7 +277,10 @@ pub async fn update_launcher_config(
 ) -> Result<LauncherConfig, String> {
     let mc_dir = resolve_sandbox_mc_dir();
     let data_dir = resolve_launcher_data_dir(&mc_dir);
-    save_launcher_config(&data_dir, &config)?;
+    let to_save = config.clone();
+    tokio::task::spawn_blocking(move || save_launcher_config(&data_dir, &to_save))
+        .await
+        .map_err(|e| format!("Error guardando configuración: {e}"))??;
     rpc.set_enabled(config.discord_rpc).await;
     Ok(config)
 }
@@ -1097,23 +1100,29 @@ pub async fn get_nebula_realtime_session_cmd(
 }
 
 #[tauri::command]
-pub fn get_gpu_diagnostics_cmd() -> crate::core::gpu_perf::GpuDiagnosticsSnapshot {
+pub async fn get_gpu_diagnostics_cmd() -> Result<crate::core::gpu_perf::GpuDiagnosticsSnapshot, String> {
     let mc_dir = resolve_sandbox_mc_dir();
     let data_dir = resolve_launcher_data_dir(&mc_dir);
-    crate::core::gpu_perf::get_gpu_diagnostics(&data_dir)
+    tokio::task::spawn_blocking(move || crate::core::gpu_perf::get_gpu_diagnostics(&data_dir))
+        .await
+        .map_err(|e| format!("Error leyendo diagnóstico GPU: {e}"))
 }
 
 #[tauri::command]
-pub fn set_launcher_high_perf_gpu_cmd(enabled: bool) -> Result<Option<String>, String> {
+pub async fn set_launcher_high_perf_gpu_cmd(enabled: bool) -> Result<Option<String>, String> {
     let mc_dir = resolve_sandbox_mc_dir();
     let data_dir = resolve_launcher_data_dir(&mc_dir);
-    let exe_path = std::env::current_exe()
-        .map_err(|e| format!("No se pudo obtener ruta de nebula-launcher.exe: {e}"))?;
-    let val = crate::core::gpu_perf::set_windows_gpu_preference(&exe_path, enabled)?;
-    let mut cfg = crate::core::migration::load_launcher_config(&data_dir);
-    cfg.gpu_high_perf = enabled;
-    save_launcher_config(&data_dir, &cfg)?;
-    Ok(val)
+    tokio::task::spawn_blocking(move || {
+        let exe_path = std::env::current_exe()
+            .map_err(|e| format!("No se pudo obtener ruta de nebula-launcher.exe: {e}"))?;
+        let val = crate::core::gpu_perf::set_windows_gpu_preference(&exe_path, enabled)?;
+        let mut cfg = crate::core::migration::load_launcher_config(&data_dir);
+        cfg.gpu_high_perf = enabled;
+        save_launcher_config(&data_dir, &cfg)?;
+        Ok(val)
+    })
+    .await
+    .map_err(|e| format!("Error actualizando preferencia GPU: {e}"))?
 }
 
 #[tauri::command]

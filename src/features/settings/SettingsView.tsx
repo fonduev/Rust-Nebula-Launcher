@@ -387,8 +387,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const primaryJava = bootstrap.detectedJavas[0];
 
   return (
-    <div className="relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-4">
-      <div className="galaxy-scrollbar grid flex-1 grid-cols-1 gap-4 overflow-y-auto pr-1 lg:grid-cols-12">
+    <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden px-6 pb-6 pt-4">
+      <div className="galaxy-scrollbar grid min-h-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto overscroll-contain pr-1 lg:grid-cols-12">
         {/* Cuentas */}
         <section className="flex flex-col gap-4 rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] pb-3.5">
@@ -686,6 +686,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     max={32768}
                     step={256}
                     value={configDraft.ramMb}
+                    onWheel={(e) => e.currentTarget.blur()}
                     onChange={(e) =>
                       setConfigDraft((p) => ({ ...p, ramMb: Number(e.target.value) || 4096 }))
                     }
@@ -697,6 +698,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span className="text-[11px] text-[#A1A1AA]">Idioma</span>
                   <select
                     value={configDraft.language}
+                    onWheel={(e) => {
+                      if (document.activeElement === e.currentTarget) e.currentTarget.blur();
+                    }}
                     onChange={(e) => setConfigDraft((p) => ({ ...p, language: e.target.value }))}
                     className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
                   >
@@ -1076,6 +1080,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex flex-wrap items-center gap-1.5">
                 <select
                   value={configDraft.mesaDriver === "llvmpipe" ? "llvmpipe" : "d3d12"}
+                  onWheel={(e) => {
+                    if (document.activeElement === e.currentTarget) e.currentTarget.blur();
+                  }}
                   onChange={(e) => {
                     const nextCfg = { ...configDraft, mesaDriver: e.target.value };
                     setConfigDraft(nextCfg);
@@ -1200,6 +1207,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span className="text-[11px] text-[#A1A1AA]">Instancia</span>
                   <select
                     value={activeJavaInstance.folderName}
+                    onWheel={(e) => {
+                      if (document.activeElement === e.currentTarget) e.currentTarget.blur();
+                    }}
                     onChange={(e) => {
                       setJavaInstanceFolder(e.target.value);
                       setJavaFeedback(null);
@@ -1219,6 +1229,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <select
                     disabled={savingJava}
                     value={activeJavaInstance.javaPath ?? ""}
+                    onWheel={(e) => {
+                      if (document.activeElement === e.currentTarget) e.currentTarget.blur();
+                    }}
                     onChange={(e) => void handleSaveInstanceJava(e.target.value)}
                     className="w-full cursor-pointer rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] disabled:opacity-60"
                   >
@@ -1325,7 +1338,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Novedades</h2>
           </div>
 
-          <div className="galaxy-scrollbar max-h-[200px] space-y-2.5 overflow-y-auto pr-1 text-xs">
+          <div className="space-y-2.5 text-xs">
             {CHANGELOG_RELEASES.map((rel) => (
               <div key={rel.heading} className="rounded-[8px] border border-[#1F1F23] bg-[#09090B] p-3">
                 <div className="mb-1.5 font-medium text-[#FAFAFA]">{rel.heading}</div>
