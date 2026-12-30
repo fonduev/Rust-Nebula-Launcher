@@ -91,6 +91,7 @@ pub struct GameStateEvent {
 }
 
 pub struct ActiveGameEntry {
+    pub instance_folder: String,
     pub version_id: String,
     pub pid: u32,
     pub kill_tx: Option<oneshot::Sender<()>>,
@@ -572,6 +573,14 @@ pub async fn launch_game_flow(
         req.instance_folder.as_deref(),
     )?;
 
+    {
+        let runs = state.lock().await;
+        if runs.values().any(|game| game.instance_folder == target.instance_folder) {
+            return Err("Esta instancia ya está en marcha.".into());
+        }
+        // Retry once before launch if the launcher was closed before Minecraft.
+        crate::core::workshop::apply_pending(&target.game_dir.join("mods"))?;
+    }
     let run_id = uuid::Uuid::new_v4().as_simple().to_string();
     emit_state(
         &app,
@@ -931,6 +940,7 @@ pub async fn launch_game_flow(
         guard.insert(
             run_id.clone(),
             ActiveGameEntry {
+                instance_folder: target.instance_folder.clone(),
                 version_id: effective_version_id.clone(),
                 pid,
                 kill_tx: Some(kill_tx),
@@ -1035,6 +1045,17 @@ pub async fn launch_game_flow(
         let remaining = {
             let mut guard = state_wait.lock().await;
             guard.remove(&rid_wait);
+            if exit_status.is_ok() && !guard.values().any(|game| game.instance_folder == inst_folder_wait) {
+                let result = crate::core::workshop::apply_pending(&game_dir_wait.join("mods"));
+                let message = match result {
+                    Ok(0) => None,
+                    Ok(count) => Some(format!("Taller: {count} cambios preparados para el próximo inicio.")),
+                    Err(e) => Some(format!("Taller: cambios pendientes. {e}")),
+                };
+                if let Some(text) = message {
+                    emit_log(&app_wait, &rid_wait, &vid_wait, "system", &text);
+                }
+            }
             guard.len()
         };
 

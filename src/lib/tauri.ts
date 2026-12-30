@@ -194,7 +194,10 @@ export interface InstalledModEntry {
   filename: string;
   enabled: boolean;
   sizeBytes: number;
-  sha1: string;
+  pending: boolean;
+  displayName?: string | null;
+  version?: string | null;
+  icon?: string | null;
 }
 
 export interface SavedWorldSummary {
@@ -848,6 +851,14 @@ export async function generateShareCode(instanceFolder: string): Promise<ShareCo
 
 export async function redeemShareCode(code: string): Promise<ModpackImportResult> {
   return invoke<ModpackImportResult>("redeem_share_code_cmd", { code });
+}
+
+export async function importInstanceMod(instanceFolder: string, file: File): Promise<InstalledModEntry> {
+  if (file.size > 256 * 1024 * 1024) throw new Error("El mod supera los 256 MB.");
+  const encode = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+  return invoke<InstalledModEntry>("import_instance_mod_cmd", await file.arrayBuffer(), {
+    headers: { "x-instance": encode(instanceFolder), "x-filename": encode(file.name) },
+  });
 }
 
 export async function listInstanceMods(instanceFolder: string): Promise<InstalledModEntry[]> {

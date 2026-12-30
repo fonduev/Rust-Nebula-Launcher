@@ -27,6 +27,7 @@ pub mod updater;
 mod linux_vault;
 pub mod vault;
 pub mod version_panoramas;
+pub mod workshop;
 pub mod worlds;
 pub mod zip_extract;
 

@@ -26,7 +26,7 @@ use crate::core::modpacks::{
     delete_instance_in_sandbox, delete_instance_mod, delete_quarantined_mod, export_instance_zip,
     generate_share_code, import_local_modpack_bytes, import_local_modpack_path,
     install_modrinth_modpack, list_instance_mods, list_quarantined_mods, quarantine_instance_mod,
-    redeem_share_code, restore_quarantined_mod, toggle_instance_mod, ExportInstanceZipResult,
+    redeem_share_code, restore_quarantined_mod, ExportInstanceZipResult,
     InstalledModEntry, ModpackImportResult, ShareCodeResult,
 };
 use crate::core::modrinth::{
@@ -444,6 +444,31 @@ pub async fn redeem_share_code_cmd(code: String) -> Result<ModpackImportResult, 
 }
 
 #[tauri::command]
+pub async fn import_instance_mod_cmd(request: tauri::ipc::Request<'_>) -> Result<InstalledModEntry, String> {
+    use crate::core::workshop::{import_jar, MAX_JAR_BYTES};
+    use base64::{engine::general_purpose::STANDARD, Engine};
+
+    let header = |key: &str| {
+        request.headers().get(key)
+            .and_then(|value| STANDARD.decode(value.as_bytes()).ok())
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .ok_or_else(|| "Falta el nombre del archivo o de la instancia.".to_string())
+    };
+    let folder = header("x-instance")?;
+    let filename = header("x-filename")?;
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("Selecciona un archivo .jar.".into());
+    };
+    if data.len() > MAX_JAR_BYTES {
+        return Err("El mod supera los 256 MB.".into());
+    }
+    let bytes = data.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        import_jar(&resolve_sandbox_mc_dir(), &folder, &filename, &bytes)
+    }).await.map_err(|_| "No se pudo leer el mod.".to_string())?
+}
+
+#[tauri::command]
 pub async fn list_instance_mods_cmd(
     instance_folder: String,
 ) -> Result<Vec<InstalledModEntry>, String> {
@@ -453,11 +478,14 @@ pub async fn list_instance_mods_cmd(
 
 #[tauri::command]
 pub async fn toggle_instance_mod_cmd(
+    state: State<'_, LauncherState>,
     instance_folder: String,
     filename: String,
 ) -> Result<InstalledModEntry, String> {
     let mc_dir = resolve_sandbox_mc_dir();
-    toggle_instance_mod(&mc_dir, &instance_folder, &filename).await
+    let runs = state.active_runs.lock().await;
+    let running = runs.values().any(|game| game.instance_folder == instance_folder);
+    crate::core::workshop::toggle(&mc_dir, &instance_folder, &filename, running)
 }
 
 #[tauri::command]

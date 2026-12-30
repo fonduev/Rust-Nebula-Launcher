@@ -11,49 +11,37 @@ import {
   Globe,
   Layers,
   MoreHorizontal,
-  Package,
+  Blocks,
   Play,
   Plus,
   RefreshCw,
   Search,
   Share2,
   ShieldAlert,
-  ShieldCheck,
   Square,
   Trash2,
   X,
-  Zap,
 } from "lucide-react";
 import { FloatingMenu } from "../../components/ui/FloatingMenu";
+import { ModWorkshop } from "./ModWorkshop";
 import { WorldsOptionsModal } from "./WorldsOptionsModal";
 import {
   checkVersionJava,
   createVanillaInstance,
   deleteInstance,
-  deleteInstanceMod,
-  deleteQuarantinedMod,
   detectJavas,
-  detectRenderModConflicts,
   exportInstanceZip,
   fetchLoaderVersions,
   fetchVanillaVersions,
   generateShareCode,
-  installFabricFpsBoost,
   installLoaderInstance,
-  listInstanceMods,
-  listQuarantinedMods,
   openInstanceFolder,
-  quarantineInstanceMod,
-  restoreQuarantinedMod,
-  toggleInstanceMod,
   updateInstanceAppearance,
   type AppBootstrap,
-  type InstalledModEntry,
   type JavaCompatibilityReport,
   type JavaRuntime,
   type LoaderVersionOption,
   type RemoteVersionSummary,
-  type RenderModConflict,
   type SandboxInstance,
   type ShareCodeResult,
   type SupportedLoader,
@@ -119,19 +107,15 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [deleteTarget, setDeleteTarget] = useState<SandboxInstance | null>(null);
 
   const [managedInstance, setManagedInstance] = useState<SandboxInstance | null>(null);
-  const [manageTab, setManageTab] = useState<"mods" | "quarantine" | "appearance">("mods");
+  const [manageTab, setManageTab] = useState<"mods" | "appearance">("mods");
   const [worldsInstance, setWorldsInstance] = useState<SandboxInstance | null>(null);
-  const [modsList, setModsList] = useState<InstalledModEntry[]>([]);
-  const [quarantinedList, setQuarantinedList] = useState<InstalledModEntry[]>([]);
-  const [renderConflicts, setRenderConflicts] = useState<RenderModConflict[]>([]);
-  const [confirmDeleteQuarantined, setConfirmDeleteQuarantined] = useState<string | null>(null);
   const [editDescDraft, setEditDescDraft] = useState("");
   const [editBannerDraft, setEditBannerDraft] = useState("");
   const [editIconDraft, setEditIconDraft] = useState("");
-  const [loadingMods, setLoadingMods] = useState(false);
   const [shareResult, setShareResult] = useState<ShareCodeResult | null>(null);
   const [busyManage, setBusyManage] = useState(false);
   useEscape(!!deleteTarget || !!managedInstance, () => {
+    if (busyManage) return;
     if (deleteTarget) setDeleteTarget(null);
     else setManagedInstance(null);
   });
@@ -149,109 +133,13 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const refreshManagedMods = async (folderName: string) => {
-    const [active, q, conflicts] = await Promise.all([
-      listInstanceMods(folderName),
-      listQuarantinedMods(folderName),
-      detectRenderModConflicts(folderName).catch(() => []),
-    ]);
-    setModsList(active);
-    setQuarantinedList(q);
-    setRenderConflicts(conflicts);
-  };
-
-  const openManageModal = async (inst: SandboxInstance) => {
+  const openManageModal = (inst: SandboxInstance) => {
     setManagedInstance(inst);
     setManageTab("mods");
     setShareResult(null);
-    setConfirmDeleteQuarantined(null);
     setEditDescDraft(inst.description ?? "");
     setEditBannerDraft("");
     setEditIconDraft("");
-    setLoadingMods(true);
-    try {
-      await refreshManagedMods(inst.folderName);
-    } catch (err) {
-      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
-      setModsList([]);
-      setQuarantinedList([]);
-    } finally {
-      setLoadingMods(false);
-    }
-  };
-
-  const handleToggleMod = async (mod: InstalledModEntry) => {
-    if (!managedInstance) return;
-    try {
-      await toggleInstanceMod(managedInstance.folderName, mod.filename);
-      await refreshManagedMods(managedInstance.folderName);
-    } catch (err) {
-      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
-    }
-  };
-
-  const handleQuarantineMod = async (mod: InstalledModEntry) => {
-    if (!managedInstance) return;
-    try {
-      await quarantineInstanceMod(managedInstance.folderName, mod.filename);
-      await refreshManagedMods(managedInstance.folderName);
-      notify({ ok: true, text: `"${mod.filename}" movido a cuarentena.` });
-    } catch (err) {
-      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
-    }
-  };
-
-  const handleRestoreQuarantined = async (mod: InstalledModEntry) => {
-    if (!managedInstance) return;
-    try {
-      await restoreQuarantinedMod(managedInstance.folderName, mod.filename);
-      await refreshManagedMods(managedInstance.folderName);
-      notify({ ok: true, text: `"${mod.filename}" restaurado.` });
-    } catch (err) {
-      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
-    }
-  };
-
-  const handleDeleteQuarantinedPermanent = async (mod: InstalledModEntry) => {
-    if (!managedInstance) return;
-    try {
-      await deleteQuarantinedMod(managedInstance.folderName, mod.filename);
-      setConfirmDeleteQuarantined(null);
-      await refreshManagedMods(managedInstance.folderName);
-      notify({ ok: true, text: `"${mod.filename}" eliminado definitivamente.` });
-    } catch (err) {
-      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
-    }
-  };
-
-  const handleDeleteMod = async (mod: InstalledModEntry) => {
-    if (!managedInstance) return;
-    try {
-      await deleteInstanceMod(managedInstance.folderName, mod.filename);
-      await refreshManagedMods(managedInstance.folderName);
-      notify({ ok: true, text: `"${mod.filename}" eliminado.` });
-    } catch (err) {
-      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
-    }
-  };
-
-  const handleInstallFpsBoost = async () => {
-    if (!managedInstance) return;
-    setBusyManage(true);
-    try {
-      const report = await installFabricFpsBoost(managedInstance.folderName);
-      await refreshManagedMods(managedInstance.folderName);
-      const parts = [
-        `Instalados: ${report.installed.length}`,
-        report.skipped.length > 0 ? `ya estaban: ${report.skipped.length}` : null,
-        report.warnings.length > 0 ? `avisos: ${report.warnings.join(" | ")}` : null,
-      ].filter(Boolean);
-      notify({ ok: true, text: `Optimización aplicada (${parts.join(" · ")}).` });
-    } catch (err) {
-      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusyManage(false);
-    }
   };
 
   const handleSaveAppearance = async (overrideBanner?: string, overrideIcon?: string) => {
@@ -288,12 +176,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       setBusyManage(false);
     }
   };
-
-  const handleGenerateShare = async () => {
-    if (!managedInstance) return;
+  const handleGenerateShare = async (target = managedInstance) => {
+    if (!target || busyManage) return;
     setBusyManage(true);
     try {
-      const res = await generateShareCode(managedInstance.folderName);
+      const res = await generateShareCode(target.folderName);
       setShareResult(res);
       notify({ ok: true, text: `Código generado (${res.onlineMods} mods en línea, ${res.configFiles} ajustes).` });
     } catch (err) {
@@ -597,7 +484,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
 
                     <div className="relative mt-4 flex items-center justify-between gap-2 pt-2">
                       <span className="tabular-nums shrink-0 whitespace-nowrap text-[11px] text-[#A1A1AA]">
-                        {inst.playtimeMinutes} min jugados
+                        {inst.playtimeMinutes >= 60 ? Math.floor(inst.playtimeMinutes / 60) + " h " : ""}{inst.playtimeMinutes % 60} min
                       </span>
                       <div className="flex items-center gap-1.5">
                         {inst.isSupportedPhase1 ? (
@@ -636,6 +523,12 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         )}
 
                         <button
+                          className="inline-flex h-7 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium text-[#FAFAFA] hover:bg-[#27272A]"
+                          aria-label={`Abrir taller de ${inst.name}`}
+                          onClick={e => {e.stopPropagation(); openManageModal(inst);}}>
+                          <Blocks size={13} />Taller
+                        </button>
+                        <button
                           type="button"
                           aria-label={`Más acciones para ${inst.name}`}
                           aria-haspopup="menu"
@@ -668,8 +561,8 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 cardMenuState
                   ? [
                       {
-                        label: "Mods y detalles",
-                        icon: <Package className="h-3.5 w-3.5" />,
+                        label: "Taller de modpacks",
+                        icon: <Blocks className="h-3.5 w-3.5" />,
                         onClick: () => void openManageModal(cardMenuState.inst),
                       },
                       {
@@ -691,15 +584,8 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         dividerBefore: true,
                         onClick: () => {
                           const target = cardMenuState.inst;
-                          void openManageModal(target).then(async () => {
-                            try {
-                              const res = await generateShareCode(target.folderName);
-                              setShareResult(res);
-                              notify({ ok: true, text: `Código generado (${res.onlineMods} mods en línea).` });
-                            } catch (err) {
-                              notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
-                            }
-                          });
+                          openManageModal(target);
+                          void handleGenerateShare(target);
                         },
                       },
                       {
@@ -719,6 +605,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       {
                         label: "Eliminar",
                         icon: <Trash2 className="h-3.5 w-3.5" />,
+                        disabled: isGameRunning || isPreparing,
                         danger: true,
                         dividerBefore: true,
                         onClick: () => setDeleteTarget(cardMenuState.inst),
@@ -1085,170 +972,35 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       )}
 
       {managedInstance && (
-        <div role="dialog" aria-modal="true" aria-label="Gestionar instancia" className="fixed inset-0 z-40 flex items-center justify-center bg-[#09090B]/82 p-4">
-          <div className="flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-[10px] border border-[#27272A] bg-[#111113] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#1F1F23] px-5 py-3.5">
-              <div>
-                <h2 className="text-sm font-semibold text-[#FAFAFA]">{managedInstance.name}</h2>
-                <p className="tabular-nums text-[11px] text-[#71717A]">
-                  {managedInstance.loader} · {managedInstance.mcVersion} · {modsList.length} mods
-                </p>
+        <div role="dialog" aria-modal="true" aria-labelledby="workshop-title" className="fixed inset-0 z-40 flex items-center justify-center bg-[#09090B]/85 px-5 pb-5 pt-10">
+          <div className="workshop-window">
+            <header className="flex min-w-0 items-center gap-3 border-b border-[#27272A] px-5 py-4">
+              {managedInstance.customIconUrl
+                ? <img className="workshop-icon" src={managedInstance.customIconUrl} alt="" onError={event => { event.currentTarget.hidden = true; }} />
+                : <div className="workshop-icon"><Blocks size={19} /></div>}
+              <div className="min-w-0 flex-1">
+                <h2 id="workshop-title" className="font-display text-[17px] font-semibold leading-5">Taller de modpacks</h2>
+                <p className="mt-1 truncate text-[11px] text-[#A1A1AA]">{managedInstance.name} · {managedInstance.loader} · {managedInstance.mcVersion}</p>
               </div>
-              <button
-                type="button"
-                aria-label="Cerrar gestión"
-                onClick={() => setManagedInstance(null)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex flex-col gap-2.5 border-b border-[#1F1F23] bg-[#09090B] px-5 py-2.5">
-              <div className="inline-flex w-fit rounded-[7px] border border-[#27272A] bg-[#111113] p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setManageTab("mods")}
-                  className={`cursor-pointer rounded-[5px] px-3 py-1 font-medium transition-colors ${
-                    manageTab === "mods" ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A] hover:text-[#FAFAFA]"
-                  }`}
-                >
-                  Mods ({modsList.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setManageTab("quarantine")}
-                  className={`cursor-pointer rounded-[5px] px-3 py-1 font-medium transition-colors ${
-                    manageTab === "quarantine" ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A] hover:text-[#FAFAFA]"
-                  }`}
-                >
-                  Cuarentena ({quarantinedList.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setManageTab("appearance")}
-                  className={`cursor-pointer rounded-[5px] px-3 py-1 font-medium transition-colors ${
-                    manageTab === "appearance" ? "bg-[#27272A] text-[#FAFAFA]" : "text-[#71717A] hover:text-[#FAFAFA]"
-                  }`}
-                >
-                  Apariencia
-                </button>
+              <div className="flex gap-1 rounded-[9px] border border-[#27272A] bg-[#09090B] p-0.5">
+                {(["mods", "appearance"] as const).map(id =>
+                  <button key={id} disabled={busyManage} aria-pressed={id === manageTab} onClick={() => setManageTab(id)}
+                    className="rounded-md px-3 py-1.5 font-medium text-[#A1A1AA] hover:text-[#FAFAFA] aria-pressed:bg-[#27272A] aria-pressed:text-[#FAFAFA]">
+                    {id === "mods" ? "Mods" : "Apariencia"}
+                  </button>)}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {managedInstance.loader.toLowerCase() === "fabric" && (
-                  <button
-                    type="button"
-                    disabled={busyManage}
-                    onClick={() => void handleInstallFpsBoost()}
-                    className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-                  >
-                    <Zap className="h-3.5 w-3.5" />
-                    Optimizar FPS
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={busyManage}
-                  onClick={() => void handleGenerateShare()}
-                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-                >
-                  <Share2 className="h-3.5 w-3.5" />
-                  Compartir
-                </button>
-                <button
-                  type="button"
-                  disabled={busyManage}
-                  onClick={() => void handleExportZip()}
-                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-                >
-                  <FileArchive className="h-3.5 w-3.5" />
-                  Exportar ZIP
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void openInstanceFolder(managedInstance.folderName, "mods").catch((err) =>
-                      notify({ ok: false, text: err instanceof Error ? err.message : String(err) })
-                    )
-                  }
-                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
-                >
-                  <FolderOpen className="h-3.5 w-3.5" />
-                  Carpeta mods
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void openInstanceFolder(managedInstance.folderName, "instance").catch((err) =>
-                      notify({ ok: false, text: err instanceof Error ? err.message : String(err) })
-                    )
-                  }
-                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
-                >
-                  <FolderOpen className="h-3.5 w-3.5" />
-                  Carpeta
-                </button>
-                <button
-                  type="button"
-                  disabled={busyManage}
-                  onClick={() => setDeleteTarget(managedInstance)}
-                  className="obs-btn-secondary ml-auto inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA] disabled:opacity-50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Eliminar
-                </button>
-              </div>
-            </div>
-
-
-
-            {renderConflicts.length > 0 && manageTab === "mods" && (
-              <div className="mx-5 mt-3 space-y-2 rounded-[8px] border border-[#FAFAFA]/35 bg-[#18181B] px-3.5 py-2.5 text-xs">
-                <div className="flex items-center gap-1.5 font-medium text-[#FAFAFA]">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-[#FAFAFA]" />
-                  <span>{renderConflicts.length} conflicto(s) detectado(s)</span>
-                </div>
-                {renderConflicts.map((c) => (
-                  <div
-                    key={c.ruleId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[7px] border border-[#27272A] bg-[#09090B] px-2.5 py-1.5 text-[11px]"
-                  >
-                    <span className="min-w-0 flex-1 text-[#A1A1AA]">
-                      <strong className="text-[#FAFAFA]">{c.modALabel}</strong> ↔{" "}
-                      <strong className="text-[#FAFAFA]">{c.modBLabel}</strong>: {c.reason}
-                    </span>
-                    <div className="flex shrink-0 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void toggleInstanceMod(managedInstance.folderName, c.modAFile).then(() =>
-                            refreshManagedMods(managedInstance.folderName)
-                          )
-                        }
-                        className="obs-btn-secondary cursor-pointer px-2 py-0.5 text-[10px]"
-                      >
-                        Desactivar {c.modALabel}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void toggleInstanceMod(managedInstance.folderName, c.modBFile).then(() =>
-                            refreshManagedMods(managedInstance.folderName)
-                          )
-                        }
-                        className="obs-btn-secondary cursor-pointer px-2 py-0.5 text-[10px]"
-                      >
-                        Desactivar {c.modBLabel}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+              <div className="mx-1 h-5 w-px bg-[#27272A]" />
+              <button aria-label="Compartir código" title="Compartir código" className="workshop-small"
+                disabled={busyManage} onClick={() => void handleGenerateShare()}><Share2 size={15} /></button>
+              <button aria-label="Exportar ZIP" title="Exportar ZIP" className="workshop-small"
+                disabled={busyManage} onClick={() => void handleExportZip()}><FileArchive size={16} /></button>
+              <button type="button" aria-label="Cerrar taller" title="Cerrar taller (Esc)" disabled={busyManage}
+                onClick={() => setManagedInstance(null)} className="workshop-small"><X size={17} /></button>
+            </header>
 
             {shareResult && (
               <div className="mx-5 mt-2 flex items-center gap-2 rounded-[8px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA]">
-                <code className="flex-1 truncate font-mono text-[11px]">{shareResult.code}</code>
+                <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{shareResult.code}</code>
                 <button
                   type="button"
                   onClick={() => {
@@ -1261,11 +1013,15 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   <Copy className="h-3 w-3" />
                   Copiar
                 </button>
+                <button aria-label="Ocultar código" onClick={() => setShareResult(null)}><X size={13} /></button>
               </div>
             )}
+            {manageTab === "mods" ?
+              <ModWorkshop key={managedInstance.folderName} instance={managedInstance}
+                busy={busyManage} setBusy={setBusyManage} running={isGameRunning} preparing={isPreparing}
+                onCreate={() => { if (!busyManage) { setManagedInstance(null); setSubTab("versions"); } }} />
+              : <div className="galaxy-scrollbar min-h-0 flex-1 overflow-y-auto p-5">
 
-            <div className="galaxy-scrollbar flex-1 space-y-1.5 overflow-y-auto p-5">
-              {manageTab === "appearance" ? (
                 <div className="space-y-4 text-xs">
                   <label className="block space-y-1">
                     <span className="text-[11px] font-medium text-[#A1A1AA]">Descripción</span>
@@ -1354,116 +1110,13 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                     Guardar cambios
                   </button>
                 </div>
-              ) : manageTab === "quarantine" ? (
-                loadingMods ? (
-                  <Skeletons />
-                ) : quarantinedList.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-[#27272A] bg-[#09090B] px-6 py-10 text-center">
-                    <ShieldCheck className="mb-2 h-6 w-6 text-[#71717A]" />
-                    <p className="text-sm font-medium text-[#FAFAFA]">Sin mods en cuarentena</p>
-                    <p className="mt-1 max-w-sm text-xs text-[#71717A]">
-                      Los mods apartados aparecerán aquí para restaurarlos o borrarlos.
-                    </p>
-                  </div>
-                ) : (
-                  quarantinedList.map((mod) => (
-                    <div
-                      key={mod.filename}
-                      className="flex items-center justify-between gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2 text-xs"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate font-mono text-[11px] text-[#FAFAFA]">{mod.filename}</div>
-                        <div className="tabular-nums text-[10px] text-[#71717A]">
-                          {(mod.sizeBytes / 1024).toFixed(1)} KB
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        {confirmDeleteQuarantined === mod.filename ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteQuarantinedPermanent(mod)}
-                              className="cursor-pointer rounded-[6px] bg-[#27272A] px-2 py-1 text-[10px] font-semibold text-[#FAFAFA]"
-                            >
-                              Confirmar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteQuarantined(null)}
-                              className="obs-btn-secondary cursor-pointer px-2 py-1 text-[10px]"
-                            >
-                              Cancelar
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => void handleRestoreQuarantined(mod)}
-                              className="obs-btn-grid cursor-pointer px-2.5 py-1 text-[10px] font-medium"
-                            >
-                              Restaurar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteQuarantined(mod.filename)}
-                              className="obs-btn-secondary cursor-pointer px-2.5 py-1 text-[10px] hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
-                            >
-                              Eliminar
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )
-              ) : loadingMods ? (
-                <Skeletons />
-              ) : modsList.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[#71717A]">
-                  Esta instancia aún no tiene mods.
+                <div className="mt-6 flex justify-between border-t border-[#27272A] pt-4">
+                  <button className="obs-btn-secondary workshop-action" onClick={() => void openInstanceFolder(managedInstance.folderName, "instance").catch(err => notify({ok:false, text: String(err)}))}><FolderOpen size={14} />Abrir carpeta de instancia</button>
+                  <button className="workshop-action text-[#A1A1AA] hover:text-[#FAFAFA]" disabled={busyManage || isGameRunning || isPreparing} onClick={() => setDeleteTarget(managedInstance)}>
+                    <Trash2 size={14} />Eliminar instancia
+                  </button>
                 </div>
-              ) : (
-                modsList.map((mod) => (
-                  <div
-                    key={mod.filename}
-                    className={`flex items-center justify-between gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2 text-xs ${
-                      mod.enabled ? "text-[#FAFAFA]" : "text-[#71717A] line-through"
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-mono text-[11px]">{mod.filename}</div>
-                      <div className="tabular-nums text-[10px] text-[#71717A]">
-                        {(mod.sizeBytes / 1024).toFixed(1)} KB
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleMod(mod)}
-                        className="obs-btn-secondary cursor-pointer px-2 py-1 text-[10px] font-medium"
-                      >
-                        {mod.enabled ? "Desactivar" : "Activar"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleQuarantineMod(mod)}
-                        className="obs-btn-secondary cursor-pointer px-2 py-1 text-[10px] font-medium"
-                      >
-                        Apartar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteMod(mod)}
-                        className="obs-btn-secondary cursor-pointer p-1 hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
+              </div>}
           </div>
         </div>
       )}

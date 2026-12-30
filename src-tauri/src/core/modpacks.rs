@@ -2,7 +2,7 @@ use crate::core::http::{build_http_client, compute_sha1_bytes, download_verified
 use crate::core::loaders::ensure_loader_profile_json;
 use crate::core::modrinth::{get_modrinth_project_versions, get_modrinth_version_by_id, lookup_modrinth_by_sha1};
 use crate::core::zip_extract::{build_zip_bytes, read_zip_entries_bytes, ZipWriteEntry};
-use crate::core::{validate_instance_folder};
+use crate::core::{validate_instance_folder, workshop};
 use base64::engine::general_purpose::STANDARD as BASE64_STD;
 use base64::Engine;
 use flate2::read::ZlibDecoder;
@@ -29,7 +29,10 @@ pub struct InstalledModEntry {
     pub filename: String,
     pub enabled: bool,
     pub size_bytes: u64,
-    pub sha1: String,
+    pub pending: bool,
+    pub display_name: Option<String>,
+    pub version: Option<String>,
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -593,7 +596,7 @@ fn collect_zip_dir_recursive(base: &Path, dir: &Path, prefix: &str, out: &mut Ve
     for entry in rd.flatten() {
         let p = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
-        if name == ".quarantine" || name == "saves" || name == "logs" || name == "crash-reports" {
+        if name == ".nebula-pending-mods.json" || name == ".quarantine" || name == "saves" || name == "logs" || name == "crash-reports" {
             continue;
         }
         let rel = if prefix.is_empty() {
@@ -1039,102 +1042,23 @@ pub async fn redeem_share_code(
     })
 }
 
-fn validate_mod_filename(name: &str) -> Result<String, String> {
-    let trimmed = name.trim();
-    if trimmed.is_empty()
-        || trimmed.contains("..")
-        || trimmed.contains('/')
-        || trimmed.contains('\\')
-        || trimmed.contains(':')
-    {
-        return Err(format!("Nombre de mod inválido: '{name}'"));
-    }
-    Ok(trimmed.to_string())
-}
 
 pub async fn list_instance_mods(
     mc_dir: &Path,
     instance_folder: &str,
 ) -> Result<Vec<InstalledModEntry>, String> {
-    let safe_folder = validate_instance_folder(instance_folder)?;
-    let mods_dir = mc_dir.join("instances").join(&safe_folder).join("mods");
-    if !mods_dir.is_dir() {
-        return Ok(Vec::new());
-    }
-    let mut rd = fs::read_dir(&mods_dir)
-        .await
-        .map_err(|e| format!("Error leyendo mods/: {e}"))?;
-    let mut out = Vec::new();
-    while let Ok(Some(entry)) = rd.next_entry().await {
-        let p = entry.path();
-        if !p.is_file() {
-            continue;
-        }
-        let name = entry.file_name().to_string_lossy().to_string();
-        let enabled = if name.ends_with(".jar") {
-            true
-        } else if name.ends_with(".jar.disabled") {
-            false
-        } else {
-            continue;
-        };
-        let size_bytes = entry.metadata().await.map(|m| m.len()).unwrap_or(0);
-        let sha1 = fs::read(&p)
-            .await
-            .map(|b| compute_sha1_bytes(&b))
-            .unwrap_or_default();
-        out.push(InstalledModEntry {
-            filename: name,
-            enabled,
-            size_bytes,
-            sha1,
-        });
-    }
-    out.sort_by(|a, b| a.filename.to_lowercase().cmp(&b.filename.to_lowercase()));
-    Ok(out)
+    workshop::inventory(mc_dir, instance_folder, false).await
 }
 
-pub async fn toggle_instance_mod(
-    mc_dir: &Path,
-    instance_folder: &str,
-    filename: &str,
-) -> Result<InstalledModEntry, String> {
-    let safe_folder = validate_instance_folder(instance_folder)?;
-    let safe_file = validate_mod_filename(filename)?;
-    let mods_dir = mc_dir.join("instances").join(&safe_folder).join("mods");
-    let src = mods_dir.join(&safe_file);
-    if !src.is_file() {
-        return Err(format!("No existe el mod '{safe_file}'."));
-    }
-    let (new_name, enabled) = if let Some(stripped) = safe_file.strip_suffix(".disabled") {
-        (stripped.to_string(), true)
-    } else if safe_file.ends_with(".jar") {
-        (format!("{safe_file}.disabled"), false)
-    } else {
-        return Err("Solo se pueden alternar archivos .jar o .jar.disabled.".to_string());
-    };
-    let dst = mods_dir.join(&new_name);
-    fs::rename(&src, &dst)
-        .await
-        .map_err(|e| format!("Error renombrando mod: {e}"))?;
-    let bytes = fs::read(&dst).await.unwrap_or_default();
-    Ok(InstalledModEntry {
-        filename: new_name,
-        enabled,
-        size_bytes: bytes.len() as u64,
-        sha1: compute_sha1_bytes(&bytes),
-    })
-}
 
 pub async fn quarantine_instance_mod(
     mc_dir: &Path,
     instance_folder: &str,
     filename: &str,
 ) -> Result<String, String> {
-    let safe_folder = validate_instance_folder(instance_folder)?;
-    let safe_file = validate_mod_filename(filename)?;
-    let mods_dir = mc_dir.join("instances").join(&safe_folder).join("mods");
-    let src = mods_dir.join(&safe_file);
+    let mods_dir = workshop::mods_dir(mc_dir, instance_folder)?;
+    let safe_file = workshop::validate_name(filename)?;
+    let src = mods_dir.join(safe_file);
     if !src.is_file() {
         return Err(format!("No existe el mod '{safe_file}'."));
     }
@@ -1142,7 +1066,8 @@ pub async fn quarantine_instance_mod(
     fs::create_dir_all(&q_dir)
         .await
         .map_err(|e| format!("Error creando .quarantine: {e}"))?;
-    let dst = q_dir.join(&safe_file);
+    workshop::ensure_free(&q_dir, safe_file)?;
+    let dst = q_dir.join(safe_file);
     fs::rename(&src, &dst)
         .await
         .map_err(|e| format!("Error moviendo mod a cuarentena: {e}"))?;
@@ -1153,42 +1078,7 @@ pub async fn list_quarantined_mods(
     mc_dir: &Path,
     instance_folder: &str,
 ) -> Result<Vec<InstalledModEntry>, String> {
-    let safe_folder = validate_instance_folder(instance_folder)?;
-    let q_dir = mc_dir
-        .join("instances")
-        .join(&safe_folder)
-        .join("mods")
-        .join(".quarantine");
-    if !q_dir.is_dir() {
-        return Ok(Vec::new());
-    }
-    let mut rd = fs::read_dir(&q_dir)
-        .await
-        .map_err(|e| format!("Error leyendo mods/.quarantine/: {e}"))?;
-    let mut out = Vec::new();
-    while let Ok(Some(entry)) = rd.next_entry().await {
-        let p = entry.path();
-        if !p.is_file() {
-            continue;
-        }
-        let name = entry.file_name().to_string_lossy().to_string();
-        if !name.ends_with(".jar") && !name.ends_with(".jar.disabled") {
-            continue;
-        }
-        let size_bytes = entry.metadata().await.map(|m| m.len()).unwrap_or(0);
-        let sha1 = fs::read(&p)
-            .await
-            .map(|b| compute_sha1_bytes(&b))
-            .unwrap_or_default();
-        out.push(InstalledModEntry {
-            filename: name,
-            enabled: false,
-            size_bytes,
-            sha1,
-        });
-    }
-    out.sort_by(|a, b| a.filename.to_lowercase().cmp(&b.filename.to_lowercase()));
-    Ok(out)
+    workshop::inventory(mc_dir, instance_folder, true).await
 }
 
 pub async fn restore_quarantined_mod(
@@ -1196,27 +1086,18 @@ pub async fn restore_quarantined_mod(
     instance_folder: &str,
     filename: &str,
 ) -> Result<InstalledModEntry, String> {
-    let safe_folder = validate_instance_folder(instance_folder)?;
-    let safe_file = validate_mod_filename(filename)?;
-    let mods_dir = mc_dir.join("instances").join(&safe_folder).join("mods");
-    let src = mods_dir.join(".quarantine").join(&safe_file);
+    let mods_dir = workshop::mods_dir(mc_dir, instance_folder)?;
+    let safe_file = workshop::validate_name(filename)?;
+    let src = mods_dir.join(".quarantine").join(safe_file);
     if !src.is_file() {
         return Err(format!("No existe '{safe_file}' en cuarentena."));
     }
-    let dst = mods_dir.join(&safe_file);
-    if dst.exists() {
-        return Err(format!("Ya existe un mod llamado '{safe_file}' en mods/."));
-    }
+    workshop::ensure_free(&mods_dir, safe_file)?;
+    let dst = mods_dir.join(safe_file);
     fs::rename(&src, &dst)
         .await
         .map_err(|e| format!("Error restaurando mod desde cuarentena: {e}"))?;
-    let bytes = fs::read(&dst).await.unwrap_or_default();
-    Ok(InstalledModEntry {
-        filename: safe_file.clone(),
-        enabled: safe_file.ends_with(".jar"),
-        size_bytes: bytes.len() as u64,
-        sha1: compute_sha1_bytes(&bytes),
-    })
+    workshop::inspect(&dst, false)
 }
 
 pub async fn delete_quarantined_mod(
@@ -1224,14 +1105,10 @@ pub async fn delete_quarantined_mod(
     instance_folder: &str,
     filename: &str,
 ) -> Result<(), String> {
-    let safe_folder = validate_instance_folder(instance_folder)?;
-    let safe_file = validate_mod_filename(filename)?;
-    let path = mc_dir
-        .join("instances")
-        .join(&safe_folder)
-        .join("mods")
+    let safe_file = workshop::validate_name(filename)?;
+    let path = workshop::mods_dir(mc_dir, instance_folder)?
         .join(".quarantine")
-        .join(&safe_file);
+        .join(safe_file);
     if !path.is_file() {
         return Err(format!("No existe '{safe_file}' en cuarentena."));
     }
@@ -1245,13 +1122,9 @@ pub async fn delete_instance_mod(
     instance_folder: &str,
     filename: &str,
 ) -> Result<(), String> {
-    let safe_folder = validate_instance_folder(instance_folder)?;
-    let safe_file = validate_mod_filename(filename)?;
-    let path = mc_dir
-        .join("instances")
-        .join(&safe_folder)
-        .join("mods")
-        .join(&safe_file);
+    let safe_file = workshop::validate_name(filename)?;
+    let path = workshop::mods_dir(mc_dir, instance_folder)?
+        .join(safe_file);
     if !path.is_file() {
         return Err(format!("No existe el mod '{safe_file}'."));
     }
@@ -1364,9 +1237,7 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert!(list[0].enabled);
 
-        let toggled = rt
-            .block_on(toggle_instance_mod(&sandbox, "PackA", "sodium.jar"))
-            .unwrap();
+        let toggled = workshop::toggle(&sandbox, "PackA", "sodium.jar", false).unwrap();
         assert!(!toggled.enabled);
         assert_eq!(toggled.filename, "sodium.jar.disabled");
 

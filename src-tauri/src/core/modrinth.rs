@@ -417,17 +417,38 @@ pub async fn install_modrinth_project_to_instance(
             )
         })?;
 
-    let target_dir = mc_dir.join("instances").join(&safe_folder).join(subdir);
+    let target_dir = if ptype == "mod" {
+        if !file.filename.ends_with(".jar") {
+            return Err("Esta versión no ofrece un archivo .jar.".into());
+        }
+        if mc_version.is_some_and(|v| !v.is_empty() && !selected_ver.game_versions.iter().any(|g| g == v))
+            || loader.is_some_and(|l| !matches!(l, "" | "all" | "vanilla") && !selected_ver.loaders.iter().any(|x| x.eq_ignore_ascii_case(l))) {
+            return Err("La versión elegida no coincide con la instancia.".into());
+        }
+        super::workshop::mods_dir(mc_dir, &safe_folder)?
+    } else {
+        mc_dir.join("instances").join(&safe_folder).join(subdir)
+    };
     let dest = target_dir.join(&file.filename);
     let client = build_http_client()?;
-    let (bytes, downloaded) = download_verified_file(
-        &client,
-        &file.url,
-        &dest,
-        Some(expected_sha1),
-        if file.size > 0 { Some(file.size) } else { None },
-    )
-    .await?;
+    let expected_size = (file.size > 0).then_some(file.size);
+    let (bytes, downloaded) = if ptype == "mod" {
+        if let Some(size) = super::http::file_matches_expected(&dest, Some(expected_sha1), expected_size).await {
+            (size, false)
+        } else {
+            super::workshop::ensure_free(&target_dir, &file.filename)?;
+            super::workshop::ensure_free(&target_dir.join(".quarantine"), &file.filename)?;
+            tokio::fs::create_dir_all(&target_dir).await.map_err(|e| e.to_string())?;
+            let stage = tempfile::NamedTempFile::new_in(&target_dir)
+                .map_err(|e| e.to_string())?.into_temp_path();
+            let result = download_verified_file(&client, &file.url, &stage, Some(expected_sha1), expected_size).await?;
+            super::workshop::ensure_free(&target_dir, &file.filename)?;
+            stage.persist_noclobber(&dest).map_err(|e| e.error.to_string())?;
+            result
+        }
+    } else {
+        download_verified_file(&client, &file.url, &dest, Some(expected_sha1), expected_size).await?
+    };
 
     Ok(ModrinthInstallResult {
         project_id: selected_ver.project_id,

@@ -19,6 +19,12 @@ Website: [https://nebuladevstudios.com/](https://nebuladevstudios.com/)
 - **Native signed auto-updater** powered by `tauri-plugin-updater` and `tauri-plugin-process` verifying Ed25519 signatures from GitHub Releases.
 - **Zero ads, zero telemetry, zero tracking cookies.**
 
+## Modpack workshop
+
+Open **Instancias → Taller** on a Fabric, Forge, NeoForge or Quilt instance. Filter installed mods, switch them on or off, restore quarantined files, import trusted JARs (up to 256 MiB each), or choose a compatible version on Modrinth. Check dependencies separately. Local JARs are executable game code and must come from a trusted source.
+
+While Minecraft is running, a switch for the active instance records a pending change. Toggle it again to cancel. Nebula renames the files after that game process exits, or before the next launch if the launcher closed first. The current game keeps its loaded mods until restart. Pending changes and quarantine files are excluded from ZIP exports.
+
 ## Development
 
 ```bash
