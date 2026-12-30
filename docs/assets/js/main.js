@@ -53,7 +53,7 @@
       "idx.hero.lead": "Arranque rápido, menor consumo de memoria y cada instancia aislada fuera de tu carpeta .minecraft. Sin anuncios, sin telemetría y con código abierto.",
       "idx.hero.cta_dl": "Descargar para Windows",
       "idx.hero.cta_gh": "Ver en GitHub",
-      "idx.hero.meta": "v0.1.1 · Windows 10/11 x64 · Open Source · SHA-256",
+      "idx.hero.meta": "v0.1.3 · Windows 10/11 x64 · Open Source · SHA-256",
       "idx.hero.img_alt": "Vista principal de Nebula Launcher con panorama de la instancia activa, visor 3D y accesos rápidos.",
       "idx.hero.note": "<strong>Nota de licencia:</strong> para jugar Minecraft se requiere una cuenta oficial de Microsoft con licencia adquirida. El login OAuth 2.0 + PKCE ya está implementado y espera la aprobación de Mojang.",
 
@@ -102,8 +102,8 @@
       "idx.b1.p": "Sin Chromium ni Node.js empaquetado. Usa el WebView2 de Windows para reducir peso y consumo en reposo.",
       "idx.b1.lbl1": "Launcher Electron típico",
       "idx.b1.val1": "~95–140 MiB",
-      "idx.b1.lbl2": "Nebula Launcher v0.1.1 (NSIS)",
-      "idx.b1.val2": "5.57 MiB",
+      "idx.b1.lbl2": "NebulaSetup.exe (v0.1.3)",
+      "idx.b1.val2": "2.46 MiB",
 
       "idx.b2.h3": "Aislamiento total de .minecraft",
       "idx.b2.p": "Seis loaders coexistiendo sin sobrescribir configuraciones ni mezclar librerías.",
@@ -146,8 +146,8 @@
       "idx.oa.f3.t": "Nebula Account opcional",
       "idx.oa.f3.d": "Solo perfil, amigos y chat en la nube; no sustituye tu licencia.",
 
-      "idx.cta.h2": "Listo para probar v0.1.1 en Windows.",
-      "idx.cta.p": "Descarga oficial desde GitHub Releases con suma SHA-256 y desinstalador estándar NSIS.",
+      "idx.cta.h2": "Listo para probar v0.1.3 en Windows.",
+      "idx.cta.p": "Descarga oficial con NebulaSetup.exe desde GitHub Releases, firma Ed25519 y suma SHA-256 verificable.",
       "idx.cta.btn1": "Descargar para Windows",
       "idx.cta.btn2": "Ver funciones",
 
@@ -208,7 +208,7 @@
       "dl.status.loading": "Consultando GitHub Releases…",
       "dl.status.live": "Release pública disponible",
       "dl.status.fallback": "Ver releases en GitHub",
-      "dl.box.title": "Nebula Launcher (NSIS x64)",
+      "dl.box.title": "Nebula Launcher (Windows x64)",
       "dl.box.desc": "Windows 10 y Windows 11 de 64 bits. Al instalar aceptas nuestros <a href=\"terms.html\">Términos y EULA</a> y la <a href=\"privacy.html\">Política de Privacidad</a>.",
       "dl.meta.ver": "Versión",
       "dl.meta.date": "Publicación",
@@ -353,7 +353,7 @@
       "idx.hero.lead": "Fast startup, lower memory usage, and every instance isolated outside your .minecraft folder. No ads, no telemetry, and open source.",
       "idx.hero.cta_dl": "Download for Windows",
       "idx.hero.cta_gh": "View on GitHub",
-      "idx.hero.meta": "v0.1.1 · Windows 10/11 x64 · Open Source · SHA-256",
+      "idx.hero.meta": "v0.1.3 · Windows 10/11 x64 · Open Source · SHA-256",
       "idx.hero.img_alt": "Nebula Launcher main view showing the active version panorama, 3D skin viewer, and quick actions.",
       "idx.hero.note": "<strong>License notice:</strong> playing Minecraft requires an official Microsoft account that owns Minecraft. OAuth 2.0 + PKCE is implemented and awaiting Mojang app review approval.",
 
@@ -402,8 +402,8 @@
       "idx.b1.p": "No bundled Chromium or Node.js. Uses Windows WebView2 to keep binary size and idle RAM low.",
       "idx.b1.lbl1": "Typical Electron launcher",
       "idx.b1.val1": "~95–140 MiB",
-      "idx.b1.lbl2": "Nebula Launcher v0.1.1 (NSIS)",
-      "idx.b1.val2": "5.57 MiB",
+      "idx.b1.lbl2": "NebulaSetup.exe (v0.1.3)",
+      "idx.b1.val2": "2.46 MiB",
 
       "idx.b2.h3": "Total .minecraft isolation",
       "idx.b2.p": "Six loaders side by side without overwriting settings or mixing libraries.",
@@ -446,8 +446,8 @@
       "idx.oa.f3.t": "Optional Nebula Account",
       "idx.oa.f3.d": "Companion cloud profile for friends and chat; never replaces your license.",
 
-      "idx.cta.h2": "Ready to try v0.1.1 on Windows.",
-      "idx.cta.p": "Direct official download from GitHub Releases with SHA-256 checksum and standard NSIS uninstaller.",
+      "idx.cta.h2": "Ready to try v0.1.3 on Windows.",
+      "idx.cta.p": "Direct official download via NebulaSetup.exe from GitHub Releases with Ed25519 verification and SHA-256 checksum.",
       "idx.cta.btn1": "Download for Windows",
       "idx.cta.btn2": "See features",
 
@@ -508,7 +508,7 @@
       "dl.status.loading": "Checking GitHub Releases…",
       "dl.status.live": "Public release available",
       "dl.status.fallback": "View releases on GitHub",
-      "dl.box.title": "Nebula Launcher (NSIS x64)",
+      "dl.box.title": "Nebula Launcher (Windows x64)",
       "dl.box.desc": "64-bit Windows 10 and Windows 11. Installing means agreeing to our <a href=\"terms.html\">Terms & EULA</a> and <a href=\"privacy.html\">Privacy Policy</a>.",
       "dl.meta.ver": "Version",
       "dl.meta.date": "Published",
@@ -849,15 +849,9 @@
         elBtn.textContent = t("dl.btn.bootstrap");
       }
       if (elFile) {
-        elFile.textContent = bootstrap.name + (nsis ? " · " + nsis.name : "");
+        elFile.textContent = bootstrap.name;
       }
-      if (elClassicWrap && elClassicLink && nsis && nsis.browser_download_url) {
-        elClassicLink.href = nsis.browser_download_url;
-        elClassicLink.textContent = t("dl.btn.classic_nsis") + " (" + formatMiB(nsis.size) + ")";
-        elClassicWrap.hidden = false;
-      } else if (elClassicWrap) {
-        elClassicWrap.hidden = true;
-      }
+      if (elClassicWrap) elClassicWrap.hidden = true;
     } else if (nsis) {
       if (elSize) elSize.textContent = formatMiB(nsis.size);
       if (elBtn) {

@@ -80,7 +80,7 @@
         <div class="download-box" id="release-box">
           <div>
             <span class="pill" id="dl-status" data-i18n="dl.status.loading">Consultando GitHub Releases…</span>
-            <h2 style="margin-top: 16px; font-size: clamp(1.5rem, 2.6vw, 2rem);" data-i18n="dl.box.title">Nebula Launcher (NSIS x64)</h2>
+            <h2 style="margin-top: 16px; font-size: clamp(1.5rem, 2.6vw, 2rem);" data-i18n="dl.box.title">Nebula Launcher (Windows x64)</h2>
             <p style="margin-top: 10px; font-size: 0.94rem;" data-i18n-html="dl.box.desc">Windows 10 y Windows 11 de 64 bits. Al instalar aceptas nuestros <a href="terms.html">Términos y EULA</a> y la <a href="privacy.html">Política de Privacidad</a>.</p>
 
             <div class="download-meta">
@@ -105,9 +105,6 @@
             </div>
 
             <p class="dl-subnote" id="dl-filename">github.com/fonduev/Rust-Nebula-Launcher/releases</p>
-            <p class="dl-subnote" id="dl-classic-wrap" hidden style="margin-top: 6px;">
-              <a id="dl-classic-link" href="https://github.com/fonduev/Rust-Nebula-Launcher/releases" target="_blank" rel="noopener" data-i18n="dl.btn.classic_nsis">Instalador clásico NSIS (.exe)</a>
-            </p>
           </div>
 
           <aside class="dl-trust">
@@ -144,7 +141,7 @@
           <article class="compact-card">
             <h3 data-i18n="dl.c2.h3">Verificar integridad (SHA-256)</h3>
             <p data-i18n-html="dl.c2.p">Descarga <code>SHA256SUMS.txt</code> junto con el instalador y ejecuta en PowerShell:</p>
-            <p style="margin-top: 14px;"><code>Get-FileHash -Algorithm SHA256 .\Nebula.Launcher_*.exe</code></p>
+            <p style="margin-top: 14px;"><code>Get-FileHash -Algorithm SHA256 .\NebulaSetup.exe</code></p>
           </article>
         </div>
 
@@ -194,6 +191,6 @@
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=5" defer></script>
+  <script src="assets/js/main.js?v=6" defer></script>
 </body>
 </html>

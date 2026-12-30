@@ -1,5 +1,14 @@
 # Changelog — Nebula Launcher (Rust)
 
+## v0.1.3 — 2026-12-29
+
+- Instalador personalizado **NebulaSetup.exe** (Win32 + GDI+, estética Obsidiana, pantalla de bienvenida con términos y selector de carpeta, verificación de firma **Ed25519** e instalación silenciosa `/S`).
+- Rediseño completo **Obsidiana & Blanco Puro** (`#09090B`, `#111113`, `#1F1F23`, `#FAFAFA`) en todo el launcher y en `NebulaSetup.exe`.
+- Nueva arquitectura de navegación con **sidebar izquierdo** (`64px`), barra de ventana frameless minimalista, split-button en Inicio y menús `⋯` en portal para limpiar las tarjetas.
+- Nuevo logo hexagonal unificado (con transparencia real) en el launcher, `NebulaSetup.exe`, paquete NSIS (`installerIcon` / `uninstallerIcon`) y la web `nebuladevstudios.com`.
+- Animación de entrada **SplashIntro** GPU-accelerated (`780 ms`, zoom-through del logo sin flash blanco, soporte `prefers-reduced-motion` y toggle en Ajustes).
+- Capturas actualizadas en `docs/` (`1400×875` WebP) mostrando el nuevo diseño Obsidiana y sidebar.
+
 ## v0.1.2 — 2026-12-29
 
 - Auto-actualizador nativo de **Tauri 2** (`tauri-plugin-updater` + `tauri-plugin-process`) con verificación de firma **Ed25519**, barra de progreso real (`chunkLength / contentLength`), banner no intrusivo al iniciar y reinicio controlado (`relaunch()`).
