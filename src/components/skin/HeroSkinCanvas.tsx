@@ -107,7 +107,7 @@ export const HeroSkinCanvas: React.FC<HeroSkinCanvasProps> = ({
       {/* Placa discreta de jugador sobre la skin */}
       {!compact && (
         <div className="z-10 mb-1 flex items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#111113]/85 px-3 py-1 text-xs">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[#FAFAFA]" />
           <span className="font-medium text-[#FAFAFA]">{playerName}</span>
           {accountStatus && (
             <>

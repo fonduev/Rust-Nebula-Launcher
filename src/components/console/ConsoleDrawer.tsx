@@ -173,7 +173,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#09090B]/84 p-4">
-      <div className="flex h-[80vh] w-full max-w-5xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl">
+      <div className="flex h-[80vh] w-full max-w-5xl flex-col overflow-hidden rounded-[10px] border border-[#27272A] bg-[#111113] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#1F1F23] px-5 py-3.5">
           <div className="flex items-center gap-3">
@@ -188,9 +188,9 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
                         isRunning
-                          ? "bg-[#22C55E]"
+                          ? "bg-[#FAFAFA]"
                           : gameState.status === "error"
-                            ? "bg-[#EF4444]"
+                            ? "bg-[#27272A]"
                             : "bg-[#71717A]"
                       }`}
                     />
@@ -210,7 +210,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                 type="button"
                 onClick={onStopGame}
                 disabled={isStopping}
-                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium hover:border-[#EF4444] hover:bg-[#EF4444] hover:text-[#FAFAFA] disabled:opacity-60"
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium hover:border-[#FAFAFA] hover:bg-[#27272A] hover:text-[#FAFAFA] disabled:opacity-60"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span>{isStopping ? "Deteniendo..." : "Detener"}</span>
@@ -229,10 +229,10 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
 
         {/* Banner de diagnóstico de crash */}
         {crashReport && (
-          <div className="border-b border-[#EF4444]/35 bg-[#18181B] px-5 py-3 text-xs">
+          <div className="border-b border-[#FAFAFA]/35 bg-[#18181B] px-5 py-3 text-xs">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FAFAFA]" />
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-[#FAFAFA]">Error al cerrar</span>
@@ -245,7 +245,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                       </span>
                     )}
                   </div>
-                  <p className="text-[#E4E4E7]">{crashReport.summary}</p>
+                  <p className="text-[#FAFAFA]">{crashReport.summary}</p>
                   <p className="text-[11px] text-[#A1A1AA]">
                     {crashReport.suggestion}
                   </p>
@@ -281,14 +281,14 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                   </div>
                 )}
                 {crashReport.duplicateMods.length > 0 && (
-                  <div className="text-[11px] text-[#FCA5A5]">
+                  <div className="text-[11px] text-[#FAFAFA]">
                     <strong>Duplicados:</strong>{" "}
                     {crashReport.duplicateMods
                       .map((d) => `${d.modKey} (${d.files.join(", ")})`)
                       .join(" · ")}
                   </div>
                 )}
-                <pre className="galaxy-scrollbar max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[10.5px] leading-relaxed text-[#E4E4E7] select-text">
+                <pre className="galaxy-scrollbar max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[10.5px] leading-relaxed text-[#FAFAFA] select-text">
                   {crashReport.logExcerpt || "Sin fragmento adicional de log."}
                 </pre>
               </div>
@@ -314,7 +314,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                   <button
                     type="button"
                     onClick={onCancelDownload}
-                    className="obs-btn-secondary cursor-pointer px-2.5 py-0.5 text-[11px] hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
+                    className="obs-btn-secondary cursor-pointer px-2.5 py-0.5 text-[11px] hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
                   >
                     Cancelar
                   </button>
@@ -410,15 +410,15 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
             filteredLogs.map((entry) => {
               const colorClass =
                 entry.stream === "stderr"
-                  ? "text-[#FCA5A5]"
+                  ? "text-[#FAFAFA]"
                   : entry.stream === "system"
                     ? "text-[#A1A1AA]"
                     : entry.level === "WARN"
-                      ? "text-[#E4E4E7]"
-                      : "text-[#D4D4D8]";
+                      ? "text-[#FAFAFA]"
+                      : "text-[#FAFAFA]";
               return (
                 <div key={entry.key} className="flex gap-2 py-0.5">
-                  <span className="shrink-0 text-[10px] uppercase text-[#52525B]">
+                  <span className="shrink-0 text-[10px] uppercase text-[#27272A]">
                     [{entry.stream}]
                   </span>
                   <span className={`break-all whitespace-pre-wrap ${colorClass}`}>

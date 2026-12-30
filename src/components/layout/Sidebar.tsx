@@ -182,7 +182,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <Terminal className="h-[17px] w-[17px]" />
           {isGameRunning && (
-            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
+            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#FAFAFA]" />
           )}
         </button>
 
@@ -226,7 +226,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onMouseEnter={(e) => showTooltip(e.currentTarget, displayName)}
           onMouseLeave={hideTooltip}
           className={`relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-[9px] border bg-[#111113] transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]/40 ${
-            accountOpen ? "border-[#FAFAFA]/50" : "border-[#1F1F23] hover:border-[#2E2E34]"
+            accountOpen ? "border-[#FAFAFA]/50" : "border-[#1F1F23] hover:border-[#27272A]"
           }`}
         >
           {accountUuid && !avatarFailed ? (
@@ -243,7 +243,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
           <span
             className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-[#09090B] ${
-              isOnline ? "bg-[#22C55E]" : "bg-[#71717A]"
+              isOnline ? "bg-[#FAFAFA]" : "bg-[#71717A]"
             }`}
           />
         </button>
@@ -261,7 +261,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               left: tooltip.left,
               transform: "translateY(-50%)",
             }}
-            className="pointer-events-none z-[130] whitespace-nowrap rounded-[6px] border border-[#2E2E34] bg-[#111113] px-2.5 py-1 text-xs font-medium text-[#FAFAFA] shadow-xl"
+            className="pointer-events-none z-[130] whitespace-nowrap rounded-[6px] border border-[#27272A] bg-[#111113] px-2.5 py-1 text-xs font-medium text-[#FAFAFA] shadow-xl"
           >
             {tooltip.label}
           </div>,
@@ -272,14 +272,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {accountOpen &&
         createPortal(
           <div
-            ref={popoverRef}
+            data-popover ref={popoverRef}
             style={{
               position: "fixed",
               bottom: 14,
               left: 74,
               width: 224,
             }}
-            className="z-[130] rounded-[10px] border border-[#2E2E34] bg-[#111113] p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.72)]"
+            className="nebula-pop z-[130] rounded-[10px] border border-[#27272A] bg-[#111113] p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.72)]"
           >
             <div className="flex items-center gap-2.5 px-2.5 py-2">
               <div className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[7px] border border-[#27272A] bg-[#18181B]">
@@ -300,7 +300,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div className="flex items-center gap-1.5 text-[10px] text-[#71717A]">
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
-                      isOnline ? "bg-[#22C55E]" : "bg-[#71717A]"
+                      isOnline ? "bg-[#FAFAFA]" : "bg-[#71717A]"
                     }`}
                   />
                   <span>{accountModeLabel}</span>
@@ -316,7 +316,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 setAccountOpen(false);
                 onSelectTab("settings");
               }}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
+              className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
             >
               <Settings className="h-3.5 w-3.5 text-[#A1A1AA]" />
               <span>Ajustes y cuentas</span>
@@ -329,7 +329,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   setAccountOpen(false);
                   onSwitchAccount();
                 }}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
               >
                 <LogOut className="h-3.5 w-3.5 text-[#A1A1AA]" />
                 <span>Cambiar cuenta</span>

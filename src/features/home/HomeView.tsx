@@ -1,3 +1,4 @@
+import { useEscape } from "../../components/ui/Feedback";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
@@ -120,6 +121,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 }) => {
   const [pose, setPose] = useState<SkinPose>("idle");
   const [quickOpen, setQuickOpen] = useState(false);
+  useEscape(quickOpen, () => setQuickOpen(false));
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -167,7 +169,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     effectiveSupported && activeInstance ? activeInstance.mcVersion : selectedVanillaVersion;
   const targetFolder =
     effectiveSupported && activeInstance ? activeInstance.folderName : null;
-  const canLaunchNow = true;
+  const canLaunchNow = bootstrap.accounts.offlineUnlocked;
 
   const displayName = activeMicrosoftAccount
     ? activeMicrosoftAccount.username
@@ -240,12 +242,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="space-y-2.5">
             <div ref={popoverRef} className="relative inline-flex max-w-full">
               {isRunning ? (
-                <div className="inline-flex h-11 overflow-hidden rounded-[8px] border border-[#2E2E34] bg-[#27272A]">
+                <div className="inline-flex h-11 overflow-hidden rounded-[8px] border border-[#27272A] bg-[#27272A]">
                   <button
                     type="button"
                     onClick={() => void onStopGame()}
                     disabled={isStopping}
-                    className="inline-flex cursor-pointer items-center gap-2 px-6 text-sm font-semibold text-[#FAFAFA] transition-colors hover:bg-[#EF4444] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex cursor-pointer items-center gap-2 px-6 text-sm font-semibold text-[#FAFAFA] transition-colors hover:bg-[#27272A] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Square className="h-3.5 w-3.5 fill-current" />
                     <span>{isStopping ? "Deteniendo..." : "Detener"}</span>
@@ -256,7 +258,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     title="Opciones rápidas"
                     aria-label="Opciones rápidas"
                     aria-expanded={quickOpen}
-                    className="flex w-10 cursor-pointer items-center justify-center border-l border-[#3F3F46] text-[#E4E4E7] transition-colors hover:bg-[#3F3F46]"
+                    className="flex w-10 cursor-pointer items-center justify-center border-l border-[#27272A] text-[#FAFAFA] transition-colors hover:bg-[#27272A]"
                   >
                     <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${quickOpen ? "rotate-180" : ""}`} />
                   </button>
@@ -265,12 +267,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <div className="inline-flex h-11 max-w-[340px] overflow-hidden rounded-[8px] bg-[#FAFAFA] text-[#09090B]">
                   <button
                     type="button"
-                    disabled={!canLaunchNow || isPreparing}
-                    onClick={() => void onLaunchGame(targetVersion, targetFolder)}
-                    className="inline-flex min-w-0 cursor-pointer items-center gap-2.5 px-5 text-sm font-semibold transition-colors hover:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:bg-[#18181B] disabled:text-[#71717A]"
+                    disabled={isPreparing}
+                    onClick={() => canLaunchNow ? void onLaunchGame(targetVersion, targetFolder) : onNavigate("settings")}
+                    className="inline-flex min-w-0 cursor-pointer items-center gap-2.5 px-5 text-sm font-semibold transition-colors hover:bg-[#FAFAFA] disabled:cursor-not-allowed disabled:bg-[#18181B] disabled:text-[#71717A]"
                   >
                     <Play className="h-4 w-4 shrink-0 fill-current" />
-                    <span className="truncate">{playButtonLabel}</span>
+                    <span className="truncate">{canLaunchNow ? playButtonLabel : "Verificar licencia"}</span>
                   </button>
                   <button
                     type="button"
@@ -278,7 +280,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     title="Opciones rápidas"
                     aria-label="Opciones rápidas"
                     aria-expanded={quickOpen}
-                    className="flex w-10 shrink-0 cursor-pointer items-center justify-center border-l border-[#09090B]/12 transition-colors hover:bg-[#E4E4E7]"
+                    className="flex w-10 shrink-0 cursor-pointer items-center justify-center border-l border-[#09090B]/12 transition-colors hover:bg-[#FAFAFA]"
                   >
                     <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${quickOpen ? "rotate-180" : ""}`} />
                   </button>
@@ -286,7 +288,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               )}
 
               {quickOpen && (
-                <div className="absolute left-0 top-13 z-30 w-64 space-y-3 rounded-[10px] border border-[#2E2E34] bg-[#111113] p-3.5 text-xs shadow-[0_18px_40px_rgba(0,0,0,0.72)]">
+                <div data-popover className="nebula-pop absolute left-0 top-13 z-30 w-64 space-y-3 rounded-[10px] border border-[#27272A] bg-[#111113] p-3.5 text-xs shadow-[0_18px_40px_rgba(0,0,0,0.72)]">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] text-[#A1A1AA]">
                       <span>Memoria RAM</span>
@@ -338,7 +340,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         setQuickOpen(false);
                         onOpenConsole();
                       }}
-                      className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
                     >
                       <Terminal className="h-3.5 w-3.5 text-[#A1A1AA]" />
                       <span>Abrir consola</span>
@@ -349,7 +351,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         setQuickOpen(false);
                         onNavigate("settings");
                       }}
-                      className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs font-medium text-[#E4E4E7] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs font-medium text-[#FAFAFA] transition-colors hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
                     >
                       <Settings className="h-3.5 w-3.5 text-[#A1A1AA]" />
                       <span>Ajustes de instancia</span>
@@ -371,7 +373,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           {missingRequiredJava && onDownloadJava && canDownloadMissingJava && (
-            <div className="max-w-md space-y-2 rounded-[10px] border border-[#2E2E34] bg-[#111113] px-3.5 py-2.5 text-xs text-[#FAFAFA]">
+            <div className="max-w-md space-y-2 rounded-[10px] border border-[#27272A] bg-[#111113] px-3.5 py-2.5 text-xs text-[#FAFAFA]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[#A1A1AA]">
                   Requiere <strong className="text-[#FAFAFA]">Java {activeRequiredJava}</strong>.
@@ -405,13 +407,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
               )}
               {javaDownloadError && (
-                <div className="text-[11px] text-[#EF4444]">{javaDownloadError}</div>
+                <div className="text-[11px] text-[#FAFAFA]">{javaDownloadError}</div>
               )}
             </div>
           )}
 
           {launchError && (
-            <div className="max-w-md rounded-[8px] border border-[#EF4444]/40 bg-[#111113] px-3.5 py-2 text-xs text-[#FCA5A5]">
+            <div className="max-w-md rounded-[8px] border border-[#FAFAFA]/40 bg-[#111113] px-3.5 py-2 text-xs text-[#FAFAFA]">
               {launchError}
             </div>
           )}
@@ -429,7 +431,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     <button
                       type="button"
                       onClick={() => void onCancelDownload()}
-                      className="cursor-pointer rounded-[6px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[10px] font-medium text-[#FAFAFA] transition-colors hover:border-[#EF4444] hover:bg-[#EF4444]"
+                      className="cursor-pointer rounded-[6px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[10px] font-medium text-[#FAFAFA] transition-colors hover:border-[#FAFAFA] hover:bg-[#27272A]"
                     >
                       Cancelar
                     </button>
@@ -515,7 +517,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 className={`nebula-card-enter group relative h-[108px] w-[220px] shrink-0 cursor-pointer overflow-hidden rounded-[10px] border text-left transition-colors ${
                   isSelected
                     ? "border-[#FAFAFA]"
-                    : "border-[#1F1F23] opacity-85 hover:border-[#2E2E34] hover:opacity-100"
+                    : "border-[#1F1F23] opacity-85 hover:border-[#27272A] hover:opacity-100"
                 }`}
               >
                 <img
@@ -540,7 +542,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                 <div className="relative flex h-full flex-col justify-between p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-[5px] border border-white/10 bg-[#09090B]/75 px-1.5 py-0.5 text-[10px] font-medium text-[#E4E4E7]">
+                    <span className="rounded-[5px] border border-white/10 bg-[#09090B]/75 px-1.5 py-0.5 text-[10px] font-medium text-[#FAFAFA]">
                       {formatLoaderLabel(instance.loader, "")}
                     </span>
                     <span className="tabular-nums text-[10px] font-medium text-[#A1A1AA]">
@@ -580,7 +582,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           onClick={() => onNavigate("instances")}
           title="Ver todas las instancias"
           style={{ animationDelay: `${Math.min(instances.length, 8) * 35}ms` }}
-          className="nebula-card-enter mt-1 flex h-[108px] w-[72px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[10px] border border-[#1F1F23] bg-[#111113]/92 text-[#A1A1AA] transition-colors hover:border-[#2E2E34] hover:bg-[#18181B] hover:text-[#FAFAFA]"
+          className="nebula-card-enter mt-1 flex h-[108px] w-[72px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[10px] border border-[#1F1F23] bg-[#111113]/92 text-[#A1A1AA] transition-colors hover:border-[#27272A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
         >
           <LayoutGrid className="h-5 w-5" />
           <span className="text-[11px] font-medium">Todas</span>

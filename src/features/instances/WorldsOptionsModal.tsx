@@ -1,3 +1,4 @@
+import { EmptyState, notify, Skeletons, useEscape } from "../../components/ui/Feedback";
 import React, { useEffect, useState } from "react";
 import {
   Archive,
@@ -97,7 +98,6 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     setTab(initialTab);
   }, [initialTab]);
   const [worlds, setWorlds] = useState<SavedWorldSummary[]>([]);
-  const [loadingWorlds, setLoadingWorlds] = useState(false);
   const [options, setOptions] = useState<GameOptions | null>(null);
   const [screenshots, setScreenshots] = useState<ScreenshotEntry[]>([]);
   const [allScreenshots, setAllScreenshots] = useState<MultiInstanceScreenshotEntry[]>([]);
@@ -122,41 +122,53 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   const [confirmDeleteWorld, setConfirmDeleteWorld] = useState<string | null>(null);
   const [confirmDeleteShot, setConfirmDeleteShot] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useEscape(lightboxIndex === null && (serverModalOpen || !embedded), () => {
+    if (serverModalOpen) {
+      resetServerForm();
+      setServerModalOpen(false);
+    } else onClose?.();
+  });
 
   useEffect(() => {
-    setLoadingWorlds(true);
-    setMsg(null);
-    void listInstanceWorlds(instance.folderName)
-      .then(setWorlds)
-      .catch((err) => setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) }))
-      .finally(() => setLoadingWorlds(false));
-
-    void getGameOptions(instance.folderName)
-      .then(setOptions)
-      .catch((err) => setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) }));
-
-    void listScreenshots(instance.folderName)
-      .then(setScreenshots)
-      .catch(() => setScreenshots([]));
-
-    void listAllScreenshots()
-      .then(setAllScreenshots)
-      .catch(() => setAllScreenshots([]));
-
-    void listInstanceServers(instance.folderName)
-      .then(setServers)
-      .catch(() => setServers([]));
-  }, [instance.folderName]);
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    const folder = instance.folderName;
+    const load = async () => {
+      if (tab === "servers") {
+        const rows = await listInstanceServers(folder);
+        if (active) setServers(rows);
+      } else if (tab === "worlds") {
+        const rows = await listInstanceWorlds(folder);
+        if (active) setWorlds(rows);
+      } else if (tab === "options") {
+        const data = await getGameOptions(folder);
+        if (active) setOptions(data);
+      } else if (shotScope === "all") {
+        const rows = await listAllScreenshots();
+        if (active) setAllScreenshots(rows);
+      } else {
+        const rows = await listScreenshots(folder);
+        if (active) setScreenshots(rows);
+      }
+    };
+    void load().catch(() => { if (active) setFailed(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [instance.folderName, tab, shotScope, retry]);
 
   const handleCopyShot = async (filename: string, targetFolder = instance.folderName) => {
     setBusy(true);
-    setMsg(null);
     try {
       await copyScreenshot(targetFolder, filename);
-      setMsg({ ok: true, text: `Captura "${filename}" copiada.` });
+      notify({ ok: true, text: `Captura "${filename}" copiada.` });
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -164,13 +176,12 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
 
   const handleUploadShot = async (filename: string, targetFolder = instance.folderName) => {
     setBusy(true);
-    setMsg(null);
     try {
       const url = await uploadScreenshotCatbox(targetFolder, filename);
-      setMsg({ ok: true, text: `Enlace copiado: ${url}` });
+      notify({ ok: true, text: `Enlace copiado: ${url}` });
       void navigator.clipboard.writeText(url).catch(() => {});
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -204,7 +215,6 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   const handleSaveServerForm = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setMsg(null);
     try {
       const accept = texturesDraftToBool(serverTexturesDraft);
       const updated =
@@ -218,14 +228,14 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
             )
           : await addInstanceServer(instance.folderName, serverNameDraft, serverIpDraft, accept);
       setServers(updated);
-      setMsg({
+      notify({
         ok: true,
         text: editingServerIdx !== null ? "Servidor actualizado." : "Servidor añadido.",
       });
       resetServerForm();
       setServerModalOpen(false);
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -244,13 +254,12 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     const cleanMotd = stripMcColorCodes(rawMotdLine);
     const defaultName = (cleanMotd || ping?.host || cleanIp).slice(0, 48).trim();
     setBusy(true);
-    setMsg(null);
     try {
       const updated = await addInstanceServer(instance.folderName, defaultName, cleanIp, null);
       setServers(updated);
-      setMsg({ ok: true, text: `Guardado "${defaultName}".` });
+      notify({ ok: true, text: `Guardado "${defaultName}".` });
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -268,14 +277,13 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
 
   const handleDeleteServer = async (idx: number, srv: SavedServerEntry) => {
     setBusy(true);
-    setMsg(null);
     try {
       const updated = await deleteInstanceServer(instance.folderName, idx);
       setServers(updated);
       if (editingServerIdx === idx) resetServerForm();
-      setMsg({ ok: true, text: `Eliminado "${srv.name}".` });
+      notify({ ok: true, text: `Eliminado "${srv.name}".` });
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -284,14 +292,13 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   const handleMoveServer = async (fromIdx: number, toIdx: number) => {
     if (toIdx < 0 || toIdx >= servers.length) return;
     setBusy(true);
-    setMsg(null);
     try {
       const updated = await reorderInstanceServers(instance.folderName, fromIdx, toIdx);
       setServers(updated);
       if (editingServerIdx === fromIdx) setEditingServerIdx(toIdx);
       else if (editingServerIdx === toIdx) setEditingServerIdx(fromIdx);
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -299,15 +306,14 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
 
   const handleBackup = async (worldFolder: string) => {
     setBusy(true);
-    setMsg(null);
     try {
       const res = await backupWorld(instance.folderName, worldFolder);
-      setMsg({
+      notify({
         ok: true,
         text: `Respaldo creado (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB).`,
       });
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -315,15 +321,14 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
 
   const handleBackupAllWorlds = async () => {
     setBusy(true);
-    setMsg(null);
     try {
       const res = await backupAllWorlds(instance.folderName);
-      setMsg({
+      notify({
         ok: true,
         text: `Respaldo completo creado (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB).`,
       });
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -331,14 +336,13 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
 
   const handleConfirmDeleteWorld = async (worldFolder: string) => {
     setBusy(true);
-    setMsg(null);
     try {
       await deleteWorld(instance.folderName, worldFolder);
       setConfirmDeleteWorld(null);
       setWorlds(await listInstanceWorlds(instance.folderName));
-      setMsg({ ok: true, text: `Mundo "${worldFolder}" eliminado.` });
+      notify({ ok: true, text: `Mundo "${worldFolder}" eliminado.` });
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -349,7 +353,6 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     targetFolder = instance.folderName
   ) => {
     setBusy(true);
-    setMsg(null);
     try {
       await deleteScreenshot(targetFolder, filename);
       setConfirmDeleteShot(null);
@@ -360,9 +363,9 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
       ]);
       setScreenshots(instList);
       setAllScreenshots(allList);
-      setMsg({ ok: true, text: `Captura "${filename}" eliminada.` });
+      notify({ ok: true, text: `Captura "${filename}" eliminada.` });
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -375,25 +378,24 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
     try {
       await openInstanceFolder(instance.folderName, target, subName);
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
   };
 
   const handleExport = async (worldFolder: string) => {
     setBusy(true);
-    setMsg(null);
     try {
       const res = await exportWorld(
         instance.folderName,
         worldFolder,
         exportDest.trim() || null
       );
-      setMsg({
+      notify({
         ok: true,
         text: `Mundo exportado (${res.entriesCount} archivos).`,
       });
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -402,13 +404,12 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
   const handleSaveOptions = async () => {
     if (!options) return;
     setBusy(true);
-    setMsg(null);
     try {
       const saved = await saveGameOptions(instance.folderName, options);
       setOptions(saved);
-      setMsg({ ok: true, text: "Opciones guardadas." });
+      notify({ ok: true, text: "Opciones guardadas." });
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -416,13 +417,12 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
 
   const handleFpsPreset = async () => {
     setBusy(true);
-    setMsg(null);
     try {
       const saved = await applyFpsPreset(instance.folderName);
       setOptions(saved);
-      setMsg({ ok: true, text: "Ajuste rápido de FPS aplicado." });
+      notify({ ok: true, text: "Ajuste rápido de FPS aplicado." });
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -430,6 +430,9 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
 
   return (
     <div
+      role={embedded ? undefined : "dialog"}
+      aria-modal={embedded ? undefined : true}
+      aria-label={instance.name}
       className={
         embedded
           ? "relative z-10 flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-3"
@@ -440,7 +443,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
         className={
           embedded
             ? "flex flex-1 flex-col overflow-hidden rounded-[10px] border border-[#1F1F23] bg-[#111113]"
-            : "flex max-h-[84vh] w-full max-w-3xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl"
+            : "flex max-h-[84vh] w-full max-w-3xl flex-col overflow-hidden rounded-[10px] border border-[#27272A] bg-[#111113] shadow-2xl"
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] px-5 py-3.5">
@@ -472,7 +475,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
           )}
           <div className="flex flex-wrap items-center gap-2">
             {embedded && tab === "servers" ? (
-              <button
+              <button hidden={!servers.length || loading || failed}
                 type="button"
                 onClick={() => {
                   resetServerForm();
@@ -487,10 +490,10 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
               <div className="flex flex-wrap rounded-[8px] border border-[#27272A] bg-[#09090B] p-0.5 text-xs">
                 {(
                   [
-                    { id: "worlds", label: `Mundos (${worlds.length})`, icon: <Globe className="h-3.5 w-3.5" /> },
+                    { id: "worlds", label: "Mundos", icon: <Globe className="h-3.5 w-3.5" /> },
                     { id: "options", label: "Opciones", icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
-                    { id: "screenshots", label: `Capturas (${screenshots.length})`, icon: <Camera className="h-3.5 w-3.5" /> },
-                    { id: "servers", label: `Servidores (${servers.length})`, icon: <Server className="h-3.5 w-3.5" /> },
+                    { id: "screenshots", label: "Capturas", icon: <Camera className="h-3.5 w-3.5" /> },
+                    { id: "servers", label: "Servidores", icon: <Server className="h-3.5 w-3.5" /> },
                   ] as const
                 ).map((t) => (
                   <button
@@ -520,24 +523,15 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
           </div>
         </div>
 
-        {msg && (
-          <div
-            className={`mx-5 mt-3 rounded-[8px] border px-3 py-2 text-xs ${
-              msg.ok
-                ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
-                : "border-[#EF4444]/40 bg-[#18181B] text-[#FCA5A5]"
-            }`}
-          >
-            {msg.text}
-          </div>
-        )}
-
-        {tab === "worlds" ? (
+        {loading ? <div className="overflow-hidden p-5"><Skeletons count={5} /></div> : failed ? (
+          <EmptyState icon={FolderOpen} text="No se pudo cargar esta sección." action="Reintentar" onClick={() => setRetry(v => v + 1)} />
+        ) : tab === "worlds" ? (
           <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5">
+            {worlds.length > 0 && <>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
-                disabled={busy || worlds.length === 0}
+                disabled={busy}
                 onClick={() => void handleBackupAllWorlds()}
                 className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed"
               >
@@ -562,17 +556,15 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                 type="text"
                 value={exportDest}
                 onChange={(e) => setExportDest(e.target.value)}
-                placeholder="C:/ruta/mi_mundo.zip"
+                placeholder="Ruta al archivo .zip"
                 className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 font-mono text-[11px] text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
             </label>
 
-            {loadingWorlds ? (
-              <div className="py-8 text-center text-xs text-[#71717A]">Cargando mundos...</div>
-            ) : worlds.length === 0 ? (
-              <div className="rounded-[10px] border border-dashed border-[#27272A] bg-[#09090B] py-10 text-center text-xs text-[#71717A]">
-                Aún no tienes mundos guardados.
-              </div>
+            </>}
+            {worlds.length === 0 ? (
+              <EmptyState icon={Globe} text="Los mundos que crees en esta instancia aparecerán aquí."
+                action="Abrir carpeta" onClick={() => void handleOpenFolder("saves")} />
             ) : (
               worlds.map((w) => (
                 <div
@@ -609,7 +601,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                           type="button"
                           disabled={busy}
                           onClick={() => void handleConfirmDeleteWorld(w.folderName)}
-                          className="cursor-pointer rounded-[7px] bg-[#EF4444] px-2.5 py-1.5 text-[11px] font-semibold text-[#FAFAFA] disabled:opacity-50"
+                          className="cursor-pointer rounded-[7px] bg-[#27272A] px-2.5 py-1.5 text-[11px] font-semibold text-[#FAFAFA] disabled:opacity-50"
                         >
                           Confirmar
                         </button>
@@ -655,7 +647,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                           title={`Eliminar ${w.name}`}
                           aria-label={`Eliminar mundo ${w.name}`}
                           onClick={() => setConfirmDeleteWorld(w.folderName)}
-                          className="obs-btn-secondary inline-flex cursor-pointer items-center justify-center p-1.5 hover:border-[#EF4444]/60 hover:text-[#FCA5A5] disabled:opacity-50"
+                          className="obs-btn-secondary inline-flex cursor-pointer items-center justify-center p-1.5 hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA] disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -704,7 +696,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                 </div>
 
                 <div className="flex flex-wrap gap-4 pt-2">
-                  <label className="flex cursor-pointer items-center gap-2 text-[#E4E4E7]">
+                  <label className="flex cursor-pointer items-center gap-2 text-[#FAFAFA]">
                     <input
                       type="checkbox"
                       checked={options.autoJump}
@@ -713,7 +705,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                     />
                     Salto automático
                   </label>
-                  <label className="flex cursor-pointer items-center gap-2 text-[#E4E4E7]">
+                  <label className="flex cursor-pointer items-center gap-2 text-[#FAFAFA]">
                     <input
                       type="checkbox"
                       checked={options.enableVsync}
@@ -722,7 +714,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                     />
                     VSync
                   </label>
-                  <label className="flex cursor-pointer items-center gap-2 text-[#E4E4E7]">
+                  <label className="flex cursor-pointer items-center gap-2 text-[#FAFAFA]">
                     <input
                       type="checkbox"
                       checked={options.ao}
@@ -731,7 +723,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                     />
                     Oclusión ambiental
                   </label>
-                  <label className="flex cursor-pointer items-center gap-2 text-[#E4E4E7]">
+                  <label className="flex cursor-pointer items-center gap-2 text-[#FAFAFA]">
                     <input
                       type="checkbox"
                       checked={options.entityShadows}
@@ -911,7 +903,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                               onClick={() =>
                                 void handleConfirmDeleteShot(shot.filename, shot.instanceFolder)
                               }
-                              className="cursor-pointer rounded-[7px] bg-[#EF4444] px-2.5 py-1.5 text-[11px] font-semibold text-[#FAFAFA] disabled:opacity-50"
+                              className="cursor-pointer rounded-[7px] bg-[#27272A] px-2.5 py-1.5 text-[11px] font-semibold text-[#FAFAFA] disabled:opacity-50"
                             >
                               Confirmar
                             </button>
@@ -951,7 +943,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                               onClick={() =>
                                 void revealScreenshot(shot.instanceFolder, shot.filename).catch(
                                   (err) =>
-                                    setMsg({
+                                    notify({
                                       ok: false,
                                       text: err instanceof Error ? err.message : String(err),
                                     })
@@ -967,7 +959,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                               title={`Eliminar ${shot.filename}`}
                               aria-label={`Eliminar ${shot.filename}`}
                               onClick={() => setConfirmDeleteShot(rowKey)}
-                              className="obs-btn-secondary inline-flex cursor-pointer items-center justify-center p-1.5 hover:border-[#EF4444]/60 hover:text-[#FCA5A5] disabled:opacity-50"
+                              className="obs-btn-secondary inline-flex cursor-pointer items-center justify-center p-1.5 hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA] disabled:opacity-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -990,7 +982,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                 onCopy={(item) => void handleCopyShot(item.filename, item.instanceFolder)}
                 onReveal={(item) =>
                   void revealScreenshot(item.instanceFolder, item.filename).catch((err) =>
-                    setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) })
+                    notify({ ok: false, text: err instanceof Error ? err.message : String(err) })
                   )
                 }
                 onDelete={(item) => void handleConfirmDeleteShot(item.filename, item.instanceFolder)}
@@ -1000,7 +992,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
           );
         })() : (
           <div className="galaxy-scrollbar flex flex-1 flex-col gap-2.5 overflow-y-auto p-5 text-xs">
-            {!embedded && (
+            {!embedded && servers.length > 0 && (
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -1017,13 +1009,8 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
             )}
 
             {servers.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center rounded-[10px] border border-dashed border-[#27272A] bg-[#09090B] px-6 py-12 text-center">
-                <Server className="mb-3 h-7 w-7 text-[#71717A]" />
-                <div className="text-sm font-medium text-[#FAFAFA]">Aún no hay servidores guardados</div>
-                <p className="mt-1 max-w-sm text-xs text-[#71717A]">
-                  Usa &ldquo;+ Añadir servidor&rdquo; para guardar direcciones o hacer ping manual.
-                </p>
-              </div>
+              <EmptyState icon={Server} text="Guarda tu primer servidor para conectarte desde aquí."
+                action="Añadir servidor" onClick={() => { resetServerForm(); setServerModalOpen(true); }} />
             ) : (
               servers.map((srv, idx) => {
                 const p = pings[srv.ip];
@@ -1031,7 +1018,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                 return (
                   <div
                     key={`${idx}-${srv.name}-${srv.ip}`}
-                    className="group flex flex-wrap items-center gap-3 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3.5 transition-colors hover:border-[#2E2E34] hover:bg-[#141417]"
+                    className="group flex flex-wrap items-center gap-3 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-3.5 transition-colors hover:border-[#27272A] hover:bg-[#111113]"
                   >
                     {(p?.favicon || srv.iconDataUrl) ? (
                       <img
@@ -1052,7 +1039,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                           <span className="tabular-nums inline-flex items-center gap-1.5 text-[10px] text-[#A1A1AA]">
                             <span
                               className={`h-1.5 w-1.5 rounded-full ${
-                                p.online ? "bg-[#22C55E]" : "bg-[#EF4444]"
+                                p.online ? "bg-[#FAFAFA]" : "bg-[#27272A]"
                               }`}
                             />
                             {p.online ? `${p.latencyMs} ms · ${p.playersOnline ?? 0}/${p.playersMax ?? 0}` : "Offline"}
@@ -1162,14 +1149,14 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
             {/* Modal Añadir / Editar servidor + Ping manual */}
             {serverModalOpen && (
               <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/84 p-4"
+                role="dialog" aria-label="Servidor" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/84 p-4"
                 onClick={() => {
                   resetServerForm();
                   setServerModalOpen(false);
                 }}
               >
                 <div
-                  className="w-full max-w-lg space-y-4 rounded-[10px] border border-[#2E2E34] bg-[#111113] p-5 shadow-2xl"
+                  className="w-full max-w-lg space-y-4 rounded-[10px] border border-[#27272A] bg-[#111113] p-5 shadow-2xl"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-center justify-between border-b border-[#1F1F23] pb-3">
@@ -1281,7 +1268,7 @@ export const WorldsOptionsModal: React.FC<WorldsOptionsModalProps> = ({
                           <span className="flex min-w-0 flex-1 items-center gap-2 text-[#FAFAFA]">
                             <span
                               className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                                pings[customPingAddr.trim()].online ? "bg-[#22C55E]" : "bg-[#EF4444]"
+                                pings[customPingAddr.trim()].online ? "bg-[#FAFAFA]" : "bg-[#27272A]"
                               }`}
                             />
                             {(() => {

@@ -1,3 +1,5 @@
+import { EmptyState, notify, useEscape } from "./components/ui/Feedback";
+import { Server } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelDownload,
@@ -61,8 +63,8 @@ const INITIAL_BOOTSTRAP: AppBootstrap = {
   buildMode: "development",
   activeTheme: "galaxy",
   offlineDevUnlocked: true,
-  sandboxMcDir: "C:/Users/renee/Documents/Web/Nebula-Minecraft-Sandbox",
-  launcherDataDir: "C:/Users/renee/Documents/Web/Nebula-Minecraft-Sandbox/.nebula-launcher",
+  sandboxMcDir: "",
+  launcherDataDir: "",
   sandboxExists: false,
   galaxyWallpapers: ["nebula.jpg", "galaxy.jpg", "cosmos.jpg", "starry_night.jpg"],
   instances: [],
@@ -165,22 +167,17 @@ export function App() {
         ramInitializedRef.current = true;
         setRamMb(data.recommendedRamMb || data.config?.ramMb || 4096);
       }
-      if (data.instances.length > 0) {
-        setSelectedInstanceFolder((prev) => prev ?? data.instances[0].folderName);
-      }
-      if (!data.localVersions.some((v) => v.id === selectedVanillaVersion && v.isVanilla)) {
-        const firstVanilla = data.localVersions.find((v) => v.isVanilla);
-        if (firstVanilla) {
-          setSelectedVanillaVersion(firstVanilla.id);
-        }
-      }
+      setSelectedInstanceFolder(prev => data.instances.some(i => i.folderName === prev)
+        ? prev : data.instances[0]?.folderName ?? null);
+      setSelectedVanillaVersion(prev => data.localVersions.some(v => v.id === prev && v.isVanilla)
+        ? prev : data.localVersions.find(v => v.isVanilla)?.id ?? prev);
       setBootstrapError(null);
     } catch (err) {
       setBootstrapError(
-        err instanceof Error ? err.message : "No se pudo leer el estado inicial desde Rust."
+        err instanceof Error ? err.message : "No se pudieron cargar tus datos."
       );
     }
-  }, [selectedVanillaVersion]);
+  }, []);
 
   useEffect(() => {
     void refreshBootstrap();
@@ -294,7 +291,7 @@ export function App() {
       downloadedBytes: 0,
       contentLength: 0,
       percent: 0,
-      message: "Descargando actualización y verificando firma Ed25519...",
+      message: "Descargando y verificando la actualización…",
     }));
     try {
       await downloadNativeUpdate(update, (downloadedBytes, contentLength, percent) => {
@@ -487,7 +484,7 @@ export function App() {
     [refreshBootstrap]
   );
 
-  const canLaunchNow = true;
+  const canLaunchNow = bootstrap !== INITIAL_BOOTSTRAP && bootstrap.accounts.offlineUnlocked;
 
   const handleLaunchGame = useCallback(
     async (
@@ -495,7 +492,11 @@ export function App() {
       instanceFolder: string | null,
       connectServer?: string | null
     ) => {
-      setLaunchError(null);
+    if (!canLaunchNow) {
+      notify({ ok: false, text: "Para jugar, verifica tu licencia de Minecraft con Microsoft en Ajustes." });
+      return;
+    }
+    setLaunchError(null);
     setCrashReport(null);
     setProgress({
       runId: "pending",
@@ -543,7 +544,7 @@ export function App() {
           : prev
       );
     }
-  }, [activeMicrosoftAccount, activeNebulaAccount, offlineUsername, ramMb, refreshBootstrap]);
+  }, [activeMicrosoftAccount, activeNebulaAccount, offlineUsername, ramMb, refreshBootstrap, canLaunchNow]);
 
   const triggerAutoLaunchRef = useRef<(folderName: string) => Promise<void>>(async () => {});
   triggerAutoLaunchRef.current = async (folderName: string) => {
@@ -551,11 +552,11 @@ export function App() {
       (i) => i.folderName.toLowerCase() === folderName.toLowerCase() || i.name.toLowerCase() === folderName.toLowerCase()
     );
     if (!inst) {
-      setLaunchError(`Instancia '${folderName}' solicitada por --launch-instance / bandeja no existe en el sandbox.`);
+      setLaunchError(`Instancia '${folderName}' no está disponible.`);
       return;
     }
     if (!canLaunchNow) {
-      setLaunchError(`Para lanzar '${inst.name}' en build release inicia sesión con Microsoft PKCE.`);
+      setLaunchError(`Para lanzar '${inst.name}' verifica tu licencia de Minecraft con Microsoft.`);
       return;
     }
     pendingAutoLaunchRef.current = null;
@@ -642,9 +643,12 @@ export function App() {
     []
   );
 
+  useEscape(closePromptOpen, () => setClosePromptOpen(false), true);
+  useEscape(consoleOpen && !closePromptOpen, () => setConsoleOpen(false));
+
   const closePromptModal = closePromptOpen ? (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#09090B]/84 p-4">
-      <div className="w-full max-w-md space-y-4 rounded-[10px] border border-[#2E2E34] bg-[#111113] p-5 shadow-2xl">
+    <div data-close-prompt role="dialog" aria-label="Cerrar Nebula" aria-modal="true" className="fixed inset-0 z-[180] flex items-center justify-center bg-[#09090B]/84 p-4">
+      <div className="w-full max-w-md space-y-4 rounded-[10px] border border-[#27272A] bg-[#111113] p-5 shadow-2xl">
         <div className="space-y-1">
           <h2 className="text-base font-semibold text-[#FAFAFA]">¿Minimizar a la bandeja o salir?</h2>
           <p className="text-xs leading-relaxed text-[#A1A1AA]">
@@ -652,7 +656,7 @@ export function App() {
           </p>
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2 text-xs text-[#E4E4E7]">
+        <label className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2 text-xs text-[#FAFAFA]">
           <input
             type="checkbox"
             checked={closePromptRemember}
@@ -690,7 +694,7 @@ export function App() {
               setClosePromptOpen(false);
               void performCloseAction("exit", rem);
             }}
-            className="cursor-pointer rounded-[8px] bg-[#EF4444] px-4 py-2 text-xs font-semibold text-[#FAFAFA] hover:opacity-90"
+            className="cursor-pointer rounded-[8px] bg-[#27272A] px-4 py-2 text-xs font-semibold text-[#FAFAFA] hover:opacity-90"
           >
             Salir
           </button>
@@ -712,6 +716,10 @@ export function App() {
             onChangeOfflineUsername={setOfflineUsername}
             savedNebulaAccount={savedNebulaAccount}
             performanceMode={bootstrap.config.performanceMode}
+            onOpenAccounts={() => {
+              setAccountGateMode("microsoft");
+              setActiveTab("settings");
+            }}
             onEnterOffline={(name) => {
               setOfflineUsername(name);
               setAccountGateMode("offline");
@@ -763,7 +771,7 @@ export function App() {
         <TopNav transparent={Boolean(activeHomeBackgroundUrl) && activeTab === "home"} />
 
       {bootstrapError && (
-        <div className="relative z-20 mx-6 mt-1 rounded-[8px] border border-[#EF4444]/40 bg-[#111113] px-4 py-2 text-xs text-[#FCA5A5]">
+        <div className="relative z-20 mx-6 mt-1 rounded-[8px] border border-[#FAFAFA]/40 bg-[#111113] px-4 py-2 text-xs text-[#FAFAFA]">
           {bootstrapError}
         </div>
       )}
@@ -772,7 +780,7 @@ export function App() {
         updaterState.stage === "downloading" ||
         updaterState.stage === "ready") &&
         !updateDismissed && (
-          <div className="relative z-20 mx-6 mt-1 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#2E2E34] bg-[#111113] px-4 py-2 text-xs text-[#FAFAFA]">
+          <div className="relative z-20 mx-6 mt-1 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#27272A] bg-[#111113] px-4 py-2 text-xs text-[#FAFAFA]">
             <span>
               {updaterState.stage === "ready" ? (
                 <>Actualización <strong>v{updaterState.latestVersion}</strong> lista para aplicar.</>
@@ -853,6 +861,7 @@ export function App() {
       ) : activeTab === "instances" ? (
         <InstancesView
           bootstrap={bootstrap}
+          loading={bootstrap === INITIAL_BOOTSTRAP && !bootstrapError}
           selectedInstanceFolder={selectedInstanceFolder}
           onSelectInstance={setSelectedInstanceFolder}
           onRefreshBootstrap={refreshBootstrap}
@@ -899,6 +908,7 @@ export function App() {
           {activeInstanceForServers ? (
             <WorldsOptionsModal
               instance={activeInstanceForServers}
+              key={activeInstanceForServers.folderName}
               initialTab="servers"
               embedded
               instances={bootstrap.instances}
@@ -914,9 +924,8 @@ export function App() {
             />
           ) : (
             <div className="relative z-10 flex flex-1 items-center justify-center p-6">
-              <div className="rounded-[10px] border border-[#1F1F23] bg-[#111113] px-8 py-6 text-center text-xs text-[#71717A]">
-                Crea o importa una instancia para gestionar sus servidores.
-              </div>
+              <EmptyState icon={Server} text="Necesitas una instancia para guardar servidores."
+                action="Ver instancias" onClick={() => setActiveTab("instances")} />
             </div>
           )}
         </div>

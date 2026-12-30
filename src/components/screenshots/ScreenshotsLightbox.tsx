@@ -165,7 +165,7 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
               <button
                 type="button"
                 onClick={() => onDelete(current)}
-                className="cursor-pointer rounded-[7px] bg-[#EF4444] px-2.5 py-2 text-[11px] font-semibold text-[#FAFAFA]"
+                className="cursor-pointer rounded-[7px] bg-[#27272A] px-2.5 py-2 text-[11px] font-semibold text-[#FAFAFA]"
               >
                 Confirmar
               </button>
@@ -181,7 +181,7 @@ export const ScreenshotsLightbox: React.FC<ScreenshotsLightboxProps> = ({
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-2 text-[11px] hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
+              className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2.5 py-2 text-[11px] hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Eliminar

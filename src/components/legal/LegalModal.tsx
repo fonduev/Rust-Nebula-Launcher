@@ -38,7 +38,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
       aria-label={tab === "terms" ? "Términos de Servicio" : "Política de Privacidad"}
     >
       <div
-        className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl"
+        className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-[10px] border border-[#27272A] bg-[#111113] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] px-5 py-3.5">
@@ -92,7 +92,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
         <div className="galaxy-scrollbar space-y-4 overflow-y-auto px-5 py-4 text-xs leading-relaxed text-[#A1A1AA]">
           {tab === "terms" ? (
             <>
-              <p className="rounded-[8px] border border-[#27272A] bg-[#09090B] p-3 text-[#E4E4E7]">
+              <p className="rounded-[8px] border border-[#27272A] bg-[#09090B] p-3 text-[#FAFAFA]">
                 <strong>No es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.</strong>{" "}
                 Para jugar de forma oficial, adquiere el juego en{" "}
                 <button
@@ -157,7 +157,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
             </>
           ) : (
             <>
-              <p className="rounded-[8px] border border-[#27272A] bg-[#09090B] p-3 text-[#E4E4E7]">
+              <p className="rounded-[8px] border border-[#27272A] bg-[#09090B] p-3 text-[#FAFAFA]">
                 <strong>Telemetría: ninguna por ahora.</strong> Nebula Launcher no envía analítica de uso, identificadores de equipo ni estadísticas de partidas a servidores externos.
               </p>
 

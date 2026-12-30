@@ -50,7 +50,7 @@ export const TopNav: React.FC<{ transparent?: boolean }> = ({ transparent = fals
           type="button"
           onClick={handleClose}
           aria-label="Cerrar"
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] transition-colors hover:bg-[#EF4444] hover:text-[#FAFAFA] focus:outline-none"
+          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] transition-colors hover:bg-[#27272A] hover:text-[#FAFAFA] focus:outline-none"
         >
           <X className="h-3.5 w-3.5" />
         </button>

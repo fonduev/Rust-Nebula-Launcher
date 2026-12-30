@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { EmptyState, Skeletons, useEscape, useSearchShortcut } from "../../components/ui/Feedback";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -50,11 +51,15 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
   onNavigateInstances,
 }) => {
   const [subTab, setSubTab] = useState<DiscoverSubTab>("modpack");
+  const [failedIcons, setFailedIcons] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [mcFilter, setMcFilter] = useState("");
   const [loaderFilter, setLoaderFilter] = useState("all");
   const [results, setResults] = useState<ModrinthProjectSummary[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState(true);
+  const searchRef = useSearchShortcut();
+  const searchId = useRef(0);
+  const versionsId = useRef(0);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -81,27 +86,31 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
   const isModrinthTab =
     subTab === "modpack" || subTab === "mod" || subTab === "resourcepack" || subTab === "shader";
 
-  const runSearch = async (tab: DiscoverSubTab = subTab) => {
+  useEscape(!!versionModalItem, () => setVersionModalItem(null));
+
+  const runSearch = async (tab: DiscoverSubTab = subTab, reset = false) => {
     if (tab !== "modpack" && tab !== "mod" && tab !== "resourcepack" && tab !== "shader") {
       return;
     }
+    const id = ++searchId.current;
     setSearching(true);
     setSearchError(null);
     try {
       const data = await searchModrinth({
-        query: query.trim(),
+        query: reset ? "" : query.trim(),
         projectType: tab,
-        mcVersion: mcFilter.trim() || null,
-        loader: tab === "mod" || tab === "modpack" ? loaderFilter : null,
+        mcVersion: reset ? null : mcFilter.trim() || null,
+        loader: reset ? null : tab === "mod" || tab === "modpack" ? loaderFilter : null,
         index: "downloads",
         limit: 24,
       });
-      setResults(data);
+      if (id === searchId.current) setResults(data);
     } catch (err) {
+      if (id !== searchId.current) return;
       setSearchError(err instanceof Error ? err.message : String(err));
       setResults([]);
     } finally {
-      setSearching(false);
+      if (id === searchId.current) setSearching(false);
     }
   };
 
@@ -114,7 +123,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         .then(setCfStatus)
         .catch(() => setCfStatus(null));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { searchId.current++; };
   }, [subTab]);
 
   const loadProjectVersions = async (
@@ -122,7 +131,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
     type: "modpack" | "mod" | "resourcepack" | "shader",
     unfiltered: boolean
   ) => {
+    const id = ++versionsId.current;
     setLoadingVersions(true);
+    setVersionList([]);
     setVersionError(null);
     try {
       const mcArg = unfiltered
@@ -140,12 +151,13 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
             ? loaderFilter
             : null;
       const list = await getModrinthVersions(item.projectId, mcArg, ldrArg);
-      setVersionList(list);
+      if (id === versionsId.current) setVersionList(list);
     } catch (err) {
+      if (id !== versionsId.current) return;
       setVersionError(err instanceof Error ? err.message : String(err));
       setVersionList([]);
     } finally {
-      setLoadingVersions(false);
+      if (id === versionsId.current) setLoadingVersions(false);
     }
   };
 
@@ -329,7 +341,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
             className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-3.5 py-2 text-xs ${
               feedback.ok
                 ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
-                : "border-[#EF4444]/40 bg-[#18181B] text-[#FCA5A5]"
+                : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
             }`}
           >
             <span>{feedback.text}</span>
@@ -359,9 +371,10 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
                 <input
                   type="text"
+                  ref={searchRef} aria-keyshortcuts="Control+k" aria-label="Buscar en Explorar"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Buscar mods, modpacks, texturas o shaders..."
+                  placeholder="Buscar en Modrinth…    Ctrl K"
                   className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] py-2 pl-9 pr-3 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
                 />
               </div>
@@ -369,7 +382,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 type="text"
                 value={mcFilter}
                 onChange={(e) => setMcFilter(e.target.value)}
-                placeholder="MC"
+                placeholder="Versión" aria-label="Versión de Minecraft"
                 className="w-24 shrink-0 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
               />
               {(subTab === "mod" || subTab === "modpack") && (
@@ -404,29 +417,35 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 disabled={searching}
                 className="obs-btn-primary shrink-0 cursor-pointer px-4 py-2 text-xs font-semibold disabled:opacity-50"
               >
-                {searching ? "..." : "Buscar"}
+                Buscar
               </button>
             </form>
 
-            {searchError && (
-              <div className="mb-3 rounded-[8px] border border-[#EF4444]/40 bg-[#18181B] px-3 py-2 text-xs text-[#FCA5A5]">
-                {searchError}
-              </div>
-            )}
 
-            <div className="galaxy-scrollbar grid flex-1 grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-3">
-              {results.map((item) => (
+            <div className="galaxy-scrollbar grid flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-3">
+              {searching ? <Skeletons cards count={9} /> : !results.length ? (
+                <EmptyState icon={Search} text={searchError ? "No pudimos consultar Modrinth." : "No encontramos resultados para estos filtros."}
+                  action={searchError ? "Reintentar" : "Limpiar filtros"}
+                  onClick={() => {
+                    if (searchError) return void runSearch();
+                    setQuery("");
+                    setMcFilter("");
+                    setLoaderFilter("all");
+                    void runSearch(subTab, true);
+                  }} />
+              ) : results.map((item) => (
                 <button
                   key={item.projectId}
                   type="button"
                   disabled={busyId === item.projectId}
                   onClick={() => openVersionModal(item, subTab)}
-                  className="group flex cursor-pointer flex-col justify-between rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-4 text-left transition-colors hover:border-[#2E2E34] hover:bg-[#141417] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]/40 disabled:opacity-50"
+                  className="group flex cursor-pointer flex-col justify-between rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-4 text-left transition-colors hover:border-[#27272A] hover:bg-[#111113] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]/40 disabled:opacity-50"
                 >
                   <div className="flex w-full gap-3">
-                    {item.iconUrl ? (
+                    {item.iconUrl && !failedIcons.has(item.iconUrl) ? (
                       <img
-                        src={item.iconUrl}
+                        src={item.iconUrl} loading="lazy" decoding="async"
+                        onError={() => setFailedIcons(prev => new Set(prev).add(item.iconUrl!))}
                         alt={item.title}
                         className="h-11 w-11 shrink-0 rounded-[8px] border border-[#1F1F23] bg-[#111113] object-cover"
                       />
@@ -578,11 +597,11 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
       {/* Modal selector de versión */}
       {versionModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/82 p-4">
-          <div className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl">
+        <div role="dialog" aria-modal="true" aria-label="Elegir versión" className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/82 p-4">
+          <div className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-[10px] border border-[#27272A] bg-[#111113] shadow-2xl">
             <div className="flex items-center justify-between gap-3 border-b border-[#1F1F23] px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-3">
-                {versionModalItem.iconUrl && (
+                {versionModalItem.iconUrl && !failedIcons.has(versionModalItem.iconUrl) && (
                   <img
                     src={versionModalItem.iconUrl}
                     alt={versionModalItem.title}
@@ -639,9 +658,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
             <div className="galaxy-scrollbar flex-1 space-y-2 overflow-y-auto p-5 text-xs">
               {loadingVersions ? (
-                <div className="py-10 text-center text-[#71717A]">Cargando versiones...</div>
+                <Skeletons />
               ) : versionError ? (
-                <div className="rounded-[8px] border border-[#EF4444]/40 bg-[#18181B] p-3 text-[#FCA5A5]">
+                <div className="rounded-[8px] border border-[#FAFAFA]/40 bg-[#18181B] p-3 text-[#FAFAFA]">
                   {versionError}
                 </div>
               ) : versionList.length === 0 ? (

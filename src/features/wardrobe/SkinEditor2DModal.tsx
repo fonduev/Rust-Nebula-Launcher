@@ -323,7 +323,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
       aria-modal="true"
       aria-label="Editor 2D"
     >
-      <div className="flex max-h-[calc(100vh-24px)] w-full max-w-6xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl">
+      <div className="flex max-h-[calc(100vh-24px)] w-full max-w-6xl flex-col overflow-hidden rounded-[10px] border border-[#27272A] bg-[#111113] shadow-2xl">
         {/* Cabecera */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F1F23] px-5 py-3">
           <div>
@@ -383,7 +383,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
         </div>
 
         {loadError && (
-          <div className="mx-5 mt-3 rounded-[8px] border border-[#EF4444]/40 bg-[#18181B] px-3 py-2 text-xs text-[#FCA5A5]">
+          <div className="mx-5 mt-3 rounded-[8px] border border-[#FAFAFA]/40 bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA]">
             {loadError}
           </div>
         )}
@@ -442,7 +442,7 @@ export const SkinEditor2DModal: React.FC<SkinEditor2DModalProps> = ({
                     className={`flex cursor-pointer flex-col items-center gap-1 rounded-[7px] border px-1.5 py-2 text-[10px] font-medium transition-colors ${
                       tool === t.id
                         ? "border-[#FAFAFA] bg-[#27272A] text-[#FAFAFA]"
-                        : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#2E2E34] hover:text-[#FAFAFA]"
+                        : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#27272A] hover:text-[#FAFAFA]"
                     }`}
                   >
                     {t.icon}

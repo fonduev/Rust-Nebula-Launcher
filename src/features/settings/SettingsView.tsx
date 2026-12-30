@@ -397,7 +397,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div>
                 <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Cuentas</h2>
                 <p className="text-[11px] text-[#71717A]">
-                  Las sesiones se guardan cifradas en este equipo.
+                  Las sesiones se cifran en este equipo. El acceso a Minecraft sigue pendiente de aprobación.
                 </p>
               </div>
             </div>
@@ -406,7 +406,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => void handleCancelLogin()}
-                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
+                className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
               >
                 <XCircle className="h-3.5 w-3.5" />
                 Cancelar
@@ -430,7 +430,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           )}
 
           {authError && (
-            <div className="rounded-[8px] border border-[#EF4444]/40 bg-[#18181B] px-3.5 py-2 text-xs text-[#FCA5A5]">
+            <div className="rounded-[8px] border border-[#FAFAFA]/40 bg-[#18181B] px-3.5 py-2 text-xs text-[#FAFAFA]">
               {authError}
             </div>
           )}
@@ -504,7 +504,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           }
                           className={`cursor-pointer rounded-[7px] px-3 py-1.5 text-[11px] font-medium transition-colors ${
                             isActive
-                              ? "border border-[#2E2E34] bg-[#27272A] text-[#FAFAFA]"
+                              ? "border border-[#27272A] bg-[#27272A] text-[#FAFAFA]"
                               : "obs-btn-secondary"
                           }`}
                         >
@@ -521,7 +521,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="button"
                         onClick={() => void handleRemoveAccount(acc.id)}
                         title="Eliminar cuenta"
-                        className="obs-btn-secondary cursor-pointer p-1.5 hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
+                        className="obs-btn-secondary cursor-pointer p-1.5 hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -565,7 +565,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className={`rounded-[7px] border px-3 py-1.5 text-[11px] ${
                       nebulaProfileMsg.ok
                         ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
-                        : "border-[#EF4444]/40 bg-[#18181B] text-[#FCA5A5]"
+                        : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
                     }`}
                   >
                     {nebulaProfileMsg.text}
@@ -597,7 +597,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className={`cursor-pointer rounded-[7px] border px-3 py-2 font-medium transition-colors ${
                   !showWallpaper
                     ? "border-[#FAFAFA] bg-[#27272A] text-[#FAFAFA]"
-                    : "border-[#1F1F23] bg-[#09090B] text-[#A1A1AA] hover:border-[#2E2E34]"
+                    : "border-[#1F1F23] bg-[#09090B] text-[#A1A1AA] hover:border-[#27272A]"
                 }`}
               >
                 Obsidiana
@@ -608,7 +608,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className={`cursor-pointer rounded-[7px] border px-3 py-2 font-medium transition-colors ${
                   showWallpaper
                     ? "border-[#FAFAFA] bg-[#27272A] text-[#FAFAFA]"
-                    : "border-[#1F1F23] bg-[#09090B] text-[#A1A1AA] hover:border-[#2E2E34]"
+                    : "border-[#1F1F23] bg-[#09090B] text-[#A1A1AA] hover:border-[#27272A]"
                 }`}
               >
                 Fondo con imagen
@@ -639,7 +639,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setLaunchIntroOn(next);
                 setLaunchIntroEnabled(next);
               }}
-              label={<span className="text-left text-[#E4E4E7]">Animación de inicio</span>}
+              label={<span className="text-left text-[#FAFAFA]">Animación de inicio</span>}
               className="w-full rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2.5 text-xs"
             />
           </section>
@@ -654,7 +654,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <p className="flex items-center gap-1.5 text-[11px] text-[#71717A]">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        bootstrap.discordRpc.connected ? "bg-[#22C55E]" : "bg-[#71717A]"
+                        bootstrap.discordRpc.connected ? "bg-[#FAFAFA]" : "bg-[#71717A]"
                       }`}
                     />
                     Discord: {bootstrap.discordRpc.connected ? "Conectado" : "Sin conexión"}
@@ -811,7 +811,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <ObsSwitch
                 checked={configDraft.autoUpdate}
                 onClick={() => setConfigDraft((p) => ({ ...p, autoUpdate: !p.autoUpdate }))}
-                label={<span className="text-left text-[#E4E4E7]">Buscar actualizaciones al iniciar</span>}
+                label={<span className="text-left text-[#FAFAFA]">Buscar actualizaciones al iniciar</span>}
                 className="w-full rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2.5 text-xs"
               />
 
@@ -827,7 +827,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     .then(() => onRefreshBootstrap())
                     .catch(() => {});
                 }}
-                label={<span className="text-left text-[#E4E4E7]">Modo rendimiento</span>}
+                label={<span className="text-left text-[#FAFAFA]">Modo rendimiento</span>}
                 className="w-full rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2.5 text-xs"
               />
 
@@ -872,7 +872,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {updaterState?.stage === "error" && updaterState.message && (
-              <div className="rounded-[7px] border border-[#EF4444]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FCA5A5]">
+              <div className="rounded-[7px] border border-[#FAFAFA]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FAFAFA]">
                 {updaterState.message}
               </div>
             )}
@@ -941,7 +941,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
                 {mig.alreadyMigratedAt && (
                   <span className="inline-flex items-center gap-1 text-[10px] text-[#A1A1AA]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#FAFAFA]" />
                     Migrado
                   </span>
                 )}
@@ -983,7 +983,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span className="inline-flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  gpuDiag?.vulkan.supported ? "bg-[#22C55E]" : "bg-[#71717A]"
+                  gpuDiag?.vulkan.supported ? "bg-[#FAFAFA]" : "bg-[#71717A]"
                 }`}
               />
               {gpuDiag?.vulkan.supported ? "Vulkan disponible" : "Vulkan no detectado"}
@@ -995,7 +995,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className={`rounded-[7px] border px-3 py-2 text-xs ${
                 gpuMsg.ok
                   ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
-                  : "border-[#EF4444]/40 bg-[#18181B] text-[#FCA5A5]"
+                  : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
               }`}
             >
               {gpuMsg.text}
@@ -1106,7 +1106,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="button"
                     disabled={gpuBusy}
                     onClick={() => void handleDisableMesa3d(true)}
-                    className="obs-btn-secondary cursor-pointer px-2.5 py-1.5 text-[11px] hover:border-[#EF4444]/60 hover:text-[#FCA5A5] disabled:opacity-50"
+                    className="obs-btn-secondary cursor-pointer px-2.5 py-1.5 text-[11px] hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA] disabled:opacity-50"
                   >
                     Desinstalar
                   </button>
@@ -1126,7 +1126,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span className="inline-flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  primaryJava ? "bg-[#22C55E]" : "bg-[#EF4444]"
+                  primaryJava ? "bg-[#FAFAFA]" : "bg-[#27272A]"
                 }`}
               />
               {primaryJava ? `Java ${primaryJava.majorVersion}` : "Sin Java"}
@@ -1155,7 +1155,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       {isBusy ? (
                         <RefreshCw className="h-3 w-3 animate-spin" />
                       ) : installed ? (
-                        <CheckCircle2 className="h-3 w-3 text-[#22C55E]" />
+                        <CheckCircle2 className="h-3 w-3 text-[#FAFAFA]" />
                       ) : (
                         <Download className="h-3 w-3" />
                       )}
@@ -1182,7 +1182,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
 
             {javaDownloadError && (
-              <div className="rounded-[7px] border border-[#EF4444]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FCA5A5]">
+              <div className="rounded-[7px] border border-[#FAFAFA]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FAFAFA]">
                 {javaDownloadError}
               </div>
             )}
@@ -1252,7 +1252,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className={`rounded-[7px] border px-3 py-2 text-[11px] ${
                   javaFeedback.ok
                     ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
-                    : "border-[#EF4444]/40 bg-[#18181B] text-[#FCA5A5]"
+                    : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
                 }`}
               >
                 {javaFeedback.text}

@@ -1,3 +1,4 @@
+import { notify } from "../../components/ui/Feedback";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
@@ -139,7 +140,6 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
   const [busy, setBusy] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [isDraggingSkin, setIsDraggingSkin] = useState(false);
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [moreMenuAnchor, setMoreMenuAnchor] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -155,7 +155,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
         setCatalog(json);
       })
       .catch((err) => {
-        setStatus({
+        notify({
           ok: false,
           text: err instanceof Error ? err.message : "No se pudieron cargar los accesorios.",
         });
@@ -197,7 +197,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
         setSkinDims(`${baseImg.width}×${baseImg.height}`);
       } catch (err) {
         if (!cancelled) {
-          setStatus({
+          notify({
             ok: false,
             text: err instanceof Error ? err.message : "No se pudo componer la skin.",
           });
@@ -224,7 +224,6 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
   const handleLoadLocalFile = async (file: File | undefined) => {
     if (!file) return;
     setBusy(true);
-    setStatus(null);
     try {
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -235,9 +234,9 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
       const [w, h] = await validateSkinPng(dataUrl);
       setBaseSkinUrl(dataUrl);
       setSkinDims(`${w}×${h}`);
-      setStatus({ ok: true, text: `Skin cargada (${w}×${h}): ${file.name}` });
+      notify({ ok: true, text: `Skin cargada (${w}×${h}): ${file.name}` });
     } catch (err) {
-      setStatus({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -245,18 +244,17 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
 
   const handleStealSkin = async () => {
     setBusy(true);
-    setStatus(null);
     try {
       const res = await fetchMojangSkin(stealQuery.trim());
       setBaseSkinUrl(res.dataUrl);
       setVariant(res.model === "slim" ? "slim" : "classic");
       setSkinDims(`${res.width}×${res.height}`);
-      setStatus({
+      notify({
         ok: true,
         text: `Skin de ${res.username} lista (${res.width}×${res.height}).`,
       });
     } catch (err) {
-      setStatus({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -265,7 +263,6 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
   const handleApplyAndSave = async (overrideUrl?: string) => {
     const targetUrl = overrideUrl ?? composedUrl;
     setBusy(true);
-    setStatus(null);
     try {
       await validateSkinPng(targetUrl);
       await saveLocalSkin(targetUrl);
@@ -275,9 +272,9 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
       }
       setComposedUrl(targetUrl);
       onApplySkinUrl(targetUrl);
-      setStatus({ ok: true, text: "Skin aplicada y guardada." });
+      notify({ ok: true, text: "Skin aplicada y guardada." });
     } catch (err) {
-      setStatus({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -294,7 +291,6 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
     if (!activeNebulaAccount) return;
     const targetUrl = overrideUrl ?? composedUrl;
     setBusy(true);
-    setStatus(null);
     try {
       const updated = await uploadNebulaSkin(activeNebulaAccount.id, targetUrl, variant);
       if (overrideUrl) {
@@ -304,9 +300,9 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
       setComposedUrl(targetUrl);
       onApplySkinUrl(targetUrl);
       await onNebulaSkinSaved?.(updated);
-      setStatus({ ok: true, text: `Skin guardada en tu cuenta ${updated.username}.` });
+      notify({ ok: true, text: `Skin guardada en tu cuenta ${updated.username}.` });
     } catch (err) {
-      setStatus({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -314,19 +310,18 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
 
   const handleUploadMojang = async () => {
     if (!activeMicrosoftAccount) {
-      setStatus({
+      notify({
         ok: false,
         text: "Necesitas iniciar sesión con Microsoft para subir tu skin a Mojang.",
       });
       return;
     }
     setBusy(true);
-    setStatus(null);
     try {
       const msg = await uploadSkinToMojang(activeMicrosoftAccount.id, variant, composedUrl);
-      setStatus({ ok: true, text: msg });
+      notify({ ok: true, text: msg });
     } catch (err) {
-      setStatus({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -348,7 +343,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
         const file = e.dataTransfer.files?.[0];
         if (!file) return;
         if (!file.name.toLowerCase().endsWith(".png") && file.type !== "image/png") {
-          setStatus({ ok: false, text: "Solo se aceptan archivos PNG (64×64 o 64×32)." });
+          notify({ ok: false, text: "Solo se aceptan archivos PNG (64×64 o 64×32)." });
           return;
         }
         void handleLoadLocalFile(file);
@@ -410,18 +405,6 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
             </div>
           </div>
         </div>
-
-        {status && (
-          <div
-            className={`rounded-[8px] border px-3.5 py-2 text-xs ${
-              status.ok
-                ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
-                : "border-[#EF4444]/40 bg-[#18181B] text-[#FCA5A5]"
-            }`}
-          >
-            {status.text}
-          </div>
-        )}
 
         {/* Barra horizontal compacta: Subir PNG + Buscar por usuario en una sola línea */}
         <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] p-2 text-xs">
@@ -497,7 +480,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
               className={`cursor-pointer rounded-[8px] border p-2.5 text-left transition-colors ${
                 selectedClothingId === null
                   ? "border-[#FAFAFA] bg-[#18181B] text-[#FAFAFA]"
-                  : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#2E2E34] hover:text-[#FAFAFA]"
+                  : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#27272A] hover:text-[#FAFAFA]"
               }`}
             >
               <div className="font-medium text-[#FAFAFA]">Sin accesorio</div>
@@ -514,7 +497,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
                   className={`cursor-pointer rounded-[8px] border p-2.5 text-left transition-colors ${
                     active
                       ? "border-[#FAFAFA] bg-[#18181B] text-[#FAFAFA]"
-                      : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#2E2E34] hover:text-[#FAFAFA]"
+                      : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#27272A] hover:text-[#FAFAFA]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -553,7 +536,7 @@ export const WardrobeView: React.FC<WardrobeViewProps> = ({
             }}
             className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] border px-2.5 text-xs font-medium transition-colors ${
               moreMenuAnchor
-                ? "border-[#2E2E34] bg-[#27272A] text-[#FAFAFA]"
+                ? "border-[#27272A] bg-[#27272A] text-[#FAFAFA]"
                 : "border-[#27272A] bg-[#18181B] text-[#A1A1AA] hover:text-[#FAFAFA]"
             }`}
           >

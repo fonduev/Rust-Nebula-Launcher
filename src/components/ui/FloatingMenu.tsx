@@ -61,6 +61,7 @@ export const FloatingMenu: React.FC<FloatingMenuProps> = ({
     };
 
     update();
+    menuRef.current?.querySelector<HTMLButtonElement>("button:enabled")?.focus({ preventScroll: true });
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     return () => {
@@ -78,12 +79,23 @@ export const FloatingMenu: React.FC<FloatingMenuProps> = ({
       onClose();
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        anchorEl?.focus({ preventScroll: true });
+        onClose();
+      } else if (e.key === "Tab") {
+        onClose();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>("button:enabled") ?? []);
+        const index = items.findIndex(item => item === document.activeElement);
+        items[(index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+      }
     };
-    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [open, anchorEl, onClose]);
@@ -94,6 +106,7 @@ export const FloatingMenu: React.FC<FloatingMenuProps> = ({
     <div
       ref={menuRef}
       role="menu"
+      onKeyDown={e => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       style={{
         position: "fixed",
@@ -102,7 +115,7 @@ export const FloatingMenu: React.FC<FloatingMenuProps> = ({
         width,
         opacity: pos.ready ? 1 : 0,
       }}
-      className="z-[120] rounded-[9px] border border-[#2E2E34] bg-[#111113] p-1 shadow-[0_14px_36px_rgba(0,0,0,0.68)] transition-opacity duration-100"
+      className="z-[120] rounded-[9px] border border-[#27272A] bg-[#111113] p-1 shadow-[0_14px_36px_rgba(0,0,0,0.68)] transition-opacity duration-100"
     >
       {items.map((item, idx) => (
         <React.Fragment key={`${item.label}-${idx}`}>
@@ -118,8 +131,8 @@ export const FloatingMenu: React.FC<FloatingMenuProps> = ({
             }}
             className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               item.danger
-                ? "text-[#A1A1AA] hover:bg-[#EF4444]/15 hover:text-[#FCA5A5]"
-                : "text-[#E4E4E7] hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
+                ? "text-[#A1A1AA] hover:bg-[#27272A]/15 hover:text-[#FAFAFA]"
+                : "text-[#FAFAFA] hover:bg-[#1F1F23] hover:text-[#FAFAFA]"
             }`}
           >
             {item.icon && (

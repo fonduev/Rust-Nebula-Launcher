@@ -1,3 +1,4 @@
+import { EmptyState, notify, Skeletons } from "../../components/ui/Feedback";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -38,8 +39,8 @@ interface SocialViewProps {
 }
 
 const STATUS_META: Record<SocialPresenceStatus, { label: string; dot: string }> = {
-  playing: { label: "Jugando", dot: "bg-[#22C55E]" },
-  online: { label: "En línea", dot: "bg-[#22C55E]" },
+  playing: { label: "Jugando", dot: "bg-[#FAFAFA]" },
+  online: { label: "En línea", dot: "bg-[#FAFAFA]" },
   away: { label: "Ausente", dot: "bg-[#A1A1AA]" },
   offline: { label: "Desconectado", dot: "bg-[#71717A]" },
 };
@@ -77,7 +78,6 @@ export const SocialView: React.FC<SocialViewProps> = ({
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [friends, setFriends] = useState<RealSocialFriend[]>([]);
   const [requests, setRequests] = useState<RealSocialRequest[]>([]);
@@ -301,7 +301,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
       })
       .catch((err) => {
         if (!cancelled) {
-          setFeedback({
+          notify({
             ok: false,
             text: err instanceof Error ? err.message : String(err),
           });
@@ -355,14 +355,13 @@ export const SocialView: React.FC<SocialViewProps> = ({
     const client = clientRef.current;
     if (!client || !myUserId) return;
     setRefreshing(true);
-    setFeedback(null);
     try {
       await refreshRelations(client, myUserId);
       if (selectedPeerId) {
         setMessages(await loadConversationMessages(client, myUserId, selectedPeerId));
       }
     } catch (err) {
-      setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setRefreshing(false);
     }
@@ -374,13 +373,12 @@ export const SocialView: React.FC<SocialViewProps> = ({
     const text = draftMsg.trim();
     if (!client || !myUserId || !selectedPeerId || !text) return;
     setSendingMsg(true);
-    setFeedback(null);
     try {
       const sent = await sendDirectMessage(client, myUserId, selectedPeerId, text);
       setMessages((prev) => mergeUniqueMessages(prev, [sent]));
       setDraftMsg("");
     } catch (err) {
-      setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setSendingMsg(false);
     }
@@ -392,14 +390,13 @@ export const SocialView: React.FC<SocialViewProps> = ({
     const target = newFriendName.trim();
     if (!client || !myUserId || !target) return;
     setSendingReq(true);
-    setFeedback(null);
     try {
       await sendFriendRequestByUsername(client, myUserId, target);
       setNewFriendName("");
       await refreshRelations(client, myUserId);
-      setFeedback({ ok: true, text: `Solicitud enviada a ${target}.` });
+      notify({ ok: true, text: `Solicitud enviada a ${target}.` });
     } catch (err) {
-      setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setSendingReq(false);
     }
@@ -408,27 +405,25 @@ export const SocialView: React.FC<SocialViewProps> = ({
   const handleAcceptRequest = async (req: RealSocialRequest) => {
     const client = clientRef.current;
     if (!client || !myUserId) return;
-    setFeedback(null);
     try {
       await acceptFriendRequest(client, req.friendshipId);
       await refreshRelations(client, myUserId);
       setSelectedPeerId(req.peerUserId);
-      setFeedback({ ok: true, text: `${req.username} ahora está en tu lista.` });
+      notify({ ok: true, text: `${req.username} ahora está en tu lista.` });
     } catch (err) {
-      setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
   };
 
   const handleDeleteFriendship = async (friendshipId: string, label: string) => {
     const client = clientRef.current;
     if (!client || !myUserId) return;
-    setFeedback(null);
     try {
       await deleteFriendship(client, friendshipId);
       await refreshRelations(client, myUserId);
-      setFeedback({ ok: true, text: `Solicitud con ${label} eliminada.` });
+      notify({ ok: true, text: `Solicitud con ${label} eliminada.` });
     } catch (err) {
-      setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -467,9 +462,9 @@ export const SocialView: React.FC<SocialViewProps> = ({
             <span
               className={`h-1.5 w-1.5 rounded-full ${
                 realtimeState === "live"
-                  ? "bg-[#22C55E]"
+                  ? "bg-[#FAFAFA]"
                   : realtimeState === "error"
-                    ? "bg-[#EF4444]"
+                    ? "bg-[#27272A]"
                     : "bg-[#71717A]"
               }`}
             />
@@ -512,28 +507,8 @@ export const SocialView: React.FC<SocialViewProps> = ({
       </div>
 
       {error && (
-        <div className="rounded-[8px] border border-[#EF4444]/40 bg-[#111113] px-4 py-2 text-xs text-[#FCA5A5]">
+        <div className="rounded-[8px] border border-[#FAFAFA]/40 bg-[#111113] px-4 py-2 text-xs text-[#FAFAFA]">
           {error}
-        </div>
-      )}
-
-      {feedback && (
-        <div
-          className={`flex items-center justify-between gap-2 rounded-[8px] border px-4 py-2 text-xs ${
-            feedback.ok
-              ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
-              : "border-[#EF4444]/40 bg-[#111113] text-[#FCA5A5]"
-          }`}
-        >
-          <span>{feedback.text}</span>
-          <button
-            type="button"
-            aria-label="Cerrar aviso"
-            onClick={() => setFeedback(null)}
-            className="cursor-pointer text-[#71717A] hover:text-[#FAFAFA]"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
         </div>
       )}
 
@@ -554,13 +529,11 @@ export const SocialView: React.FC<SocialViewProps> = ({
 
           <div className="galaxy-scrollbar flex-1 space-y-1.5 overflow-y-auto pr-1">
             {loading ? (
-              <div className="py-8 text-center text-xs text-[#71717A]">Cargando...</div>
+              <Skeletons count={3} />
             ) : filteredFriends.length === 0 ? (
-              <div className="rounded-[8px] border border-dashed border-[#27272A] bg-[#09090B] px-5 py-8 text-center text-xs text-[#71717A]">
-                {friends.length === 0
-                  ? "Aún no tienes amigos agregados."
-                  : "Sin coincidencias."}
-              </div>
+              <EmptyState icon={Users} text={friends.length ? "No encontramos a nadie con ese nombre." : "Agrega a alguien para empezar a conversar."}
+                action={friends.length ? "Limpiar búsqueda" : "Agregar amigo"}
+                onClick={() => friends.length ? setSearch("") : document.getElementById("friend-request")?.focus()} />
             ) : (
               filteredFriends.map((f) => {
                 const meta = STATUS_META[f.status];
@@ -572,8 +545,8 @@ export const SocialView: React.FC<SocialViewProps> = ({
                     onClick={() => setSelectedPeerId(f.userId)}
                     className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border p-2.5 text-left transition-colors ${
                       active
-                        ? "border-[#2E2E34] bg-[#27272A]"
-                        : "border-[#1F1F23] bg-[#09090B] hover:border-[#2E2E34] hover:bg-[#18181B]"
+                        ? "border-[#27272A] bg-[#27272A]"
+                        : "border-[#1F1F23] bg-[#09090B] hover:border-[#27272A] hover:bg-[#18181B]"
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -647,7 +620,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
                       className={`max-w-[82%] break-words rounded-[8px] px-3 py-2 ${
                         isSelf
                           ? "bg-[#27272A] text-[#FAFAFA]"
-                          : "border border-[#1F1F23] bg-[#09090B] text-[#E4E4E7]"
+                          : "border border-[#1F1F23] bg-[#09090B] text-[#FAFAFA]"
                       }`}
                     >
                       <p>{msg.content}</p>
@@ -697,7 +670,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
               value={newFriendName}
               onChange={(e) => setNewFriendName(e.target.value)}
               disabled={sendingReq || loading}
-              placeholder="Nombre de usuario"
+              id="friend-request" placeholder="Nombre de usuario"
               className="min-w-0 flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5 text-[11px] text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none disabled:opacity-50"
             />
             <button
@@ -745,7 +718,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleDeleteFriendship(req.friendshipId, req.username)}
-                      className="obs-btn-secondary inline-flex flex-1 cursor-pointer items-center justify-center gap-1 py-1 text-[10px] font-medium hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
+                      className="obs-btn-secondary inline-flex flex-1 cursor-pointer items-center justify-center gap-1 py-1 text-[10px] font-medium hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
                     >
                       <X className="h-3 w-3" />
                       {req.direction === "incoming" ? "Rechazar" : "Cancelar"}

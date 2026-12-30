@@ -1,3 +1,4 @@
+import { EmptyState, useEscape } from "../../components/ui/Feedback";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -70,6 +71,8 @@ export const StatsView: React.FC = () => {
   const [resetBusy, setResetBusy] = useState(false);
 
   const [cleanerOpen, setCleanerOpen] = useState(false);
+  useEscape(confirmResetOpen, () => setConfirmResetOpen(false));
+  useEscape(cleanerOpen, () => setCleanerOpen(false));
   const [cleanerBusy, setCleanerBusy] = useState(false);
   const [cleanerPreview, setCleanerPreview] = useState<CleanerPreview | null>(null);
   const [cleanerResult, setCleanerResult] = useState<CleanerResult | null>(null);
@@ -211,7 +214,7 @@ export const StatsView: React.FC = () => {
       </div>
 
       {error && (
-        <div className="rounded-[8px] border border-[#EF4444]/40 bg-[#111113] px-4 py-2 text-xs text-[#FCA5A5]">
+        <div className="rounded-[8px] border border-[#FAFAFA]/40 bg-[#111113] px-4 py-2 text-xs text-[#FAFAFA]">
           {error}
         </div>
       )}
@@ -260,7 +263,7 @@ export const StatsView: React.FC = () => {
           <div className="mt-1 truncate text-[11px] text-[#71717A]">
             {hardware && hardware.gpus.length > 1
               ? `+ ${hardware.gpus.slice(1).map((g) => g.name).join(", ")}`
-              : hardware?.osVersion ?? "Windows"}
+              : hardware?.osVersion ?? "—"}
           </div>
         </div>
 
@@ -408,9 +411,7 @@ export const StatsView: React.FC = () => {
                 );
               })
             ) : (
-              <div className="flex flex-1 items-center justify-center rounded-[8px] border border-dashed border-[#27272A] bg-[#09090B] p-4 text-xs text-[#71717A]">
-                Aún no hay partidas registradas.
-              </div>
+              <EmptyState icon={RefreshCw} text="Aquí verás tus instancias después de jugar." />
             )}
           </div>
         </div>
@@ -442,7 +443,7 @@ export const StatsView: React.FC = () => {
                       <div className="truncate font-medium text-[#FAFAFA]">{ses.version || "Vanilla"}</div>
                       <div className="tabular-nums text-[10px] text-[#71717A]">{ses.date}</div>
                     </div>
-                    <span className="tabular-nums shrink-0 rounded-[5px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-[#E4E4E7]">
+                    <span className="tabular-nums shrink-0 rounded-[5px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-[#FAFAFA]">
                       {durText}
                     </span>
                   </div>
@@ -504,8 +505,8 @@ export const StatsView: React.FC = () => {
 
       {/* Modal confirmar reinicio */}
       {confirmResetOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/82 p-4">
-          <div className="w-full max-w-md space-y-4 rounded-[10px] border border-[#2E2E34] bg-[#111113] p-5 shadow-2xl">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/82 p-4">
+          <div className="w-full max-w-md space-y-4 rounded-[10px] border border-[#27272A] bg-[#111113] p-5 shadow-2xl">
             <h2 className="text-base font-semibold text-[#FAFAFA]">¿Reiniciar estadísticas?</h2>
             <p className="text-xs leading-relaxed text-[#A1A1AA]">
               Se borrarán el tiempo total jugado, las sesiones y el historial local. Esta acción no se puede deshacer.
@@ -522,7 +523,7 @@ export const StatsView: React.FC = () => {
                 type="button"
                 disabled={resetBusy}
                 onClick={() => void handleConfirmResetStats()}
-                className="cursor-pointer rounded-[8px] bg-[#EF4444] px-4 py-2 text-xs font-semibold text-[#FAFAFA] hover:opacity-90 disabled:opacity-50"
+                className="cursor-pointer rounded-[8px] bg-[#27272A] px-4 py-2 text-xs font-semibold text-[#FAFAFA] hover:opacity-90 disabled:opacity-50"
               >
                 {resetBusy ? "Reiniciando..." : "Reiniciar"}
               </button>
@@ -533,8 +534,8 @@ export const StatsView: React.FC = () => {
 
       {/* Modal Limpiador */}
       {cleanerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/82 p-4">
-          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/82 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[10px] border border-[#27272A] bg-[#111113] shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#1F1F23] px-5 py-4">
               <div className="flex items-center gap-2.5">
                 <HardDrive className="h-4 w-4 text-[#A1A1AA]" />
@@ -556,12 +557,12 @@ export const StatsView: React.FC = () => {
 
             <div className="galaxy-scrollbar flex-1 space-y-3 overflow-y-auto p-5 text-xs">
               <div className="flex items-center gap-2 rounded-[8px] border border-[#1F1F23] bg-[#09090B] px-3 py-2 text-[#A1A1AA]">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#22C55E]" />
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[#FAFAFA]" />
                 <span>Tus mundos, mods y configuraciones están protegidos y nunca se tocan.</span>
               </div>
 
               {cleanerError && (
-                <div className="rounded-[8px] border border-[#EF4444]/40 bg-[#18181B] px-3 py-2 text-[#FCA5A5]">
+                <div className="rounded-[8px] border border-[#FAFAFA]/40 bg-[#18181B] px-3 py-2 text-[#FAFAFA]">
                   {cleanerError}
                 </div>
               )}

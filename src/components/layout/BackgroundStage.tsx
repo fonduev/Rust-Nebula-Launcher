@@ -56,7 +56,7 @@ export const BackgroundStage: React.FC<BackgroundStageProps> = ({
           return (
             <div
               key={idx}
-              className={`absolute inset-0 bg-[#09090B] transition-opacity duration-500 ease-in-out ${
+              className={`absolute inset-0 bg-[#09090B] transition-opacity duration-200 ${
                 isActive ? "opacity-100" : "opacity-0"
               }`}
             />
@@ -70,12 +70,12 @@ export const BackgroundStage: React.FC<BackgroundStageProps> = ({
             alt=""
             aria-hidden="true"
             onError={() => handleImgError(idx)}
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-in-out ${
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${
               isActive ? "opacity-100" : "opacity-0"
             }`}
             style={{
               transform: "scale(1.03)",
-              filter: "brightness(0.55) saturate(0.88)",
+              filter: "brightness(0.84) saturate(0.86)",
             }}
           />
         );
@@ -88,14 +88,14 @@ export const BackgroundStage: React.FC<BackgroundStageProps> = ({
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(180deg, rgba(9, 9, 11, 0.72) 0%, rgba(9, 9, 11, 0.48) 42%, rgba(9, 9, 11, 0.94) 100%)",
+                "linear-gradient(180deg, rgba(9, 9, 11, 0.72) 0%, rgba(9, 9, 11, 0.18) 40%, rgba(9, 9, 11, 0.48) 66%, rgba(9, 9, 11, 0.96) 92%)",
             }}
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(90deg, rgba(9, 9, 11, 0.84) 0%, rgba(9, 9, 11, 0.25) 50%, rgba(9, 9, 11, 0.82) 100%)",
+                "linear-gradient(90deg, rgba(9, 9, 11, 0.92) 5%, rgba(9, 9, 11, 0.72) 32%, rgba(9, 9, 11, 0.10) 62%, rgba(9, 9, 11, 0.68) 100%)",
             }}
           />
         </>

@@ -1,3 +1,4 @@
+import { EmptyState, notify, Skeletons, useEscape, useSearchShortcut } from "../../components/ui/Feedback";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
@@ -73,6 +74,7 @@ interface InstancesViewProps {
   isGameRunning: boolean;
   isPreparing: boolean;
   canLaunchNow: boolean;
+  loading: boolean;
   versionPanoramas?: Record<string, string>;
 }
 
@@ -86,6 +88,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   isGameRunning,
   isPreparing,
   canLaunchNow,
+  loading,
   versionPanoramas = {},
 }) => {
   const [subTab, setSubTab] = useState<"instances" | "versions" | "java">("instances");
@@ -108,7 +111,12 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [javaReport, setJavaReport] = useState<JavaCompatibilityReport | null>(null);
   const [javas, setJavas] = useState<JavaRuntime[]>(bootstrap.detectedJavas);
   const [creatingInstance, setCreatingInstance] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const searchRef = useSearchShortcut();
+  const visibleInstances = bootstrap.instances.filter(inst =>
+    [inst.name, inst.mcVersion, inst.loader].join(" ").toLowerCase().includes(filter.trim().toLowerCase())
+  );
+  const [deleteTarget, setDeleteTarget] = useState<SandboxInstance | null>(null);
 
   const [managedInstance, setManagedInstance] = useState<SandboxInstance | null>(null);
   const [manageTab, setManageTab] = useState<"mods" | "quarantine" | "appearance">("mods");
@@ -123,7 +131,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [loadingMods, setLoadingMods] = useState(false);
   const [shareResult, setShareResult] = useState<ShareCodeResult | null>(null);
   const [busyManage, setBusyManage] = useState(false);
-  const [manageMsg, setManageMsg] = useState<string | null>(null);
+  useEscape(!!deleteTarget || !!managedInstance, () => {
+    if (deleteTarget) setDeleteTarget(null);
+    else setManagedInstance(null);
+  });
   const [cardMenuState, setCardMenuState] = useState<{
     inst: SandboxInstance;
     anchor: HTMLElement;
@@ -153,7 +164,6 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     setManagedInstance(inst);
     setManageTab("mods");
     setShareResult(null);
-    setManageMsg(null);
     setConfirmDeleteQuarantined(null);
     setEditDescDraft(inst.description ?? "");
     setEditBannerDraft("");
@@ -162,7 +172,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     try {
       await refreshManagedMods(inst.folderName);
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
       setModsList([]);
       setQuarantinedList([]);
     } finally {
@@ -176,7 +186,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       await toggleInstanceMod(managedInstance.folderName, mod.filename);
       await refreshManagedMods(managedInstance.folderName);
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -185,9 +195,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     try {
       await quarantineInstanceMod(managedInstance.folderName, mod.filename);
       await refreshManagedMods(managedInstance.folderName);
-      setManageMsg(`"${mod.filename}" movido a cuarentena.`);
+      notify({ ok: true, text: `"${mod.filename}" movido a cuarentena.` });
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -196,9 +206,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     try {
       await restoreQuarantinedMod(managedInstance.folderName, mod.filename);
       await refreshManagedMods(managedInstance.folderName);
-      setManageMsg(`"${mod.filename}" restaurado.`);
+      notify({ ok: true, text: `"${mod.filename}" restaurado.` });
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -208,9 +218,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       await deleteQuarantinedMod(managedInstance.folderName, mod.filename);
       setConfirmDeleteQuarantined(null);
       await refreshManagedMods(managedInstance.folderName);
-      setManageMsg(`"${mod.filename}" eliminado definitivamente.`);
+      notify({ ok: true, text: `"${mod.filename}" eliminado definitivamente.` });
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -219,16 +229,15 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
     try {
       await deleteInstanceMod(managedInstance.folderName, mod.filename);
       await refreshManagedMods(managedInstance.folderName);
-      setManageMsg(`"${mod.filename}" eliminado.`);
+      notify({ ok: true, text: `"${mod.filename}" eliminado.` });
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
   };
 
   const handleInstallFpsBoost = async () => {
     if (!managedInstance) return;
     setBusyManage(true);
-    setManageMsg(null);
     try {
       const report = await installFabricFpsBoost(managedInstance.folderName);
       await refreshManagedMods(managedInstance.folderName);
@@ -237,9 +246,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
         report.skipped.length > 0 ? `ya estaban: ${report.skipped.length}` : null,
         report.warnings.length > 0 ? `avisos: ${report.warnings.join(" | ")}` : null,
       ].filter(Boolean);
-      setManageMsg(`Optimización aplicada (${parts.join(" · ")}).`);
+      notify({ ok: true, text: `Optimización aplicada (${parts.join(" · ")}).` });
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusyManage(false);
     }
@@ -248,7 +257,6 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const handleSaveAppearance = async (overrideBanner?: string, overrideIcon?: string) => {
     if (!managedInstance) return;
     setBusyManage(true);
-    setManageMsg(null);
     try {
       const updated = await updateInstanceAppearance({
         instanceFolder: managedInstance.folderName,
@@ -260,9 +268,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       setEditBannerDraft("");
       setEditIconDraft("");
       await onRefreshBootstrap();
-      setManageMsg("Apariencia actualizada.");
+      notify({ ok: true, text: "Apariencia actualizada." });
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusyManage(false);
     }
@@ -271,14 +279,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const handleExportZip = async () => {
     if (!managedInstance) return;
     setBusyManage(true);
-    setManageMsg(null);
     try {
       const res = await exportInstanceZip(managedInstance.folderName);
-      setManageMsg(
-        `Archivo exportado (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB).`
-      );
+      notify({ ok: true, text: `Archivo exportado (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB).` });
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusyManage(false);
     }
@@ -287,30 +292,28 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const handleGenerateShare = async () => {
     if (!managedInstance) return;
     setBusyManage(true);
-    setManageMsg(null);
     try {
       const res = await generateShareCode(managedInstance.folderName);
       setShareResult(res);
-      setManageMsg(
-        `Código generado (${res.onlineMods} mods en línea, ${res.configFiles} ajustes).`
-      );
+      notify({ ok: true, text: `Código generado (${res.onlineMods} mods en línea, ${res.configFiles} ajustes).` });
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusyManage(false);
     }
   };
 
-  const handleDeleteManagedInstance = async () => {
-    if (!managedInstance) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget || busyManage) return;
     setBusyManage(true);
     try {
-      await deleteInstance(managedInstance.folderName);
+      await deleteInstance(deleteTarget.folderName);
       setManagedInstance(null);
+      setDeleteTarget(null);
       await onRefreshBootstrap();
-      setFeedback(`Instancia "${managedInstance.name}" eliminada.`);
+      notify({ ok: true, text: "Instancia eliminada." });
     } catch (err) {
-      setManageMsg(err instanceof Error ? err.message : String(err));
+      notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusyManage(false);
     }
@@ -402,7 +405,6 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
 
   const handleCreateInstance = async () => {
     setCreatingInstance(true);
-    setFeedback(null);
     try {
       let created: SandboxInstance;
       const customName = instanceNameDraft.trim() || null;
@@ -431,10 +433,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       setInstanceDescDraft("");
       setInstanceBannerDraft("");
       setInstanceIconDraft("");
-      setFeedback(`Instancia "${created.name}" creada.`);
+      notify({ ok: true, text: `Instancia "${created.name}" creada.` });
       setSubTab("instances");
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "No se pudo crear la instancia.");
+      notify({ ok: false, text: err instanceof Error ? err.message : "No se pudo crear la instancia." });
     } finally {
       setCreatingInstance(false);
     }
@@ -483,6 +485,14 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
             </div>
           </div>
 
+          {subTab === "instances" && (
+            <label className="ml-auto flex min-w-0 items-center gap-2 rounded-lg border border-[#27272A] bg-[#09090B] px-2.5 py-2 text-xs text-[#A1A1AA] focus-within:border-[#71717A]">
+              <Search size={14} />
+              <input ref={searchRef} value={filter} onChange={e => setFilter(e.target.value)} aria-label="Buscar instancias" aria-keyshortcuts="Control+k"
+                className="w-32 text-[#FAFAFA] placeholder:text-[#71717A]" placeholder="Buscar instancias" />
+              <kbd className="text-[10px]">Ctrl K</kbd>
+            </label>
+          )}
           <button
             type="button"
             onClick={() => setSubTab("versions")}
@@ -493,17 +503,16 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           </button>
         </div>
 
-        {feedback && (
-          <div className="mb-3 rounded-[8px] border border-[#27272A] bg-[#18181B] px-3.5 py-2 text-xs text-[#FAFAFA]">
-            {feedback}
-          </div>
-        )}
+
 
         {/* TAB 1: INSTANCIAS — tarjetas limpias clicables con Jugar al hover y menú ⋯ */}
         {subTab === "instances" && (
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="galaxy-scrollbar grid flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto pr-1 pt-0.5 md:grid-cols-2 lg:grid-cols-3">
-              {bootstrap.instances.map((inst, idx) => {
+              {loading ? <Skeletons cards count={9} /> : !visibleInstances.length ? (
+                <EmptyState icon={Layers} text={filter ? "No encontramos esa instancia." : "Crea tu primera instancia de Minecraft."}
+                  action={filter ? "Limpiar búsqueda" : "Crear instancia"} onClick={() => filter ? setFilter("") : setSubTab("versions")} />
+              ) : visibleInstances.map((inst, idx) => {
                 const selected = inst.folderName === selectedInstanceFolder;
                 const menuOpenHere = cardMenuState?.inst.folderName === inst.folderName;
                 const fallbackBg = `/wallpapers/${inst.bannerWallpaper}`;
@@ -521,17 +530,17 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       void openManageModal(inst);
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
+                      if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                         e.preventDefault();
                         onSelectInstance(inst.folderName);
                         void openManageModal(inst);
                       }
                     }}
-                    style={{ animationDelay: `${Math.min(idx, 10) * 30}ms` }}
+                    style={{ animationDelay: `${Math.min(idx, 5) * 16}ms` }}
                     className={`nebula-card-enter group relative flex min-h-[148px] cursor-pointer flex-col justify-between overflow-hidden rounded-[10px] border p-4 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]/50 ${
                       selected
                         ? "border-[#FAFAFA]/75"
-                        : "border-[#1F1F23] hover:border-[#2E2E34]"
+                        : "border-[#1F1F23] hover:border-[#27272A]"
                     }`}
                   >
                     <img
@@ -557,7 +566,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
 
                     <div className="relative">
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className="rounded-[5px] border border-white/10 bg-[#09090B]/75 px-2 py-0.5 text-[10px] font-medium capitalize text-[#E4E4E7]">
+                        <span className="rounded-[5px] border border-white/10 bg-[#09090B]/75 px-2 py-0.5 text-[10px] font-medium capitalize text-[#FAFAFA]">
                           {inst.loader}
                         </span>
                         <span className="tabular-nums text-xs text-[#A1A1AA]">
@@ -599,7 +608,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                                 e.stopPropagation();
                                 void onStopGame();
                               }}
-                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[7px] border border-[#27272A] bg-[#27272A] px-2.5 text-[11px] font-medium text-[#FAFAFA] transition-colors hover:border-[#EF4444] hover:bg-[#EF4444]"
+                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[7px] border border-[#27272A] bg-[#27272A] px-2.5 text-[11px] font-medium text-[#FAFAFA] transition-colors hover:border-[#FAFAFA] hover:bg-[#27272A]"
                             >
                               <Square className="h-3 w-3 fill-current" />
                               Detener
@@ -673,11 +682,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         icon: <FolderOpen className="h-3.5 w-3.5" />,
                         onClick: () =>
                           void openInstanceFolder(cardMenuState.inst.folderName, "instance").catch(
-                            (err) => setFeedback(err instanceof Error ? err.message : String(err))
+                            (err) => notify({ ok: false, text: err instanceof Error ? err.message : String(err) })
                           ),
                       },
                       {
-                        label: "Share Code",
+                        label: "Compartir código",
                         icon: <Share2 className="h-3.5 w-3.5" />,
                         dividerBefore: true,
                         onClick: () => {
@@ -686,9 +695,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             try {
                               const res = await generateShareCode(target.folderName);
                               setShareResult(res);
-                              setManageMsg(`Código generado (${res.onlineMods} mods en línea).`);
+                              notify({ ok: true, text: `Código generado (${res.onlineMods} mods en línea).` });
                             } catch (err) {
-                              setManageMsg(err instanceof Error ? err.message : String(err));
+                              notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
                             }
                           });
                         },
@@ -700,12 +709,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                           const target = cardMenuState.inst;
                           void exportInstanceZip(target.folderName)
                             .then((res) =>
-                              setFeedback(
-                                `Exportado "${target.name}" (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB).`
-                              )
+                              notify({ ok: true, text: `Exportado "${target.name}" (${res.entriesCount} archivos, ${(res.sizeBytes / 1024).toFixed(1)} KB).` })
                             )
                             .catch((err) =>
-                              setFeedback(err instanceof Error ? err.message : String(err))
+                              notify({ ok: false, text: err instanceof Error ? err.message : String(err) })
                             );
                         },
                       },
@@ -714,17 +721,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         icon: <Trash2 className="h-3.5 w-3.5" />,
                         danger: true,
                         dividerBefore: true,
-                        onClick: () => {
-                          const target = cardMenuState.inst;
-                          void deleteInstance(target.folderName)
-                            .then(async () => {
-                              await onRefreshBootstrap();
-                              setFeedback(`Instancia "${target.name}" eliminada.`);
-                            })
-                            .catch((err) =>
-                              setFeedback(err instanceof Error ? err.message : String(err))
-                            );
-                        },
+                        onClick: () => setDeleteTarget(cardMenuState.inst),
                       },
                     ]
                   : []
@@ -742,13 +739,14 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
                   <input
                     type="text"
+                    ref={searchRef} aria-keyshortcuts="Control+k"
                     value={searchVersion}
                     onChange={(e) => setSearchVersion(e.target.value)}
                     placeholder="Buscar versión (1.21.1, 1.20.1...)"
                     className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] py-2 pl-9 pr-3 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
                   />
                 </div>
-                <label className="flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#E4E4E7]">
+                <label className="flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA]">
                   <input
                     type="checkbox"
                     checked={showSnapshots}
@@ -789,7 +787,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                           className={`flex cursor-pointer items-center justify-between rounded-[8px] border px-3 py-2.5 text-left text-xs transition-colors ${
                             active
                               ? "border-[#FAFAFA] bg-[#18181B] text-[#FAFAFA]"
-                              : "border-[#1F1F23] bg-[#09090B] text-[#E4E4E7] hover:border-[#2E2E34]"
+                              : "border-[#1F1F23] bg-[#09090B] text-[#FAFAFA] hover:border-[#27272A]"
                           }`}
                         >
                           <div>
@@ -808,7 +806,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   Todas las versiones{manifest ? ` · Última ${manifest.latestRelease}` : ""}
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {filteredRemoteVersions.map((v) => {
+                  {loadingManifest ? <Skeletons count={3} /> : !manifestError && !filteredRemoteVersions.length ?
+                    <EmptyState icon={Search} text="No encontramos esa versión." action="Limpiar búsqueda" onClick={() => setSearchVersion("")} />
+                    : filteredRemoteVersions.map((v) => {
                     const active = selectedVersionId === v.id;
                     return (
                       <button
@@ -818,7 +818,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         className={`flex cursor-pointer items-center justify-between rounded-[8px] border px-3 py-2 text-left text-xs transition-colors ${
                           active
                             ? "border-[#FAFAFA] bg-[#18181B] text-[#FAFAFA]"
-                            : "border-[#1F1F23] bg-[#09090B] text-[#E4E4E7] hover:border-[#2E2E34]"
+                            : "border-[#1F1F23] bg-[#09090B] text-[#FAFAFA] hover:border-[#27272A]"
                         }`}
                       >
                         <div>
@@ -861,7 +861,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         className={`cursor-pointer rounded-[7px] border px-2 py-2 text-xs font-medium capitalize transition-colors ${
                           selectedLoader === ldr
                             ? "border-[#FAFAFA] bg-[#27272A] text-[#FAFAFA]"
-                            : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#2E2E34] hover:text-[#FAFAFA]"
+                            : "border-[#1F1F23] bg-[#111113] text-[#A1A1AA] hover:border-[#27272A] hover:text-[#FAFAFA]"
                         }`}
                       >
                         {ldr === "neoforge" ? "NeoForge" : ldr === "optifine" ? "OptiFine" : ldr}
@@ -880,7 +880,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                         Cargando versiones...
                       </div>
                     ) : loaderError ? (
-                      <div className="rounded-[7px] border border-[#EF4444]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FCA5A5]">
+                      <div className="rounded-[7px] border border-[#FAFAFA]/40 bg-[#18181B] px-3 py-2 text-[11px] text-[#FAFAFA]">
                         {loaderError}
                       </div>
                     ) : (
@@ -967,9 +967,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   <div className="rounded-[8px] border border-[#1F1F23] bg-[#111113] p-3 text-xs">
                     <div className="mb-1 flex items-center gap-1.5 font-medium text-[#FAFAFA]">
                       {javaReport.compatible ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#22C55E]" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#FAFAFA]" />
                       ) : (
-                        <ShieldAlert className="h-3.5 w-3.5 text-[#EF4444]" />
+                        <ShieldAlert className="h-3.5 w-3.5 text-[#FAFAFA]" />
                       )}
                       <span>
                         {javaReport.compatible ? "Java compatible" : "Java faltante"}
@@ -1071,9 +1071,22 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       </div>
 
       {/* Modal de gestión de Mods / Cuarentena / Apariencia */}
+      {deleteTarget && (
+        <div role="dialog" aria-modal="true" aria-labelledby="delete-title" className="fixed inset-0 z-[90] flex items-center justify-center bg-[#09090B]/85 p-5">
+          <section className="galaxy-glass-strong w-full max-w-sm space-y-4 p-5">
+            <h2 id="delete-title" className="font-display break-words text-base font-semibold">¿Eliminar {deleteTarget.name}?</h2>
+            <p className="text-sm text-[#A1A1AA]">Se eliminarán también sus mundos, mods y capturas. Esta acción no se puede deshacer.</p>
+            <div className="flex justify-end gap-2 text-xs">
+              <button autoFocus className="obs-btn-secondary px-3 py-2" disabled={busyManage} onClick={() => setDeleteTarget(null)}>Cancelar</button>
+              <button className="obs-btn-primary px-3 py-2" disabled={busyManage} onClick={() => void confirmDelete()}>Eliminar instancia</button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {managedInstance && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#09090B]/82 p-4">
-          <div className="flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-[10px] border border-[#2E2E34] bg-[#111113] shadow-2xl">
+        <div role="dialog" aria-modal="true" aria-label="Gestionar instancia" className="fixed inset-0 z-40 flex items-center justify-center bg-[#09090B]/82 p-4">
+          <div className="flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-[10px] border border-[#27272A] bg-[#111113] shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#1F1F23] px-5 py-3.5">
               <div>
                 <h2 className="text-sm font-semibold text-[#FAFAFA]">{managedInstance.name}</h2>
@@ -1155,7 +1168,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   type="button"
                   onClick={() =>
                     void openInstanceFolder(managedInstance.folderName, "mods").catch((err) =>
-                      setManageMsg(err instanceof Error ? err.message : String(err))
+                      notify({ ok: false, text: err instanceof Error ? err.message : String(err) })
                     )
                   }
                   className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
@@ -1167,7 +1180,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   type="button"
                   onClick={() =>
                     void openInstanceFolder(managedInstance.folderName, "instance").catch((err) =>
-                      setManageMsg(err instanceof Error ? err.message : String(err))
+                      notify({ ok: false, text: err instanceof Error ? err.message : String(err) })
                     )
                   }
                   className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
@@ -1178,8 +1191,8 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 <button
                   type="button"
                   disabled={busyManage}
-                  onClick={() => void handleDeleteManagedInstance()}
-                  className="obs-btn-secondary ml-auto inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium hover:border-[#EF4444]/60 hover:text-[#FCA5A5] disabled:opacity-50"
+                  onClick={() => setDeleteTarget(managedInstance)}
+                  className="obs-btn-secondary ml-auto inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA] disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Eliminar
@@ -1187,16 +1200,12 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               </div>
             </div>
 
-            {manageMsg && (
-              <div className="mx-5 mt-3 rounded-[8px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA]">
-                {manageMsg}
-              </div>
-            )}
+
 
             {renderConflicts.length > 0 && manageTab === "mods" && (
-              <div className="mx-5 mt-3 space-y-2 rounded-[8px] border border-[#EF4444]/35 bg-[#18181B] px-3.5 py-2.5 text-xs">
+              <div className="mx-5 mt-3 space-y-2 rounded-[8px] border border-[#FAFAFA]/35 bg-[#18181B] px-3.5 py-2.5 text-xs">
                 <div className="flex items-center gap-1.5 font-medium text-[#FAFAFA]">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-[#EF4444]" />
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-[#FAFAFA]" />
                   <span>{renderConflicts.length} conflicto(s) detectado(s)</span>
                 </div>
                 {renderConflicts.map((c) => (
@@ -1243,8 +1252,9 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    void navigator.clipboard.writeText(shareResult.code);
-                    setManageMsg("Código copiado.");
+                    void navigator.clipboard.writeText(shareResult.code)
+                      .then(() => notify({ ok: true, text: "Código copiado." }))
+                      .catch(() => notify({ ok: false, text: "No se pudo copiar el código." }));
                   }}
                   className="obs-btn-primary inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 text-[11px] font-semibold"
                 >
@@ -1346,7 +1356,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                 </div>
               ) : manageTab === "quarantine" ? (
                 loadingMods ? (
-                  <div className="py-8 text-center text-xs text-[#71717A]">Cargando...</div>
+                  <Skeletons />
                 ) : quarantinedList.length === 0 ? (
                   <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-[#27272A] bg-[#09090B] px-6 py-10 text-center">
                     <ShieldCheck className="mb-2 h-6 w-6 text-[#71717A]" />
@@ -1373,7 +1383,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             <button
                               type="button"
                               onClick={() => void handleDeleteQuarantinedPermanent(mod)}
-                              className="cursor-pointer rounded-[6px] bg-[#EF4444] px-2 py-1 text-[10px] font-semibold text-[#FAFAFA]"
+                              className="cursor-pointer rounded-[6px] bg-[#27272A] px-2 py-1 text-[10px] font-semibold text-[#FAFAFA]"
                             >
                               Confirmar
                             </button>
@@ -1397,7 +1407,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteQuarantined(mod.filename)}
-                              className="obs-btn-secondary cursor-pointer px-2.5 py-1 text-[10px] hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
+                              className="obs-btn-secondary cursor-pointer px-2.5 py-1 text-[10px] hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
                             >
                               Eliminar
                             </button>
@@ -1408,7 +1418,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                   ))
                 )
               ) : loadingMods ? (
-                <div className="py-8 text-center text-xs text-[#71717A]">Cargando...</div>
+                <Skeletons />
               ) : modsList.length === 0 ? (
                 <div className="py-8 text-center text-xs text-[#71717A]">
                   Esta instancia aún no tiene mods.
@@ -1445,7 +1455,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleDeleteMod(mod)}
-                        className="obs-btn-secondary cursor-pointer p-1 hover:border-[#EF4444]/60 hover:text-[#FCA5A5]"
+                        className="obs-btn-secondary cursor-pointer p-1 hover:border-[#FAFAFA]/60 hover:text-[#FAFAFA]"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>

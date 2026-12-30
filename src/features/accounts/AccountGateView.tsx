@@ -31,6 +31,7 @@ interface AccountGateViewProps {
   onChangeOfflineUsername: (value: string) => void;
   savedNebulaAccount: StoredAccountMeta | null;
   performanceMode?: boolean;
+  onOpenAccounts: () => void;
   onEnterOffline: (username: string) => void;
   onEnterNebula: (account: StoredAccountMeta) => void;
 }
@@ -40,6 +41,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
   onChangeOfflineUsername,
   savedNebulaAccount,
   onEnterOffline,
+  onOpenAccounts,
   onEnterNebula,
 }) => {
   const [nebulaMode, setNebulaMode] = useState<"login" | "signup">("login");
@@ -139,7 +141,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
             type="button"
             onClick={handleClose}
             aria-label="Cerrar"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] transition-colors hover:bg-[#EF4444] hover:text-[#FAFAFA]"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] transition-colors hover:bg-[#27272A] hover:text-[#FAFAFA]"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -180,10 +182,10 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                 </div>
                 <div>
                   <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
-                    Premium (Microsoft)
+                    Microsoft
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
-                    Cuenta oficial con licencia de Minecraft (sujeta al EULA de Mojang) para jugar en servidores oficiales.
+                    Para jugar necesitas Minecraft Java Edition. El acceso a los servicios de Minecraft está pendiente de aprobación.
                   </p>
                 </div>
                 <ul className="space-y-1.5 border-t border-[#1F1F23] pt-3 text-[11px] text-[#71717A]">
@@ -200,15 +202,15 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
 
               <button
                 type="button"
-                disabled
-                className="mt-6 w-full cursor-not-allowed rounded-[8px] border border-[#27272A] bg-[#18181B] py-2.5 text-xs font-medium text-[#71717A]"
+                onClick={onOpenAccounts}
+                className="obs-btn-secondary mt-5 w-full px-4 py-2 text-xs font-medium"
               >
-                No disponible todavía
+                Abrir cuentas
               </button>
             </section>
 
             {/* 2. Nebula Account */}
-            <section className="flex flex-col rounded-[10px] border border-[#2E2E34] bg-[#111113] p-5">
+            <section className="flex flex-col rounded-[10px] border border-[#27272A] bg-[#111113] p-5">
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div className="flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#27272A] bg-[#18181B]">
                   <Cloud className="h-5 w-5 text-[#FAFAFA]" />
@@ -232,7 +234,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                   className="obs-btn-secondary mt-3 flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-xs font-medium"
                 >
                   <span className="truncate">Continuar como {savedNebulaAccount.username}</span>
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#22C55E]" />
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FAFAFA]" />
                 </button>
               )}
 
@@ -272,7 +274,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                   className={`mt-2.5 rounded-[7px] border px-3 py-2 text-[11px] ${
                     feedback.ok
                       ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
-                      : "border-[#EF4444]/40 bg-[#18181B] text-[#FCA5A5]"
+                      : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
                   }`}
                 >
                   {feedback.text}
@@ -447,7 +449,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                 <div>
                   <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Modo local</h2>
                   <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
-                    Solo para pruebas y desarrollo; en versiones oficiales se requiere una licencia oficial de Minecraft (cuenta Microsoft).
+                    Puedes explorar el launcher. Jugar requiere una licencia de Minecraft verificada con Microsoft.
                   </p>
                 </div>
                 <ul className="space-y-1.5 border-t border-[#1F1F23] pt-3 text-[11px] text-[#71717A]">
@@ -475,7 +477,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                   className="w-full rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-2 text-xs text-[#FAFAFA] placeholder:text-[#71717A] focus:border-[#FAFAFA]/40 focus:outline-none"
                 />
                 {offlineError && (
-                  <div className="rounded-[7px] border border-[#EF4444]/40 bg-[#18181B] px-2.5 py-1.5 text-[11px] text-[#FCA5A5]">
+                  <div className="rounded-[7px] border border-[#FAFAFA]/40 bg-[#18181B] px-2.5 py-1.5 text-[11px] text-[#FAFAFA]">
                     {offlineError}
                   </div>
                 )}
