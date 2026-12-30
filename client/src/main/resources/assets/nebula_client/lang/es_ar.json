@@ -1,0 +1,15 @@
+{
+  "nebula.settings": "Configuración de Nebula",
+  "nebula.packs": "Packs de recursos",
+  "nebula.notice": "Cliente no oficial",
+  "nebula.appearance": "Apariencia",
+  "nebula.modules": "Módulos",
+  "nebula.modern": "Moderna (Nebula)",
+  "nebula.minecraft": "Clásica (Minecraft)",
+  "nebula.zoom": "Animación de zoom al iniciar",
+  "nebula.emblem": "Emblema en inventarios",
+  "nebula.dim": "Oscuridad del fondo",
+  "nebula.font": "Tipografía",
+  "nebula.empty": "Aún no hay módulos",
+  "nebula.later": "Aparecerán aquí al añadirlos."
+}

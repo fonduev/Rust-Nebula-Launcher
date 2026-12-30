@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "studio.nebula.v1.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["TitleScreenMixin", "SplashMixin", "SlimLayer", "SkinCapeMixin", "KeyboardMixin", "InventoryMixin", "HudMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

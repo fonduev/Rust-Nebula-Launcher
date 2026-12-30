@@ -1,0 +1,65 @@
+plugins {
+    id 'fabric-loom' version '1.14.10'
+}
+
+version = '1.21.11'
+group = 'studio.nebula'
+base { archivesName = 'nebula-client' }
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft 'com.mojang:minecraft:1.21.11'
+    mappings 'net.fabricmc:yarn:1.21.11+build.6:v2'
+    modImplementation 'net.fabricmc:fabric-loader:0.20.1'
+    // Loader alone doesn't mount mod assets. Ship only the official pack provider and its base.
+    modImplementation include('net.fabricmc.fabric-api:fabric-api-base:1.0.5+4ebb5c083e')
+    modImplementation include('net.fabricmc.fabric-api:fabric-resource-loader-v1:1.0.11+41ac47f03e')
+}
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+tasks.withType(Jar).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from('../LICENSE') { rename { 'LICENSE-Nebula' } }
+}
+
+loom {
+    runs {
+        client {
+            client()
+            programArgs '--width', '1280', '--height', '800'
+        }
+    }
+}
+
+tasks.register('verifyClient') {
+    dependsOn remapJar
+    doLast {
+        def artifact = remapJar.archiveFile.get().asFile
+        assert artifact.name == 'nebula-client-1.21.11.jar'
+        new java.util.zip.ZipFile(artifact).withCloseable { archive ->
+            def paths = archive.entries().collect { it.name }
+            assert paths.containsAll([
+                'fabric.mod.json', 'nebula_client.mixins.json', 'LICENSE-Geist.txt',
+                'assets/nebula_client/font/nebula.json', 'assets/nebula_client/font/geist.ttf',
+                'assets/nebula_client/textures/gui/emblem.png', 'assets/nebula_client/textures/gui/mark.png',
+                'studio/nebula/v1/ui/NebulaTitleScreen.class', 'studio/nebula/v1/mixin/InventoryMixin.class'
+            ])
+            assert paths.count { it.endsWith('.jar') } == 2
+            assert !paths.any { it.startsWith('net/minecraft/') || it.contains('Probe.class') }
+        }
+    }
+}
+check.dependsOn verifyClient
+
+// Exercise the remapped artifact via Fabric Loader's extra mod path, without a mods folder.
+tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    dependsOn remapJar
+    runDir = file('run')
+    mods.setFrom(remapJar.archiveFile)
+    programArgs.addAll('--width', '1280', '--height', '800')
+}
