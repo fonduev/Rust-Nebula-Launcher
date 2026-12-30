@@ -11,11 +11,11 @@
   <meta property="og:description" content="Launcher independiente de Minecraft construido en Rust y Tauri 2. Sin anuncios, sin telemetría y con código abierto.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://nebuladevstudios.com/">
-  <meta property="og:image" content="https://nebuladevstudios.com/assets/img/home-hero.webp?v=2">
+  <meta property="og:image" content="https://nebuladevstudios.com/assets/img/home-hero.webp?v=3">
   <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon.png?v=2">
   <link rel="icon" href="favicon.ico?v=2" sizes="any">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="assets/css/styles.css?v=8">
+  <link rel="stylesheet" href="assets/css/styles.css?v=9">
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skip">Saltar al contenido</a>
@@ -71,22 +71,25 @@
   <main id="main">
     <section class="hero">
       <div class="container hero-inner">
-        <span class="pill pill-accent hero-pill" data-i18n="idx.hero.pill">Proyecto independiente de código abierto</span>
-        <h1 data-i18n="idx.hero.h1">Tus mundos de Minecraft, cada uno con sus mods.</h1>
-        <p class="hero-lead" data-i18n="idx.hero.lead">Mantén una partida de supervivencia y un servidor con amigos en versiones distintas. Nebula separa sus mods, ajustes y mundos sin tocar tu carpeta .minecraft.</p>
+        <div class="hero-copy">
+        <span class="pill pill-accent hero-pill" data-i18n="idx.hero.pill">Launcher independiente de código abierto</span>
+        <h1 data-i18n="idx.hero.h1">Cada mundo con sus mods.</h1>
+        <p class="hero-lead" data-i18n="idx.hero.lead">Organiza tus partidas de Minecraft Java en instancias separadas. Cambia de versión, instala mods y conserva los ajustes de cada mundo.</p>
 
         <div class="hero-ctas">
           <a class="btn btn-primary btn-lg" href="download.html" data-i18n="idx.hero.cta_dl">Ver descargas</a>
-          <a class="btn btn-secondary btn-lg" href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener" data-i18n="idx.hero.cta_gh">Ver en GitHub</a>
+          <a class="btn btn-secondary btn-lg" href="#showcase" data-i18n="idx.hero.cta_gh">Ver el taller</a>
         </div>
 
-        <p class="hero-meta" data-i18n="idx.hero.meta">Minecraft Java Edition · Código abierto · Sin telemetría</p>
+        <p class="hero-meta" data-i18n="idx.hero.meta">Sin anuncios · Sin telemetría</p>
 
         <p class="hero-note" data-i18n-html="idx.hero.note"><strong>El acceso a Minecraft sigue pendiente de aprobación.</strong> Puedes explorar Nebula. Para jugar se requiere una cuenta Microsoft con licencia verificada de Java Edition.</p>
+        </div>
         <div class="hero-stage">
           <div class="hero-frame">
-            <img src="assets/img/home-hero.webp?v=2" width="1400" height="875" data-i18n-alt="idx.hero.img_alt" alt="Vista principal de Nebula Launcher con panorama de la instancia activa, visor 3D y accesos rápidos." fetchpriority="high">
+            <img src="assets/img/home-hero.webp?v=3" width="1242" height="762" data-i18n-alt="idx.hero.img_alt" alt="Vista principal de Nebula Launcher con panorama de la instancia activa, visor 3D y accesos rápidos." fetchpriority="high">
           </div>
+          <span class="hero-caption" data-i18n="gallery.home">Inicio · Nebula Launcher para Windows</span>
         </div>
 
       </div>
@@ -95,42 +98,42 @@
     <section class="section" id="showcase">
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="section-label" data-i18n="idx.sc.label">Interfaz real</span>
-          <h2 data-i18n="idx.sc.h2">Diseñado para quitar fricción antes de jugar.</h2>
-          <p data-i18n="idx.sc.p">Capturas reales del binario compilado para Windows, sin maquetas.</p>
+          <span class="section-label" data-i18n="idx.sc.label">Dentro de Nebula</span>
+          <h2 data-i18n="idx.sc.h2">Prepara tu próxima partida</h2>
+          <p data-i18n="idx.sc.p">Explora la versión de desarrollo para Windows. Pulsa cualquier captura para ampliarla.</p>
         </div>
 
         <div class="showcase" data-tabs data-reveal>
-          <div class="tab-list" role="tablist" aria-label="Vistas del launcher">
-            <button type="button" class="tab-btn" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="true" tabindex="0" data-i18n="idx.sc.t1">Inicio</button>
+          <div class="tab-list" role="tablist" data-i18n-aria="gallery.views" aria-label="Vistas del launcher">
+            <button type="button" class="tab-btn" role="tab" id="tab-workshop" aria-controls="panel-workshop" aria-selected="true" tabindex="0" data-i18n="idx.sc.t1">Taller de mods</button>
             <button type="button" class="tab-btn" role="tab" id="tab-instances" aria-controls="panel-instances" aria-selected="false" tabindex="-1" data-i18n="idx.sc.t2">Instancias</button>
             <button type="button" class="tab-btn" role="tab" id="tab-wardrobe" aria-controls="panel-wardrobe" aria-selected="false" tabindex="-1" data-i18n="idx.sc.t3">Armario 3D</button>
-            <button type="button" class="tab-btn" role="tab" id="tab-stats" aria-controls="panel-stats" aria-selected="false" tabindex="-1" data-i18n="idx.sc.t4">Diagnóstico</button>
+            <button type="button" class="tab-btn" role="tab" id="tab-client" aria-controls="panel-client" aria-selected="false" tabindex="-1" data-i18n="idx.sc.t4">Nebula Client</button>
           </div>
 
-          <div class="tab-panel" role="tabpanel" id="panel-home" aria-labelledby="tab-home">
+          <div class="tab-panel" role="tabpanel" id="panel-workshop" aria-labelledby="tab-workshop">
             <div class="tab-panel-shot">
-              <img src="assets/img/home-hero.webp?v=2" width="1400" height="875" loading="lazy" alt="Vista Inicio de Nebula Launcher">
+              <img src="assets/img/workshop.webp?v=3" width="1242" height="762" loading="lazy" data-i18n-alt="shot.workshop" alt="Taller con la lista de mods instalados y el catálogo de Modrinth">
             </div>
             <div class="tab-panel-copy">
-              <span class="pill" data-i18n="idx.sc.p1.tag">Inicio</span>
-              <h3 data-i18n="idx.sc.p1.h3">Panoramas reales por versión y lanzamiento limpio.</h3>
-              <p data-i18n="idx.sc.p1.p">El fondo refleja automáticamente el panorama de la versión seleccionada o el banner de tu modpack.</p>
+              <span class="pill" data-i18n="idx.sc.p1.tag">Taller de modpacks</span>
+              <h3 data-i18n="idx.sc.p1.h3">Prueba un mod sin perder los demás</h3>
+              <p data-i18n="idx.sc.p1.p">Busca en Modrinth y compara los resultados con lo que ya tienes instalado en la instancia.</p>
               <ul class="clean-list">
-                <li data-i18n="idx.sc.p1.li1">RAM recomendada según la memoria física del equipo.</li>
-                <li data-i18n="idx.sc.p1.li2">Accesos directos a Mundos, Capturas y options.txt.</li>
-                <li data-i18n="idx.sc.p1.li3">Visor de skin 3D en vivo con animaciones.</li>
+                <li data-i18n="idx.sc.p1.li1">Filtra por versión y cargador.</li>
+                <li data-i18n="idx.sc.p1.li2">Desactiva archivos sin borrarlos.</li>
+                <li data-i18n="idx.sc.p1.li3">Cancela cambios pendientes antes de cerrar el juego.</li>
               </ul>
             </div>
           </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-instances" aria-labelledby="tab-instances" hidden>
             <div class="tab-panel-shot">
-              <img src="assets/img/instances.webp?v=2" width="1400" height="875" loading="lazy" alt="Vista Instancias de Nebula Launcher">
+              <img src="assets/img/instances.webp?v=3" width="1242" height="762" loading="lazy" data-i18n-alt="shot.instances" alt="Instancias de Minecraft y sus versiones">
             </div>
             <div class="tab-panel-copy">
               <span class="pill" data-i18n="idx.sc.p2.tag">Instancias</span>
-              <h3 data-i18n="idx.sc.p2.h3">Seis loaders separados de tu .minecraft.</h3>
+              <h3 data-i18n="idx.sc.p2.h3">Cambia de versión sin mezclar partidas</h3>
               <p data-i18n="idx.sc.p2.p">Vanilla, Fabric, Quilt, Forge, NeoForge y OptiFine en carpetas independientes con mods, mundos y Java propios.</p>
               <ul class="clean-list">
                 <li data-i18n="idx.sc.p2.li1">Búsqueda e instalación directa desde Modrinth.</li>
@@ -142,11 +145,11 @@
 
           <div class="tab-panel" role="tabpanel" id="panel-wardrobe" aria-labelledby="tab-wardrobe" hidden>
             <div class="tab-panel-shot">
-              <img src="assets/img/wardrobe.webp?v=2" width="1400" height="875" loading="lazy" alt="Vista Armario 3D de Nebula Launcher">
+              <img src="assets/img/wardrobe.webp?v=3" width="1242" height="762" loading="lazy" data-i18n-alt="shot.wardrobe" alt="Armario con vista de la skin en 3D">
             </div>
             <div class="tab-panel-copy">
               <span class="pill" data-i18n="idx.sc.p3.tag">Armario 3D</span>
-              <h3 data-i18n="idx.sc.p3.h3">Compositor de capas y editor píxel a píxel.</h3>
+              <h3 data-i18n="idx.sc.p3.h3">Edita tu skin y revisa cada capa</h3>
               <p data-i18n="idx.sc.p3.p">Carga skins 64×64 o 64×32, pinta por zona con zoom y previsualiza los cambios al instante en 3D.</p>
               <ul class="clean-list">
                 <li data-i18n="idx.sc.p3.li1">Pincel, borrador, relleno delimitado y cuentagotas.</li>
@@ -156,18 +159,18 @@
             </div>
           </div>
 
-          <div class="tab-panel" role="tabpanel" id="panel-stats" aria-labelledby="tab-stats" hidden>
+          <div class="tab-panel" role="tabpanel" id="panel-client" aria-labelledby="tab-client" hidden>
             <div class="tab-panel-shot">
-              <img src="assets/img/stats.webp?v=2" width="1400" height="875" loading="lazy" alt="Vista Diagnóstico y Estadísticas de Nebula Launcher">
+              <img src="assets/img/client.webp?v=3" width="1242" height="762" loading="lazy" data-i18n-alt="shot.client" alt="Panel de Nebula Client con los interruptores y la vista previa del HUD">
             </div>
             <div class="tab-panel-copy">
-              <span class="pill" data-i18n="idx.sc.p4.tag">Diagnóstico</span>
-              <h3 data-i18n="idx.sc.p4.h3">Hardware en vivo y limpieza segura.</h3>
-              <p data-i18n="idx.sc.p4.p">Consulta CPU, GPU, RAM e historial de 7 días sin enviar datos fuera de tu equipo.</p>
+              <span class="pill" data-i18n="idx.sc.p4.tag">En desarrollo · Fabric</span>
+              <h3 data-i18n="idx.sc.p4.h3">Interruptores en plena partida</h3>
+              <p data-i18n="idx.sc.p4.p">Nebula Client está diseñado para cambiar módulos compatibles desde el taller y confirmar su estado en el juego.</p>
               <ul class="clean-list">
-                <li data-i18n="idx.sc.p4.li1">Lectura nativa mediante sysinfo.</li>
-                <li data-i18n="idx.sc.p4.li2">Vista previa exacta antes de borrar temporales.</li>
-                <li data-i18n="idx.sc.p4.li3">Nunca toca saves/, mods/ ni config/.</li>
+                <li data-i18n="idx.sc.p4.li1">FPS, coordenadas y reloj local.</li>
+                <li data-i18n="idx.sc.p4.li2">El HUD requiere Fabric API.</li>
+                <li data-i18n="idx.sc.p4.li3">Los JAR convencionales requieren reiniciar.</li>
               </ul>
             </div>
           </div>
@@ -380,6 +383,6 @@
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=8" defer></script>
+  <script src="assets/js/main.js?v=9" defer></script>
 </body>
 </html>
