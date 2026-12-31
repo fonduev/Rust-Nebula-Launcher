@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowDownToLine, Search, Square, Terminal, Trash2, X } from "lucide-react";
+import { appT } from "../../i18n/app";
 import type { CrashReport, GameLogEvent, GameStateEvent, LaunchProgressEvent } from "../../lib/tauri";
 
 interface ConsoleDrawerProps {
   open: boolean;
   onClose: () => void;
+  language?: string;
   logs: GameLogEvent[];
   onClearLogs: () => void;
   gameState: GameStateEvent | null;
@@ -128,6 +130,7 @@ function parseLog4jEvents(logs: GameLogEvent[], showRawXml: boolean): ParsedCons
 export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
   open,
   onClose,
+  language = "es",
   logs,
   onClearLogs,
   gameState,
@@ -237,7 +240,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FAFAFA]" />
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-[#FAFAFA]">Error al cerrar</span>
+                    <span className="font-semibold text-[#FAFAFA]">{appT(language, "console.crashTitle")}</span>
                     <span className="rounded-[5px] border border-[#27272A] bg-[#111113] px-2 py-0.5 text-[10px] font-medium text-[#A1A1AA]">
                       {crashReport.categoryLabel}
                     </span>
@@ -275,7 +278,7 @@ export const ConsoleDrawer: React.FC<ConsoleDrawerProps> = ({
                   onClick={() => setShowCrashDetails((v) => !v)}
                   className="obs-btn-secondary cursor-pointer px-3 py-1.5 text-[11px] font-medium"
                 >
-                  {showCrashDetails ? "Ocultar log técnico" : "Ver log técnico"}
+                  {showCrashDetails ? appT(language, "console.hideLog") : appT(language, "console.showLog")}
                 </button>
                 {onDismissCrash && (
                   <button

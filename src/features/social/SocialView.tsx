@@ -3,14 +3,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import {
   Check,
+  Flag,
   MessageSquare,
   RefreshCw,
   Search,
   Send,
+  ShieldBan,
   UserPlus,
   Users,
   X,
 } from "lucide-react";
+import { appT } from "../../i18n/app";
 import {
   acceptFriendRequest,
   createSocialSupabaseClient,
@@ -35,6 +38,9 @@ import {
 interface SocialViewProps {
   activeNebulaAccount: StoredAccountMeta | null;
   isGameRunning?: boolean;
+  language?: string;
+  showActivity?: boolean;
+  onToggleShowActivity?: (next: boolean) => void;
   onSwitchAccount?: () => void;
 }
 
@@ -60,6 +66,9 @@ function mergeUniqueMessages(
 export const SocialView: React.FC<SocialViewProps> = ({
   activeNebulaAccount,
   isGameRunning = false,
+  language = "es",
+  showActivity = true,
+  onToggleShowActivity,
   onSwitchAccount,
 }) => {
   const clientRef = useRef<SupabaseClient | null>(null);
@@ -91,6 +100,31 @@ export const SocialView: React.FC<SocialViewProps> = ({
   const [sendingMsg, setSendingMsg] = useState(false);
   const [newFriendName, setNewFriendName] = useState("");
   const [sendingReq, setSendingReq] = useState(false);
+  const [blockedIds, setBlockedIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("nebula:socialBlockedIds");
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  });
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
+
+  const toggleBlockPeer = (uid: string, name: string) => {
+    setBlockedIds((prev) => {
+      const isBlocked = prev.includes(uid);
+      const next = isBlocked ? prev.filter((id) => id !== uid) : [...prev, uid];
+      try {
+        localStorage.setItem("nebula:socialBlockedIds", JSON.stringify(next));
+      } catch {}
+      notify({
+        ok: true,
+        text: isBlocked ? `${name} desbloqueado.` : `${name} bloqueado localmente.`,
+      });
+      return next;
+    });
+  };
 
   useEffect(() => {
     selectedPeerRef.current = selectedPeerId;
@@ -101,6 +135,19 @@ export const SocialView: React.FC<SocialViewProps> = ({
       setSelfStatus("playing");
     }
   }, [isGameRunning]);
+
+  useEffect(() => {
+    const ch = presenceChannelRef.current;
+    if (!ch || !myUserId) return;
+    void ch.track({
+      userId: myUserId,
+      username: myUsername || activeNebulaAccount?.username || "",
+      status: !showActivity ? "away" : selfStatus,
+      activity: !showActivity
+        ? appT(language, "social.hiddenActivity")
+        : STATUS_META[selfStatus].label,
+    } satisfies PresencePayload);
+  }, [showActivity, selfStatus, myUserId, myUsername, activeNebulaAccount?.username, language]);
 
   const refreshRelations = useCallback(
     async (client: SupabaseClient, uid: string) => {
@@ -178,8 +225,12 @@ export const SocialView: React.FC<SocialViewProps> = ({
               await presenceCh.track({
                 userId: session.userId,
                 username: session.username,
-                status: isGameRunning ? "playing" : "online",
-                activity: isGameRunning ? "Jugando" : "En línea",
+                status: !showActivity ? "away" : isGameRunning ? "playing" : "online",
+                activity: !showActivity
+                  ? appT(language, "social.hiddenActivity")
+                  : isGameRunning
+                    ? "Jugando"
+                    : "En línea",
               } satisfies PresencePayload);
             }
           });
@@ -477,6 +528,18 @@ export const SocialView: React.FC<SocialViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          {onToggleShowActivity && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showActivity}
+              onClick={() => onToggleShowActivity(!showActivity)}
+              className="obs-btn-secondary inline-flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[11px]"
+            >
+              <span>{showActivity ? appT(language, "social.showActivity") : appT(language, "social.hiddenActivity")}</span>
+              <span className={`h-2 w-2 rounded-full ${showActivity ? "bg-[#FAFAFA]" : "bg-[#71717A]"}`} />
+            </button>
+          )}
           <div className="flex items-center gap-1.5 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5 text-[11px]">
             <span className={`h-1.5 w-1.5 rounded-full ${selfMeta.dot}`} />
             <span className="text-[#A1A1AA]">{myUsername || activeNebulaAccount.username}</span>
@@ -590,12 +653,36 @@ export const SocialView: React.FC<SocialViewProps> = ({
               </div>
             </div>
             {activeFriend && (
-              <span className="inline-flex items-center gap-1.5 text-[10px] text-[#A1A1AA]">
-                <span className={`h-1.5 w-1.5 rounded-full ${STATUS_META[activeFriend.status].dot}`} />
-                {STATUS_META[activeFriend.status].label}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => toggleBlockPeer(activeFriend.userId, activeFriend.username)}
+                  title={blockedIds.includes(activeFriend.userId) ? appT(language, "social.unblock") : appT(language, "social.block")}
+                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[10px]"
+                >
+                  <ShieldBan className="h-3 w-3" />
+                  {blockedIds.includes(activeFriend.userId) ? appT(language, "social.unblock") : appT(language, "social.block")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportNotice(appT(language, "social.reportHonest"))}
+                  title={appT(language, "social.report")}
+                  className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[10px]"
+                >
+                  <Flag className="h-3 w-3" />
+                  {appT(language, "social.report")}
+                </button>
+              </div>
             )}
           </div>
+          {reportNotice && (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5 text-[10.5px] text-[#A1A1AA]">
+              <span>{reportNotice}</span>
+              <button type="button" onClick={() => setReportNotice(null)} className="cursor-pointer text-[#FAFAFA]">
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
 
           <div className="galaxy-scrollbar my-3 flex-1 space-y-2 overflow-y-auto pr-1 text-xs">
             {loadingMessages ? (
@@ -607,6 +694,10 @@ export const SocialView: React.FC<SocialViewProps> = ({
             ) : messages.length === 0 ? (
               <div className="py-10 text-center text-[#71717A]">
                 Aún no hay mensajes con {activeFriend.username}.
+              </div>
+            ) : blockedIds.includes(activeFriend.userId) ? (
+              <div className="py-10 text-center text-[#71717A]">
+                {activeFriend.username} está bloqueado localmente.
               </div>
             ) : (
               messages.map((msg) => {

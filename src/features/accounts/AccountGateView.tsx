@@ -21,6 +21,7 @@ import {
   nebulaResendVerification,
   nebulaResetPassword,
   nebulaSignup,
+  nebulaVerifyOtp,
   openExternalUrl,
   startMicrosoftLogin,
   type AuthProgressEvent,
@@ -69,6 +70,8 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
   });
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [offlineError, setOfflineError] = useState<string | null>(null);
+  const [otpOpen, setOtpOpen] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
 
   const handleMicrosoftLogin = async () => {
     setMsBusy(true);
@@ -513,7 +516,53 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                   >
                     Reenviar verificación
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setOtpOpen((v) => !v)}
+                    className="cursor-pointer underline decoration-[#27272A] hover:text-[#FAFAFA]"
+                  >
+                    ¿Tienes un código?
+                  </button>
                 </div>
+                {otpOpen && (
+                  <div className="flex gap-1.5 pt-1">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="Código de 6 dígitos"
+                      aria-label="Código de 6 dígitos"
+                      className="min-w-0 flex-1 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5 text-center font-mono text-xs tracking-widest text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || otpCode.length !== 6}
+                      onClick={async () => {
+                        if (!email.trim()) {
+                          setFeedback({ ok: false, text: "Escribe tu correo primero." });
+                          return;
+                        }
+                        setBusy(true);
+                        setFeedback(null);
+                        try {
+                          const msg = await nebulaVerifyOtp(email, otpCode);
+                          setFeedback({ ok: true, text: msg });
+                          setOtpCode("");
+                          setOtpOpen(false);
+                        } catch (err) {
+                          setFeedback({ ok: false, text: err instanceof Error ? err.message : String(err) });
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="obs-btn-secondary shrink-0 cursor-pointer px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
+                    >
+                      Verificar
+                    </button>
+                  </div>
+                )}
                 </div>
               </form>
             </section>

@@ -87,7 +87,7 @@ fn redact_emails_and_tokens(input: &str) -> String {
                 prev_xbl = false;
                 return "[REDACTED]".to_string();
             }
-            if low == "bearer" {
+            if low == "bearer" || low.ends_with("=bearer") || low.ends_with(":bearer") {
                 prev_bearer = true;
                 return tok.to_string();
             }

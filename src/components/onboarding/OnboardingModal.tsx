@@ -22,6 +22,7 @@ import {
   isLaunchIntroEnabled,
   setLaunchIntroEnabled,
 } from "../layout/SplashIntro";
+import { appT } from "../../i18n/app";
 
 export interface OnboardingSaveValues {
   language: string;
@@ -48,6 +49,7 @@ interface OnboardingModalProps {
   javaDownloadError?: string | null;
   onSkip: () => void;
   onComplete: (values: OnboardingSaveValues) => void;
+  onDeferImport?: (values: OnboardingSaveValues) => void;
   onOpenImporter?: () => void;
 }
 
@@ -101,6 +103,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   javaDownloadError = null,
   onSkip,
   onComplete,
+  onDeferImport,
   onOpenImporter,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -585,25 +588,62 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   : "Nebula mantiene tus instancias aisladas sin tocar tu carpeta .minecraft original."}
               </p>
 
-              {detectedNames.length > 0 && (
+              {detectedNames.length > 0 ? (
+                <div className="space-y-2 rounded-[8px] border border-[#27272A] bg-[#18181B] px-3 py-2.5 text-[11px] text-[#A1A1AA]">
+                  <div>
+                    <strong className="text-[#FAFAFA]">{appT(language, "onboarding.detectedPrefix")}</strong>{" "}
+                    {detectedNames.join(", ")}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {onOpenImporter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLaunchIntroEnabled(launchIntroOn);
+                          onComplete({
+                            language,
+                            ramMb,
+                            customDataDir: dataDirDraft.trim() === currentDataDir ? "" : dataDirDraft.trim(),
+                            performanceMode,
+                            showWallpaper,
+                          });
+                          onOpenImporter();
+                        }}
+                        className="obs-btn-primary cursor-pointer px-3 py-1 text-[11px] font-semibold"
+                      >
+                        {appT(language, "onboarding.importNow")}
+                      </button>
+                    )}
+                    {onDeferImport && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLaunchIntroEnabled(launchIntroOn);
+                          onDeferImport({
+                            language,
+                            ramMb,
+                            customDataDir: dataDirDraft.trim() === currentDataDir ? "" : dataDirDraft.trim(),
+                            performanceMode,
+                            showWallpaper,
+                          });
+                        }}
+                        className="obs-btn-secondary cursor-pointer px-3 py-1 text-[11px] font-medium"
+                      >
+                        {appT(language, "onboarding.importLater")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#27272A] bg-[#18181B] px-3 py-2.5 text-[11px] text-[#A1A1AA]">
-                  <span>
-                    {isEn
-                      ? `Detected on this PC (read-only): ${detectedNames.join(", ")}. Copy worlds and mods without modifying those folders.`
-                      : `Detectado en este equipo (solo lectura): ${detectedNames.join(", ")}. Copia mundos y mods sin modificar esas carpetas.`}
-                  </span>
-                  {onOpenImporter && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleFinish();
-                        onOpenImporter();
-                      }}
-                      className="obs-btn-secondary shrink-0 cursor-pointer px-2.5 py-1 text-[11px] font-medium text-[#FAFAFA]"
-                    >
-                      {isEn ? "Import now" : "Importar ahora"}
-                    </button>
-                  )}
+                  <span>{appT(language, "onboarding.noDetected")}</span>
+                  <button
+                    type="button"
+                    onClick={() => void handlePickFolder()}
+                    className="obs-btn-secondary cursor-pointer px-2.5 py-1 text-[11px] font-medium"
+                  >
+                    {appT(language, "onboarding.chooseManual")}
+                  </button>
                 </div>
               )}
             </div>

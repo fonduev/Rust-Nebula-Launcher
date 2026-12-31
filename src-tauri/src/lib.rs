@@ -293,6 +293,8 @@ pub fn run() {
             commands::open_directory_cmd,
             commands::export_universal_cmd,
             commands::import_universal_pack_cmd,
+            commands::preview_server_pack_mods_cmd,
+            commands::nebula_verify_otp_cmd,
             commands::check_instance_mod_updates_cmd,
             commands::update_instance_mods_cmd,
             commands::export_instance_mrpack_cmd,

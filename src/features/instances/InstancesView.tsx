@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { FloatingMenu } from "../../components/ui/FloatingMenu";
+import { appT } from "../../i18n/app";
 import { ClientPanel } from "./ClientPanel";
 import { ExportSuiteModal } from "./ExportSuiteModal";
 import { ImportInstanceModal } from "./ImportInstanceModal";
@@ -67,6 +68,10 @@ interface InstancesViewProps {
   canLaunchNow: boolean;
   loading: boolean;
   versionPanoramas?: Record<string, string>;
+  language?: string;
+  importHintPending?: boolean;
+  onDismissImportHint?: () => void;
+  onImportCompleted?: () => void;
 }
 
 export const InstancesView: React.FC<InstancesViewProps> = ({
@@ -81,6 +86,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   canLaunchNow,
   loading,
   versionPanoramas = {},
+  language = "es",
+  importHintPending = false,
+  onDismissImportHint,
+  onImportCompleted,
 }) => {
   const [subTab, setSubTab] = useState<"instances" | "versions" | "java">("instances");
   const [manifest, setManifest] = useState<VersionManifestOverview | null>(null);
@@ -120,12 +129,13 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
   const [busyManage, setBusyManage] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [mrpackModalOpen, setMrpackModalOpen] = useState(false);
-  useEscape(!!deleteTarget || !!managedInstance || importModalOpen || mrpackModalOpen, () => {
+  useEscape(!!deleteTarget || !!managedInstance || importModalOpen || mrpackModalOpen || importHintPending, () => {
     if (busyManage) return;
     if (mrpackModalOpen) setMrpackModalOpen(false);
     else if (importModalOpen) setImportModalOpen(false);
     else if (deleteTarget) setDeleteTarget(null);
-    else setManagedInstance(null);
+    else if (managedInstance) setManagedInstance(null);
+    else if (importHintPending && onDismissImportHint) onDismissImportHint();
   });
   const [cardMenuState, setCardMenuState] = useState<{
     inst: SandboxInstance;
@@ -389,14 +399,41 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
               <kbd className="text-[10px]">Ctrl K</kbd>
             </label>
           )}
-          <button
-            type="button"
-            onClick={() => setImportModalOpen(true)}
-            className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Importar</span>
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                if (importHintPending && onDismissImportHint) onDismissImportHint();
+                setImportModalOpen(true);
+              }}
+              className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{appT(language, "common.import")}</span>
+            </button>
+            {importHintPending && !importModalOpen && (
+              <div
+                role="status"
+                className="nebula-pop absolute right-0 top-11 z-40 w-64 rounded-[10px] border border-[#FAFAFA]/45 bg-[#111113] p-3 text-left text-xs shadow-2xl"
+              >
+                <div className="font-semibold text-[#FAFAFA]">
+                  {appT(language, "instances.importHintTitle")}
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-[#A1A1AA]">
+                  {appT(language, "instances.importHintBody")}
+                </p>
+                <div className="mt-2.5 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onDismissImportHint?.()}
+                    className="obs-btn-primary cursor-pointer px-2.5 py-1 text-[11px] font-semibold"
+                  >
+                    {appT(language, "common.gotIt")}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => setSubTab("versions")}
@@ -414,8 +451,20 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="galaxy-scrollbar grid flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto pr-1 pt-0.5 md:grid-cols-2 lg:grid-cols-3">
               {loading ? <Skeletons cards count={9} /> : !visibleInstances.length ? (
-                <EmptyState icon={Layers} text={filter ? "No encontramos esa instancia." : "Crea tu primera instancia de Minecraft."}
-                  action={filter ? "Limpiar búsqueda" : "Crear instancia"} onClick={() => filter ? setFilter("") : setSubTab("versions")} />
+                <div className="col-span-full flex flex-col items-center justify-center gap-3">
+                  <EmptyState icon={Layers} text={filter ? "No encontramos esa instancia." : "Crea tu primera instancia de Minecraft."}
+                    action={filter ? "Limpiar búsqueda" : "Crear instancia"} onClick={() => filter ? setFilter("") : setSubTab("versions")} />
+                  {!filter && (
+                    <button
+                      type="button"
+                      onClick={() => setImportModalOpen(true)}
+                      className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>{appT(language, "instances.importFromOther")}</span>
+                    </button>
+                  )}
+                </div>
               ) : visibleInstances.map((inst, idx) => {
                 const selected = inst.folderName === selectedInstanceFolder;
                 const menuOpenHere = cardMenuState?.inst.folderName === inst.folderName;
@@ -1162,8 +1211,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       )}
       <ImportInstanceModal
         open={importModalOpen}
+        language={language}
         onClose={() => setImportModalOpen(false)}
         onImported={async (res) => {
+          onImportCompleted?.();
           await onRefreshBootstrap();
           onSelectInstance(res.instanceFolder);
         }}
@@ -1172,10 +1223,12 @@ export const InstancesView: React.FC<InstancesViewProps> = ({
       {(managedInstance ?? bootstrap.instances[0]) && (
         <ExportSuiteModal
           open={mrpackModalOpen}
+          language={language}
           instance={(managedInstance ?? bootstrap.instances[0])!}
           gameRunning={isGameRunning}
           onClose={() => setMrpackModalOpen(false)}
           onImported={async (folder) => {
+            onImportCompleted?.();
             await onRefreshBootstrap();
             onSelectInstance(folder);
           }}

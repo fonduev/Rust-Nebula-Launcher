@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Check, FolderOpen, FolderSearch, LoaderCircle, X } from "lucide-react";
+import { appT } from "../../i18n/app";
 import {
   detectExternalInstances,
   importExternalInstance,
@@ -11,12 +12,14 @@ import {
 
 interface ImportInstanceModalProps {
   open: boolean;
+  language?: string;
   onClose: () => void;
   onImported: (result: ImportInstanceResult) => Promise<void> | void;
 }
 
 export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
   open,
+  language = "es",
   onClose,
   onImported,
 }) => {
@@ -145,10 +148,10 @@ export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
         <div className="mb-4 flex items-start justify-between gap-3 border-b border-[#1F1F23] pb-3">
           <div>
             <h2 className="font-display text-base font-semibold text-[#FAFAFA]">
-              Importar instancia o mundos
+              {appT(language, "importer.title")}
             </h2>
             <p className="mt-0.5 text-xs text-[#71717A]">
-              Solo copia archivos hacia Nebula. Nunca mueve, cambia ni borra tu carpeta original.
+              {appT(language, "importer.subtitle")}
             </p>
           </div>
           <button
@@ -167,7 +170,7 @@ export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
             <div className="flex items-center justify-between text-[11px] font-medium text-[#A1A1AA]">
               <span className="inline-flex items-center gap-1.5">
                 <FolderSearch className="h-3.5 w-3.5" />
-                Orígenes detectados en este equipo
+                {appT(language, "importer.detected")}
               </span>
               {scanning && <LoaderCircle className="h-3.5 w-3.5 animate-spin text-[#71717A]" />}
             </div>
@@ -228,7 +231,7 @@ export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
                   className="obs-btn-secondary inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium"
                 >
                   <FolderOpen className="h-3.5 w-3.5" />
-                  Elegir carpeta
+                  {appT(language, "importer.chooseFolder")}
                 </button>
               </div>
             </div>
@@ -343,7 +346,7 @@ export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
               onClick={onClose}
               className="obs-btn-secondary cursor-pointer px-4 py-2 text-xs font-medium"
             >
-              {summary ? "Cerrar" : "Cancelar"}
+              {summary ? appT(language, "common.close") : appT(language, "common.cancel")}
             </button>
             <button
               type="button"
@@ -352,7 +355,7 @@ export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
               className="obs-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-50"
             >
               {busy && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
-              {busy ? "Copiando..." : "Copiar a Nebula"}
+              {busy ? "..." : appT(language, "importer.copyBtn")}
             </button>
           </div>
         </div>

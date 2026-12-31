@@ -57,6 +57,8 @@ import { TopNav } from "./components/layout/TopNav";
 import { ConsoleDrawer } from "./components/console/ConsoleDrawer";
 import { OnboardingModal, type OnboardingSaveValues } from "./components/onboarding/OnboardingModal";
 import { SidebarWalkthrough } from "./components/onboarding/SidebarWalkthrough";
+import { CommandPalette, type PaletteCommand } from "./components/layout/CommandPalette";
+import { FeaturedServerCard } from "./components/featured/FeaturedServerCard";
 import { ImportInstanceModal } from "./features/instances/ImportInstanceModal";
 import { HomeView } from "./features/home/HomeView";
 import { AccountGateView } from "./features/accounts/AccountGateView";
@@ -168,6 +170,7 @@ export function App() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [globalImportOpen, setGlobalImportOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const onboardingCheckedRef = useRef(false);
   const [javaDownloadProgress, setJavaDownloadProgress] = useState<JavaDownloadProgressEvent | null>(null);
   const [javaDownloadingMajor, setJavaDownloadingMajor] = useState<number | null>(null);
@@ -732,6 +735,108 @@ export function App() {
     }
   }, [bootstrap.config, refreshBootstrap]);
 
+  const handleDeferImport = useCallback(
+    async (vals: OnboardingSaveValues) => {
+      setOnboardingOpen(false);
+      setRamMb(vals.ramMb);
+      setShowWallpaper(vals.showWallpaper);
+      const nextCfg = {
+        ...bootstrap.config,
+        onboardingCompleted: true,
+        importDeferred: true,
+        importHintPending: true,
+        language: vals.language,
+        ramMb: vals.ramMb,
+        customDataDir: vals.customDataDir,
+        performanceMode: vals.performanceMode,
+      };
+      setBootstrap((prev) => ({ ...prev, config: nextCfg }));
+      try {
+        await updateLauncherConfig(nextCfg);
+        await refreshBootstrap();
+      } catch {}
+      if (!bootstrap.config.walkthroughCompleted) {
+        setWalkthroughOpen(true);
+      }
+    },
+    [bootstrap.config, refreshBootstrap]
+  );
+
+  const handleDismissImportHint = useCallback(async () => {
+    const nextCfg = { ...bootstrap.config, importHintPending: false };
+    setBootstrap((prev) => ({ ...prev, config: nextCfg }));
+    try {
+      await updateLauncherConfig(nextCfg);
+      await refreshBootstrap();
+    } catch {}
+  }, [bootstrap.config, refreshBootstrap]);
+
+  const handleImportCompleted = useCallback(async () => {
+    const nextCfg = {
+      ...bootstrap.config,
+      importDeferred: false,
+      importHintPending: false,
+    };
+    setBootstrap((prev) => ({ ...prev, config: nextCfg }));
+    try {
+      await updateLauncherConfig(nextCfg);
+      await refreshBootstrap();
+    } catch {}
+  }, [bootstrap.config, refreshBootstrap]);
+
+  useEffect(() => {
+    if (accountGateMode === "loading" || accountGateMode === "gate") return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        const tag = (document.activeElement?.tagName ?? "").toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (document.querySelector('[role="dialog"]')) return;
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [accountGateMode]);
+
+  const paletteCommands = useMemo<PaletteCommand[]>(() => {
+    const isEn = bootstrap.config.language === "en";
+    const views: PaletteCommand[] = [
+      { id: "v-home", group: isEn ? "Navigate" : "Ir a", label: isEn ? "Home" : "Inicio", run: () => setActiveTab("home") },
+      { id: "v-instances", group: isEn ? "Navigate" : "Ir a", label: isEn ? "Instances" : "Instancias", run: () => setActiveTab("instances") },
+      { id: "v-discover", group: isEn ? "Navigate" : "Ir a", label: "Workshop", run: () => setActiveTab("discover") },
+      { id: "v-wardrobe", group: isEn ? "Navigate" : "Ir a", label: isEn ? "Wardrobe" : "Armario", run: () => setActiveTab("wardrobe") },
+      { id: "v-social", group: isEn ? "Navigate" : "Ir a", label: "Social", run: () => setActiveTab("social") },
+      { id: "v-servers", group: isEn ? "Navigate" : "Ir a", label: isEn ? "Servers" : "Servidores", run: () => setActiveTab("servers") },
+      { id: "v-stats", group: isEn ? "Navigate" : "Ir a", label: isEn ? "Statistics" : "Estadísticas", run: () => setActiveTab("stats") },
+      { id: "v-console", group: isEn ? "Navigate" : "Ir a", label: isEn ? "Console" : "Consola", run: () => setConsoleOpen(true) },
+      { id: "v-settings", group: isEn ? "Navigate" : "Ir a", label: isEn ? "Settings" : "Ajustes", run: () => setActiveTab("settings") },
+      {
+        id: "a-import", group: isEn ? "Actions" : "Acciones", label: isEn ? "Import instance" : "Importar instancia",
+        run: () => { setActiveTab("instances"); setGlobalImportOpen(true); },
+      },
+      {
+        id: "a-diag", group: isEn ? "Actions" : "Acciones", label: isEn ? "Export diagnostics" : "Exportar diagnóstico",
+        run: () => { void exportDiagnosticsZip(null).then((r) => notify({ ok: true, text: r.zipPath })).catch(() => {}); },
+      },
+      {
+        id: "a-guide", group: isEn ? "Actions" : "Acciones", label: isEn ? "View quick guide" : "Ver guía rápida",
+        run: () => setWalkthroughOpen(true),
+      },
+    ];
+    const instCmds: PaletteCommand[] = bootstrap.instances.map((i) => ({
+      id: `i-${i.folderName}`,
+      group: isEn ? "Instances" : "Instancias",
+      label: i.name,
+      subtitle: `${i.loader} ${i.mcVersion}`,
+      run: () => {
+        setSelectedInstanceFolder(i.folderName);
+        setActiveTab("home");
+      },
+    }));
+    return [...views, ...instCmds];
+  }, [bootstrap.config.language, bootstrap.instances]);
+
   const handleCrashAction = useCallback(
     (action: string, report: typeof crashReport) => {
       if (!report) return;
@@ -1082,6 +1187,10 @@ export function App() {
           isPreparing={isPreparing}
           canLaunchNow={canLaunchNow}
           versionPanoramas={versionPanoramas}
+          language={bootstrap.config.language}
+          importHintPending={Boolean(bootstrap.config.importHintPending)}
+          onDismissImportHint={() => void handleDismissImportHint()}
+          onImportCompleted={() => void handleImportCompleted()}
         />
       ) : activeTab === "discover" ? (
         <DiscoverView
@@ -1112,6 +1221,13 @@ export function App() {
         <SocialView
           activeNebulaAccount={activeNebulaAccount}
           isGameRunning={isGameRunning}
+          language={bootstrap.config.language}
+          showActivity={bootstrap.config.socialShowActivity !== false}
+          onToggleShowActivity={(next) => {
+            const nextCfg = { ...bootstrap.config, socialShowActivity: next };
+            setBootstrap((prev) => ({ ...prev, config: nextCfg }));
+            void updateLauncherConfig(nextCfg).catch(() => {});
+          }}
           onSwitchAccount={returnToAccountGate}
         />
       ) : activeTab === "servers" ? (
@@ -1183,6 +1299,7 @@ export function App() {
       <ConsoleDrawer
         open={consoleOpen}
         onClose={() => setConsoleOpen(false)}
+        language={bootstrap.config.language}
         logs={logs}
         onClearLogs={() => setLogs([])}
         gameState={gameState}
@@ -1220,6 +1337,37 @@ export function App() {
       {bootstrap.platform === "linux" && <ResizeEdges />}
       {closePromptModal}
 
+      {activeTab === "home" && (
+        <div className="pointer-events-auto fixed right-6 top-14 z-20 w-72">
+          <FeaturedServerCard
+            address={bootstrap.config.featuredServerAddress || ""}
+            language={bootstrap.config.language}
+            canJoin={Boolean(canLaunchNow && selectedInstanceFolder)}
+            onSaveAddress={async (addr) => {
+              const nextCfg = { ...bootstrap.config, featuredServerAddress: addr };
+              setBootstrap((prev) => ({ ...prev, config: nextCfg }));
+              try {
+                await updateLauncherConfig(nextCfg);
+                await refreshBootstrap();
+              } catch {}
+            }}
+            onJoinServer={(addr) => {
+              const inst = bootstrap.instances.find((i) => i.folderName === selectedInstanceFolder);
+              if (inst) {
+                void handleLaunchGame(inst.mcVersion, inst.folderName, addr);
+              }
+            }}
+          />
+        </div>
+      )}
+
+      <CommandPalette
+        open={paletteOpen}
+        language={bootstrap.config.language}
+        commands={paletteCommands}
+        onClose={() => setPaletteOpen(false)}
+      />
+
       <OnboardingModal
         open={onboardingOpen}
         initialLanguage={bootstrap.config.language}
@@ -1237,6 +1385,7 @@ export function App() {
         javaDownloadError={javaDownloadError}
         onSkip={() => void handleOnboardingSave()}
         onComplete={(vals) => void handleOnboardingSave(vals)}
+        onDeferImport={(vals) => void handleDeferImport(vals)}
         onOpenImporter={() => {
           setWalkthroughOpen(false);
           setActiveTab("instances");
@@ -1246,8 +1395,10 @@ export function App() {
 
       <ImportInstanceModal
         open={globalImportOpen}
+        language={bootstrap.config.language}
         onClose={() => setGlobalImportOpen(false)}
         onImported={async (res) => {
+          await handleImportCompleted();
           await refreshBootstrap();
           setSelectedInstanceFolder(res.instanceFolder);
         }}
@@ -1256,6 +1407,8 @@ export function App() {
       <SidebarWalkthrough
         open={walkthroughOpen}
         language={bootstrap.config.language}
+        importDeferred={Boolean(bootstrap.config.importDeferred)}
+        hasInstances={bootstrap.instances.length > 0}
         onFinish={() => void handleWalkthroughFinish()}
       />
     </div>

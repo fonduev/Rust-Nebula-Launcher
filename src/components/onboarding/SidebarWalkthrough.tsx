@@ -1,45 +1,34 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { appT, type AppI18nKey } from "../../i18n/app";
 
 interface WalkthroughStep {
   selectors: string[];
-  titleEs: string;
-  titleEn: string;
-  bodyEs: string;
-  bodyEn: string;
+  titleKey: AppI18nKey;
+  bodyKey: AppI18nKey;
 }
 
 const STEPS: WalkthroughStep[] = [
   {
     selectors: ['[data-tour="instances"]'],
-    titleEs: "Instancias",
-    titleEn: "Instances",
-    bodyEs: "Crea y organiza tus versiones y modpacks sin mezclar archivos.",
-    bodyEn: "Create and organize your versions and modpacks without mixing files.",
+    titleKey: "walkthrough.instances.title",
+    bodyKey: "walkthrough.instances.body",
   },
   {
     selectors: ['[data-tour="discover"]'],
-    titleEs: "Workshop",
-    titleEn: "Workshop",
-    bodyEs: "Busca mods, shaders y paquetes para añadirlos directo a tus instancias.",
-    bodyEn: "Browse mods, shaders, and packs to add directly to your instances.",
+    titleKey: "walkthrough.workshop.title",
+    bodyKey: "walkthrough.workshop.body",
   },
   {
     selectors: ['[data-tour="wardrobe"]', '[data-tour="social"]'],
-    titleEs: "Skins y Social",
-    titleEn: "Skins & Social",
-    bodyEs: "Personaliza tu aspecto en el Armario y conecta con tus amigos.",
-    bodyEn: "Customize your look in the Wardrobe and connect with friends.",
+    titleKey: "walkthrough.social.title",
+    bodyKey: "walkthrough.social.body",
   },
   {
     selectors: ['[data-tour="settings"]'],
-    titleEs: "Ajustes",
-    titleEn: "Settings",
-    bodyEs:
-      "Aquí cambias idioma, RAM, carpeta, apariencia, Java, cachés y diagnóstico.",
-    bodyEn:
-      "Change language, RAM, folder, appearance, Java, caches, and diagnostics here.",
+    titleKey: "walkthrough.settings.title",
+    bodyKey: "walkthrough.settings.body",
   },
 ];
 
@@ -53,6 +42,8 @@ interface RectBox {
 interface SidebarWalkthroughProps {
   open: boolean;
   language: string;
+  importDeferred?: boolean;
+  hasInstances?: boolean;
   onFinish: () => void;
 }
 
@@ -78,11 +69,12 @@ function measureSelectors(selectors: string[]): RectBox | null {
 export const SidebarWalkthrough: React.FC<SidebarWalkthroughProps> = ({
   open,
   language,
+  importDeferred = false,
+  hasInstances = true,
   onFinish,
 }) => {
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<RectBox | null>(null);
-  const isEn = language === "en";
   const step = STEPS[index];
 
   useEffect(() => {
@@ -115,6 +107,10 @@ export const SidebarWalkthrough: React.FC<SidebarWalkthroughProps> = ({
   if (!open || !step) return null;
 
   const isLast = index === STEPS.length - 1;
+  const bodyKey: AppI18nKey =
+    index === 0 && (importDeferred || !hasInstances)
+      ? "walkthrough.instances.bodyImport"
+      : step.bodyKey;
   const cardWidth = 288;
   const vh = typeof window !== "undefined" ? window.innerHeight : 760;
   const rawTop = box ? box.top + box.height / 2 - 76 : vh / 2 - 76;
@@ -125,7 +121,7 @@ export const SidebarWalkthrough: React.FC<SidebarWalkthroughProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={isEn ? "Quick guide" : "Guía rápida"}
+      aria-label={appT(language, "walkthrough.label")}
       className="fixed inset-0 z-[210]"
     >
       {/* Fondo sutil (solo si no se pudo medir el elemento objetivo) */}
@@ -163,18 +159,16 @@ export const SidebarWalkthrough: React.FC<SidebarWalkthroughProps> = ({
         <div className="mb-2 flex items-start justify-between gap-2">
           <div>
             <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717A]">
-              {isEn
-                ? `Quick guide · ${index + 1}/${STEPS.length}`
-                : `Guía rápida · ${index + 1}/${STEPS.length}`}
+              {appT(language, "walkthrough.label")} · {index + 1}/{STEPS.length}
             </div>
             <h3 className="mt-0.5 font-display text-sm font-semibold text-[#FAFAFA]">
-              {isEn ? step.titleEn : step.titleEs}
+              {appT(language, step.titleKey)}
             </h3>
           </div>
           <button
             type="button"
             onClick={onFinish}
-            aria-label={isEn ? "Skip guide" : "Omitir guía"}
+            aria-label={appT(language, "walkthrough.skipGuide")}
             className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-[6px] text-[#71717A] hover:bg-[#18181B] hover:text-[#FAFAFA]"
           >
             <X className="h-3.5 w-3.5" />
@@ -182,7 +176,7 @@ export const SidebarWalkthrough: React.FC<SidebarWalkthroughProps> = ({
         </div>
 
         <p className="text-xs leading-relaxed text-[#A1A1AA]">
-          {isEn ? step.bodyEn : step.bodyEs}
+          {appT(language, bodyKey)}
         </p>
 
         <div className="mt-3 flex items-center gap-1">
@@ -202,7 +196,7 @@ export const SidebarWalkthrough: React.FC<SidebarWalkthroughProps> = ({
             onClick={onFinish}
             className="cursor-pointer text-[11px] text-[#A1A1AA] hover:text-[#FAFAFA]"
           >
-            {isEn ? "Skip guide" : "Omitir guía"}
+            {appT(language, "walkthrough.skipGuide")}
           </button>
           <div className="flex items-center gap-1.5">
             {index > 0 && (
@@ -211,7 +205,7 @@ export const SidebarWalkthrough: React.FC<SidebarWalkthroughProps> = ({
                 onClick={() => setIndex((i) => Math.max(0, i - 1))}
                 className="obs-btn-secondary cursor-pointer px-2.5 py-1 text-[11px] font-medium"
               >
-                {isEn ? "Back" : "Atrás"}
+                {appT(language, "common.back")}
               </button>
             )}
             <button
@@ -219,13 +213,7 @@ export const SidebarWalkthrough: React.FC<SidebarWalkthroughProps> = ({
               onClick={() => (isLast ? onFinish() : setIndex((i) => i + 1))}
               className="obs-btn-primary cursor-pointer px-3 py-1 text-[11px] font-semibold"
             >
-              {isLast
-                ? isEn
-                  ? "Got it"
-                  : "Entendido"
-                : isEn
-                  ? "Next"
-                  : "Siguiente"}
+              {isLast ? appT(language, "common.gotIt") : appT(language, "common.next")}
             </button>
           </div>
         </div>

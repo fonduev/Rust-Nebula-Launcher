@@ -779,4 +779,13 @@ mod tests {
         assert!(add_instance_server(&tmp, "../escape", "Test", "mc.hypixel.net", None).is_err());
         assert!(save_instance_servers(&tmp, "C:/Windows", &[]).is_err());
     }
+
+    #[test]
+    fn ping_server_handles_invalid_and_unreachable_safely() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let bad = rt.block_on(ping_server_slp("   "));
+        assert!(!bad.online && bad.error.is_some());
+        let bad_port = rt.block_on(ping_server_slp("127.0.0.1:99999"));
+        assert!(!bad_port.online && bad_port.error.is_some());
+    }
 }

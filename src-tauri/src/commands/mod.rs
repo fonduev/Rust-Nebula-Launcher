@@ -284,7 +284,7 @@ pub async fn update_launcher_config(
     tokio::task::spawn_blocking(move || save_launcher_config(&data_dir, &to_save))
         .await
         .map_err(|e| format!("Error guardando configuración: {e}"))??;
-    rpc.set_enabled(config.discord_rpc).await;
+    rpc.set_enabled(config.discord_rpc && config.social_show_activity).await;
     Ok(config)
 }
 
@@ -337,7 +337,7 @@ pub async fn set_discord_rpc_enabled(
     let mut cfg = crate::core::migration::load_launcher_config(&data_dir);
     cfg.discord_rpc = enabled;
     save_launcher_config(&data_dir, &cfg)?;
-    rpc.set_enabled(enabled).await;
+    rpc.set_enabled(enabled && cfg.social_show_activity).await;
     Ok(rpc.status().await)
 }
 
@@ -1420,6 +1420,23 @@ pub async fn pick_directory_cmd(initial_dir: Option<String>) -> Result<Option<St
     })
     .await
     .map_err(|_| format_picker_unavailable_message())?
+}
+
+#[tauri::command]
+pub async fn preview_server_pack_mods_cmd(
+    instance_folder: String,
+) -> Result<crate::core::export::ServerPackPreview, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    tokio::task::spawn_blocking(move || {
+        crate::core::export::preview_server_pack_mods(&mc_dir, &instance_folder)
+    })
+    .await
+    .map_err(|e| format!("Error analizando mods de servidor: {e}"))?
+}
+
+#[tauri::command]
+pub async fn nebula_verify_otp_cmd(email: String, otp_code: String) -> Result<String, String> {
+    crate::core::supabase::verify_nebula_email_otp(&email, &otp_code).await
 }
 
 #[tauri::command]

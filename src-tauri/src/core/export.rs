@@ -279,6 +279,58 @@ fn stream_bytes_to_zip(
     Ok(())
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerPackPreview {
+    pub included: Vec<String>,
+    pub client_only: Vec<String>,
+    pub ambiguous: Vec<String>,
+}
+
+pub fn preview_server_pack_mods(mc_dir: &Path, instance_folder: &str) -> Result<ServerPackPreview, String> {
+    let safe = validate_instance_folder(instance_folder)?;
+    let mods_dir = mc_dir.join("instances").join(&safe).join("mods");
+    let mut included = Vec::new();
+    let mut client_only = Vec::new();
+    let mut ambiguous = Vec::new();
+    if mods_dir.is_dir() {
+        if let Ok(rd) = fs::read_dir(&mods_dir) {
+            for entry in rd.flatten() {
+                let p = entry.path();
+                if !p.is_file() || p.is_symlink() {
+                    continue;
+                }
+                let fname = entry.file_name().to_string_lossy().to_string();
+                if !fname.ends_with(".jar") {
+                    continue;
+                }
+                match classify_mod_side(&fname, &p).as_str() {
+                    "client" => client_only.push(fname),
+                    "both" => included.push(fname),
+                    _ => ambiguous.push(fname),
+                }
+            }
+        }
+    }
+    included.sort();
+    client_only.sort();
+    ambiguous.sort();
+    Ok(ServerPackPreview {
+        included,
+        client_only,
+        ambiguous,
+    })
+}
+
+fn is_log_entry_path(zip_path: &str) -> bool {
+    let low = to_zip_slash_path(zip_path).to_ascii_lowercase();
+    low.starts_with("logs/")
+        || low.starts_with("crash-reports/")
+        || low.contains("/logs/")
+        || low.contains("/crash-reports/")
+        || low.ends_with(".log")
+}
+
 fn stream_file_to_zip(
     zip: &mut ZipWriter<BufWriter<File>>,
     zip_path: &str,
@@ -289,6 +341,13 @@ fn stream_file_to_zip(
         return Err(format!("Ruta inválida en ZIP de salida: '{zip_path}'"));
     }
     let low = norm.to_ascii_lowercase();
+    if is_log_entry_path(&norm) && (low.ends_with(".log") || low.ends_with(".txt")) {
+        if let Ok(bytes) = fs::read(file_path) {
+            let text = String::from_utf8_lossy(&bytes);
+            let sanitized = crate::core::diagnostics::sanitize_diagnostics_text(&text);
+            return stream_bytes_to_zip(zip, &norm, sanitized.as_bytes());
+        }
+    }
     if low.ends_with(".sh")
         || low.ends_with(".bat")
         || low.ends_with(".json")
@@ -800,6 +859,10 @@ pub async fn export_universal(
     }
     if opts.include_saves && !matches!(opts.format.as_str(), "mrpack" | "curseforge" | "gdlpack") {
         push_dir("saves", content_prefix, &mut selected_files, &mut warnings);
+    }
+    if opts.include_logs {
+        push_dir("logs", content_prefix, &mut selected_files, &mut warnings);
+        push_dir("crash-reports", content_prefix, &mut selected_files, &mut warnings);
     }
     if !is_server && opts.include_screenshots && opts.format == "backup" {
         push_dir("screenshots", content_prefix, &mut selected_files, &mut warnings);
@@ -1518,5 +1581,54 @@ mod tests {
         // Zip-slip rejection
         assert!(safe_extract_zip_entry_path("../evil.txt").is_err());
         assert!(safe_extract_zip_entry_path("/etc/passwd").is_err());
+
+        // Server Pack preview separates client-only and ambiguous mods
+        let preview = preview_server_pack_mods(tmp.path(), "TestPack").unwrap();
+        assert_eq!(preview.client_only, vec!["sodium-client.jar"]);
+        assert_eq!(preview.ambiguous, vec!["corelib.jar"]);
+
+        // Export with include_logs sanitizes personal email/token/user path
+        fs::create_dir_all(inst.join("logs")).unwrap();
+        fs::write(
+            inst.join("logs/latest.log"),
+            "user=alice@example.com token=Bearer secret123456789 path=C:\\Users\\alice\\mc\n",
+        )
+        .unwrap();
+        let bkp_res = rt
+            .block_on(export_universal(
+                tmp.path(),
+                "TestPack",
+                &ExportOptions {
+                    format: "backup".into(),
+                    output_path: None,
+                    include_mods: false,
+                    include_config: false,
+                    include_defaultconfigs: false,
+                    include_kubejs: false,
+                    include_scripts: false,
+                    include_datapacks: false,
+                    include_resourcepacks: false,
+                    include_shaderpacks: false,
+                    include_options: false,
+                    include_servers: false,
+                    include_saves: false,
+                    include_screenshots: false,
+                    include_logs: true,
+                    include_unresolved_in_overrides: false,
+                    server_output_as_folder: false,
+                    world_name: None,
+                    modlist_format: None,
+                    game_running: false,
+                    confirmed_running_saves: false,
+                    exclude_client_mod_files: vec![],
+                },
+            ))
+            .unwrap();
+        let mut bz = ZipArchive::new(File::open(&bkp_res.output_path).unwrap()).unwrap();
+        let mut log_out = String::new();
+        bz.by_name("logs/latest.log").unwrap().read_to_string(&mut log_out).unwrap();
+        assert!(!log_out.contains("alice@example.com"));
+        assert!(!log_out.contains("secret123456789"));
+        assert!(!log_out.contains("\\alice\\"));
     }
 }

@@ -908,6 +908,56 @@ pub async fn request_nebula_password_reset(email: &str) -> Result<String, String
     request_nebula_password_reset_with_config(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, email).await
 }
 
+pub fn validate_otp_code(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.len() != 6 || !trimmed.chars().all(|c| c.is_ascii_digit()) {
+        return Err("Escribe un código numérico de 6 dígitos.".to_string());
+    }
+    Ok(trimmed.to_string())
+}
+
+pub async fn verify_nebula_email_otp_with_config(
+    base_url: &str,
+    publishable_key: &str,
+    email: &str,
+    otp_code: &str,
+) -> Result<String, String> {
+    let base = validate_supabase_url(base_url)?;
+    let key = validate_publishable_key(publishable_key)?;
+    let clean_email = validate_email(email)?;
+    let token = validate_otp_code(otp_code)?;
+    let client = build_http_client()?;
+
+    // Nunca imprimimos ni registramos el token OTP.
+    for verify_type in ["signup", "email"] {
+        let resp = client
+            .post(format!("{base}/auth/v1/verify"))
+            .header("apikey", &key)
+            .header("Content-Type", "application/json")
+            .json(&json!({
+                "email": clean_email,
+                "token": token,
+                "type": verify_type,
+            }))
+            .send()
+            .await
+            .map_err(|_| "No se pudo conectar para verificar el código.".to_string())?;
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        if status.is_success() {
+            return Ok("Correo verificado. Ya puedes iniciar sesión con tu cuenta Nebula.".to_string());
+        }
+        if verify_type == "email" {
+            return Err(parse_supabase_error(status, &body));
+        }
+    }
+    Err("No se pudo verificar el código.".to_string())
+}
+
+pub async fn verify_nebula_email_otp(email: &str, otp_code: &str) -> Result<String, String> {
+    verify_nebula_email_otp_with_config(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, email, otp_code).await
+}
+
 pub async fn resend_nebula_verification(email: &str) -> Result<String, String> {
     resend_nebula_verification_with_config(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, email).await
 }
@@ -1203,5 +1253,14 @@ mod tests {
         assert_eq!(load_nebula_skin_model(&dir, &acc2.id), "slim");
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn otp_validator_accepts_only_six_digits() {
+        assert_eq!(validate_otp_code(" 123456 ").unwrap(), "123456");
+        assert!(validate_otp_code("12345").is_err());
+        assert!(validate_otp_code("1234567").is_err());
+        assert!(validate_otp_code("12ab56").is_err());
+        assert!(validate_otp_code("").is_err());
     }
 }

@@ -59,6 +59,10 @@ export interface LauncherConfig {
   performanceMode: boolean;
   onboardingCompleted?: boolean;
   walkthroughCompleted?: boolean;
+  importDeferred?: boolean;
+  importHintPending?: boolean;
+  socialShowActivity?: boolean;
+  featuredServerAddress?: string;
   customDataDir?: string;
   migratedFromElectronAt?: number | null;
   omittedPlaintextSecretsCount: number;
@@ -1504,6 +1508,21 @@ export interface ExportSuiteResult {
   unresolvedMods: string[];
   warnings: string[];
   curseforgeNotice?: string | null;
+}
+
+export async function nebulaVerifyOtp(email: string, otpCode: string): Promise<string> {
+  return invoke<string>("nebula_verify_otp_cmd", { email, otpCode });
+}
+
+export interface ServerPackPreview {
+  included: string[];
+  clientOnly: string[];
+  ambiguous: string[];
+}
+
+export async function previewServerPackMods(instanceFolder: string): Promise<ServerPackPreview> {
+  if (!isTauriRuntime()) return { included: [], clientOnly: [], ambiguous: [] };
+  return invoke<ServerPackPreview>("preview_server_pack_mods_cmd", { instanceFolder });
 }
 
 export async function pickSaveFile(defaultName: string, extension: string): Promise<string | null> {

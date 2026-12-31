@@ -38,6 +38,14 @@ pub struct LauncherConfig {
     #[serde(default)]
     pub walkthrough_completed: bool,
     #[serde(default)]
+    pub import_deferred: bool,
+    #[serde(default)]
+    pub import_hint_pending: bool,
+    #[serde(default = "default_true")]
+    pub social_show_activity: bool,
+    #[serde(default)]
+    pub featured_server_address: String,
+    #[serde(default)]
     pub custom_data_dir: String,
     pub migrated_from_electron_at: Option<u64>,
     pub omitted_plaintext_secrets_count: usize,
@@ -45,6 +53,33 @@ pub struct LauncherConfig {
 
 fn default_mesa_driver() -> String {
     "d3d12".to_string()
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeferredImportEvent {
+    Defer,
+    DismissHint,
+    Imported,
+}
+
+pub fn apply_deferred_import_event(cfg: &mut LauncherConfig, event: DeferredImportEvent) {
+    match event {
+        DeferredImportEvent::Defer => {
+            cfg.import_deferred = true;
+            cfg.import_hint_pending = true;
+        }
+        DeferredImportEvent::DismissHint => {
+            cfg.import_hint_pending = false;
+        }
+        DeferredImportEvent::Imported => {
+            cfg.import_deferred = false;
+            cfg.import_hint_pending = false;
+        }
+    }
 }
 
 impl Default for LauncherConfig {
@@ -70,6 +105,10 @@ impl Default for LauncherConfig {
             performance_mode: false,
             onboarding_completed: false,
             walkthrough_completed: false,
+            import_deferred: false,
+            import_hint_pending: false,
+            social_show_activity: true,
+            featured_server_address: String::new(),
             custom_data_dir: String::new(),
             migrated_from_electron_at: None,
             omitted_plaintext_secrets_count: 0,
@@ -515,5 +554,18 @@ mod tests {
         );
         let parsed_true: LauncherConfig = serde_json::from_str(&explicit_true).unwrap();
         assert!(parsed_true.gpu_high_perf);
+    }
+
+    #[test]
+    fn deferred_import_state_transitions_cleanly() {
+        let mut cfg = LauncherConfig::default();
+        assert!(!cfg.import_deferred && !cfg.import_hint_pending);
+        assert!(cfg.social_show_activity);
+        apply_deferred_import_event(&mut cfg, DeferredImportEvent::Defer);
+        assert!(cfg.import_deferred && cfg.import_hint_pending);
+        apply_deferred_import_event(&mut cfg, DeferredImportEvent::DismissHint);
+        assert!(cfg.import_deferred && !cfg.import_hint_pending);
+        apply_deferred_import_event(&mut cfg, DeferredImportEvent::Imported);
+        assert!(!cfg.import_deferred && !cfg.import_hint_pending);
     }
 }

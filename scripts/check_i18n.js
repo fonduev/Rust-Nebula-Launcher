@@ -63,4 +63,15 @@ for (const lang of ["es", "en"]) {
   assert.ok(node("platforms").hidden && node("checksum-btn").hidden);
   assert.ok(node("primary-btn").href.endsWith("/releases"));
 }
-console.log(pages.length + " pages, " + Object.keys(es).length + " ES/EN strings and platform checks passed.");
+// Also verify launcher app ES/EN dictionary (src/i18n/app.ts)
+const appI18nSrc = readFileSync("src/i18n/app.ts", "utf8");
+const extractKeys = (block) => [...block.matchAll(/"([a-zA-Z0-9._-]+)"\s*:/g)].map((m) => m[1]);
+const esMatch = appI18nSrc.match(/es:\s*\{([\s\S]*?)\n  \},\s*en:\s*\{/);
+const enMatch = appI18nSrc.match(/en:\s*\{([\s\S]*?)\n  \},\s*\}\s*as const;/);
+assert.ok(esMatch && enMatch, "Failed to locate APP_I18N es/en blocks in src/i18n/app.ts");
+const appEsKeys = extractKeys(esMatch[1]).sort();
+const appEnKeys = extractKeys(enMatch[1]).sort();
+assert.deepEqual(appEsKeys, appEnKeys, "src/i18n/app.ts ES/EN key mismatch");
+
+const totalKeys = Object.keys(es).length + appEsKeys.length;
+console.log(pages.length + " pages, " + totalKeys + " ES/EN strings (docs=" + Object.keys(es).length + ", app=" + appEsKeys.length + ") and platform checks passed.");
