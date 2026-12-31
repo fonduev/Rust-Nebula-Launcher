@@ -13,7 +13,16 @@ export interface StoredAccountMeta {
   needsReauth: boolean;
   skinUrl?: string | null;
   vaultFile?: string | null;
+  linkedMcUuid?: string | null;
+  linkedMcUsername?: string | null;
+  linkedMcVerified?: boolean;
   updatedAtEpochMs: number;
+}
+
+export interface MicrosoftLinkResult {
+  account: StoredAccountMeta;
+  cloudSynced: boolean;
+  notice?: string | null;
 }
 
 export interface AccountsSnapshot {
@@ -47,6 +56,7 @@ export interface LauncherConfig {
   prependCommand?: string;
   language: string;
   multiInstance: boolean;
+  offlineMode?: boolean;
   gpuCompatMode: boolean;
   mesaDriver?: string;
   gpuHighPerf?: boolean;
@@ -615,6 +625,7 @@ export interface LaunchStartedResponse {
   javaPath: string;
   downloadedCount: number;
   cachedCount: number;
+  isOfflineSession?: boolean;
 }
 
 export interface LaunchProgressEvent {
@@ -673,6 +684,7 @@ const DEFAULT_CONFIG: LauncherConfig = {
   jvmArgsRaw: "",
   language: "es",
   multiInstance: true,
+  offlineMode: false,
   gpuCompatMode: false,
   mesaDriver: "d3d12",
   gpuHighPerf: false,
@@ -1627,6 +1639,24 @@ export async function updateNebulaUsername(
   return invoke<StoredAccountMeta>("update_nebula_username_cmd", {
     accountId,
     newUsername,
+  });
+}
+
+export async function linkMicrosoftToNebula(
+  nebulaAccountId: string,
+  msAccountId: string
+): Promise<MicrosoftLinkResult> {
+  return invoke<MicrosoftLinkResult>("link_microsoft_to_nebula_cmd", {
+    nebulaAccountId,
+    msAccountId,
+  });
+}
+
+export async function unlinkMicrosoftFromNebula(
+  nebulaAccountId: string
+): Promise<MicrosoftLinkResult> {
+  return invoke<MicrosoftLinkResult>("unlink_microsoft_from_nebula_cmd", {
+    nebulaAccountId,
   });
 }
 

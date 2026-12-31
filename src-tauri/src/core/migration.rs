@@ -44,6 +44,8 @@ pub struct LauncherConfig {
     #[serde(default = "default_true")]
     pub social_show_activity: bool,
     #[serde(default)]
+    pub offline_mode: bool,
+    #[serde(default)]
     pub featured_server_address: String,
     #[serde(default)]
     pub custom_data_dir: String,
@@ -108,6 +110,7 @@ impl Default for LauncherConfig {
             import_deferred: false,
             import_hint_pending: false,
             social_show_activity: true,
+            offline_mode: false,
             featured_server_address: String::new(),
             custom_data_dir: String::new(),
             migrated_from_electron_at: None,
@@ -406,6 +409,9 @@ pub fn migrate_from_electron(
                         needs_reauth: true,
                         skin_url: None,
                         vault_file: None,
+                        linked_mc_uuid: None,
+                        linked_mc_username: None,
+                        linked_mc_verified: false,
                         updated_at_epoch_ms: now_ms(),
                     });
                     save_accounts_store(rust_data_dir, &store)?;

@@ -68,9 +68,9 @@ pub fn load_nebula_skin_model(data_dir: &Path, account_id: &str) -> String {
         .unwrap_or_else(default_skin_model)
 }
 
-fn is_missing_skin_model_col_error(status: reqwest::StatusCode, body: &str) -> bool {
+fn is_missing_optional_profile_col_error(status: reqwest::StatusCode, body: &str) -> bool {
     status == reqwest::StatusCode::BAD_REQUEST
-        && body.contains("skin_model")
+        && (body.contains("skin_model") || body.contains("linked_mc_"))
         && (body.contains("42703") || body.contains("PGRST204") || body.contains("does not exist"))
 }
 
@@ -85,6 +85,20 @@ pub struct NebulaProfileRow {
     pub active_skin_url: Option<String>,
     #[serde(default = "default_skin_model")]
     pub skin_model: String,
+    #[serde(default)]
+    pub linked_mc_uuid: Option<String>,
+    #[serde(default)]
+    pub linked_mc_username: Option<String>,
+    #[serde(default)]
+    pub linked_mc_verified: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MicrosoftLinkResult {
+    pub account: StoredAccountMeta,
+    pub cloud_synced: bool,
+    pub notice: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -247,6 +261,20 @@ fn save_nebula_account_meta(
 ) -> Result<StoredAccountMeta, String> {
     let mut store = load_accounts_store(data_dir);
     let id = account_id_for_user(&profile.user_id);
+    let prev = store.accounts.iter().find(|a| a.id == id).cloned();
+    let (linked_mc_uuid, linked_mc_username, linked_mc_verified) = if profile.linked_mc_verified
+        || profile.linked_mc_uuid.is_some()
+    {
+        (
+            profile.linked_mc_uuid.clone(),
+            profile.linked_mc_username.clone(),
+            profile.linked_mc_verified,
+        )
+    } else if let Some(p) = prev {
+        (p.linked_mc_uuid, p.linked_mc_username, p.linked_mc_verified)
+    } else {
+        (None, None, false)
+    };
     store.accounts.retain(|a| a.id != id);
     let meta = StoredAccountMeta {
         id: id.clone(),
@@ -257,6 +285,9 @@ fn save_nebula_account_meta(
         needs_reauth: false,
         skin_url: profile.active_skin_url.clone(),
         vault_file: Some(vault_file.to_string()),
+        linked_mc_uuid,
+        linked_mc_username,
+        linked_mc_verified,
         updated_at_epoch_ms: now_ms(),
     };
     store.accounts.push(meta.clone());
@@ -299,12 +330,12 @@ pub async fn ensure_nebula_profile_with_config(
     let key = validate_publishable_key(publishable_key)?;
     let client = build_http_client()?;
 
-    // 1. Intentar leer fila existente por user_id (incluyendo skin_model si la columna existe).
-    let get_url_with_model = format!(
-        "{base}/rest/v1/nebula_profiles?user_id=eq.{user_id}&select=id,user_id,username,offline_uuid,active_skin_url,skin_model"
+    // 1. Intentar leer fila existente por user_id (incluyendo skin_model y campos linked_mc_* si existen).
+    let get_url_full = format!(
+        "{base}/rest/v1/nebula_profiles?user_id=eq.{user_id}&select=id,user_id,username,offline_uuid,active_skin_url,skin_model,linked_mc_uuid,linked_mc_username,linked_mc_verified"
     );
     let get_resp = client
-        .get(&get_url_with_model)
+        .get(&get_url_full)
         .header("apikey", &key)
         .bearer_auth(access_token)
         .send()
@@ -312,12 +343,12 @@ pub async fn ensure_nebula_profile_with_config(
         .map_err(|e| format!("Error leyendo nebula_profiles: {e}"))?;
     let mut get_status = get_resp.status();
     let mut get_body = get_resp.text().await.unwrap_or_default();
-    if is_missing_skin_model_col_error(get_status, &get_body) {
-        let fallback_url = format!(
-            "{base}/rest/v1/nebula_profiles?user_id=eq.{user_id}&select=id,user_id,username,offline_uuid,active_skin_url"
+    if is_missing_optional_profile_col_error(get_status, &get_body) {
+        let fallback_with_model = format!(
+            "{base}/rest/v1/nebula_profiles?user_id=eq.{user_id}&select=id,user_id,username,offline_uuid,active_skin_url,skin_model"
         );
         let fb_resp = client
-            .get(&fallback_url)
+            .get(&fallback_with_model)
             .header("apikey", &key)
             .bearer_auth(access_token)
             .send()
@@ -325,6 +356,20 @@ pub async fn ensure_nebula_profile_with_config(
             .map_err(|e| format!("Error leyendo nebula_profiles: {e}"))?;
         get_status = fb_resp.status();
         get_body = fb_resp.text().await.unwrap_or_default();
+        if is_missing_optional_profile_col_error(get_status, &get_body) {
+            let fallback_legacy = format!(
+                "{base}/rest/v1/nebula_profiles?user_id=eq.{user_id}&select=id,user_id,username,offline_uuid,active_skin_url"
+            );
+            let fb2_resp = client
+                .get(&fallback_legacy)
+                .header("apikey", &key)
+                .bearer_auth(access_token)
+                .send()
+                .await
+                .map_err(|e| format!("Error leyendo nebula_profiles: {e}"))?;
+            get_status = fb2_resp.status();
+            get_body = fb2_resp.text().await.unwrap_or_default();
+        }
     }
     if !get_status.is_success() {
         return Err(parse_supabase_error(get_status, &get_body));
@@ -364,7 +409,7 @@ pub async fn ensure_nebula_profile_with_config(
         .map_err(|e| format!("Error creando perfil en nebula_profiles: {e}"))?;
     let mut post_status = post_resp.status();
     let mut post_body = post_resp.text().await.unwrap_or_default();
-    if is_missing_skin_model_col_error(post_status, &post_body) {
+    if is_missing_optional_profile_col_error(post_status, &post_body) {
         let payload_legacy = json!({
             "id": user_id,
             "user_id": user_id,
@@ -719,7 +764,7 @@ pub async fn upload_nebula_skin_with_config(
         .map_err(|e| format!("Error actualizando active_skin_url: {e}"))?;
     let mut patch_status = patch_resp.status();
     let mut patch_body = patch_resp.text().await.unwrap_or_default();
-    if is_missing_skin_model_col_error(patch_status, &patch_body) {
+    if is_missing_optional_profile_col_error(patch_status, &patch_body) {
         let fb_resp = client
             .patch(&patch_url)
             .header("apikey", &key)
@@ -747,9 +792,231 @@ pub async fn upload_nebula_skin_with_config(
     Ok(meta)
 }
 
-pub async fn resolve_nebula_launch_profile(
+pub fn build_microsoft_link_supabase_payload(
+    mc_uuid: &str,
+    mc_username: &str,
+    verified: bool,
+) -> Result<serde_json::Value, String> {
+    if verified {
+        let clean_uuid = format_uuid_with_dashes(mc_uuid);
+        let clean_name = mc_username.trim();
+        if clean_uuid.trim().is_empty() || clean_name.is_empty() {
+            return Err("Faltan UUID o nombre de Minecraft para vincular.".to_string());
+        }
+        Ok(json!({
+            "linked_mc_uuid": clean_uuid,
+            "linked_mc_username": clean_name,
+            "linked_mc_verified": true,
+        }))
+    } else {
+        Ok(json!({
+            "linked_mc_uuid": serde_json::Value::Null,
+            "linked_mc_username": serde_json::Value::Null,
+            "linked_mc_verified": false,
+        }))
+    }
+}
+
+async fn patch_microsoft_link_metadata(
+    base_url: &str,
+    publishable_key: &str,
+    data_dir: &Path,
+    nebula_account_id: &str,
+    payload: &serde_json::Value,
+) -> (bool, Option<String>) {
+    let base = match validate_supabase_url(base_url) {
+        Ok(v) => v,
+        Err(e) => return (false, Some(e)),
+    };
+    let key = match validate_publishable_key(publishable_key) {
+        Ok(v) => v,
+        Err(e) => return (false, Some(e)),
+    };
+    let (secret, _) = match refresh_nebula_session_if_needed(&base, &key, data_dir, nebula_account_id).await {
+        Ok(pair) => pair,
+        Err(_) => {
+            return (
+                false,
+                Some("Vinculación guardada localmente; inicia sesión con red para sincronizarla con la nube.".to_string()),
+            )
+        }
+    };
+    let client = match build_http_client() {
+        Ok(c) => c,
+        Err(_) => return (false, Some("Vinculación guardada localmente.".to_string())),
+    };
+    let url = format!("{base}/rest/v1/nebula_profiles?user_id=eq.{}", secret.user_id);
+    let resp = match client
+        .patch(&url)
+        .header("apikey", &key)
+        .bearer_auth(&secret.access_token)
+        .header("Content-Type", "application/json")
+        .header("Prefer", "return=minimal")
+        .json(payload)
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(_) => {
+            return (
+                false,
+                Some("Vinculación guardada localmente; sin conexión para sincronizar ahora.".to_string()),
+            )
+        }
+    };
+    let status = resp.status();
+    if status.is_success() {
+        return (true, None);
+    }
+    let body = resp.text().await.unwrap_or_default();
+    if is_missing_optional_profile_col_error(status, &body) {
+        return (
+            false,
+            Some("Vinculación guardada en este equipo. Las columnas de nube aún no están migradas.".to_string()),
+        );
+    }
+    (
+        false,
+        Some("Vinculación guardada localmente; no se pudo sincronizar con Supabase ahora.".to_string()),
+    )
+}
+
+pub async fn link_microsoft_to_nebula_account_with_config(
+    base_url: &str,
+    publishable_key: &str,
+    data_dir: &Path,
+    nebula_account_id: &str,
+    ms_account_id: &str,
+) -> Result<MicrosoftLinkResult, String> {
+    let mut store = load_accounts_store(data_dir);
+    let nebula_idx = store
+        .accounts
+        .iter()
+        .position(|a| a.id == nebula_account_id && a.account_type == SavedAccountType::Nebula)
+        .ok_or_else(|| "La cuenta Nebula seleccionada no existe.".to_string())?;
+    let ms_meta = store
+        .accounts
+        .iter()
+        .find(|a| a.id == ms_account_id && a.account_type == SavedAccountType::Microsoft)
+        .cloned()
+        .ok_or_else(|| "La cuenta Microsoft seleccionada no existe en este equipo.".to_string())?;
+
+    if !ms_meta.owns_minecraft || ms_meta.needs_reauth {
+        return Err(
+            "La cuenta Microsoft debe tener una licencia verificada de Minecraft en este equipo."
+                .to_string(),
+        );
+    }
+    let vault_file = ms_meta.vault_file.as_deref().ok_or_else(|| {
+        "La cuenta Microsoft no tiene sesión verificada en la bóveda local.".to_string()
+    })?;
+    let ms_secret = crate::core::vault::load_account_secret(data_dir, vault_file).map_err(|_| {
+        "No se pudo comprobar la sesión local de Microsoft en la bóveda segura.".to_string()
+    })?;
+    if ms_secret.ms_refresh_token.trim().is_empty() {
+        return Err(
+            "La cuenta Microsoft requiere iniciar sesión una vez en este equipo para vincularla."
+                .to_string(),
+        );
+    }
+    drop(ms_secret);
+
+    let clean_uuid = format_uuid_with_dashes(&ms_meta.uuid);
+    let clean_username = ms_meta.username.trim().to_string();
+    let payload = build_microsoft_link_supabase_payload(&clean_uuid, &clean_username, true)?;
+
+    store.accounts[nebula_idx].linked_mc_uuid = Some(clean_uuid);
+    store.accounts[nebula_idx].linked_mc_username = Some(clean_username);
+    store.accounts[nebula_idx].linked_mc_verified = true;
+    store.accounts[nebula_idx].updated_at_epoch_ms = now_ms();
+    let updated_account = store.accounts[nebula_idx].clone();
+    save_accounts_store(data_dir, &store)?;
+
+    let (cloud_synced, notice) = patch_microsoft_link_metadata(
+        base_url,
+        publishable_key,
+        data_dir,
+        nebula_account_id,
+        &payload,
+    )
+    .await;
+
+    Ok(MicrosoftLinkResult {
+        account: updated_account,
+        cloud_synced,
+        notice,
+    })
+}
+
+pub async fn unlink_microsoft_from_nebula_account_with_config(
+    base_url: &str,
+    publishable_key: &str,
+    data_dir: &Path,
+    nebula_account_id: &str,
+) -> Result<MicrosoftLinkResult, String> {
+    let mut store = load_accounts_store(data_dir);
+    let nebula_idx = store
+        .accounts
+        .iter()
+        .position(|a| a.id == nebula_account_id && a.account_type == SavedAccountType::Nebula)
+        .ok_or_else(|| "La cuenta Nebula seleccionada no existe.".to_string())?;
+
+    let payload = build_microsoft_link_supabase_payload("", "", false)?;
+    store.accounts[nebula_idx].linked_mc_uuid = None;
+    store.accounts[nebula_idx].linked_mc_username = None;
+    store.accounts[nebula_idx].linked_mc_verified = false;
+    store.accounts[nebula_idx].updated_at_epoch_ms = now_ms();
+    let updated_account = store.accounts[nebula_idx].clone();
+    save_accounts_store(data_dir, &store)?;
+
+    let (cloud_synced, notice) = patch_microsoft_link_metadata(
+        base_url,
+        publishable_key,
+        data_dir,
+        nebula_account_id,
+        &payload,
+    )
+    .await;
+
+    Ok(MicrosoftLinkResult {
+        account: updated_account,
+        cloud_synced,
+        notice,
+    })
+}
+
+pub async fn link_microsoft_to_nebula_account(
+    data_dir: &Path,
+    nebula_account_id: &str,
+    ms_account_id: &str,
+) -> Result<MicrosoftLinkResult, String> {
+    link_microsoft_to_nebula_account_with_config(
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY,
+        data_dir,
+        nebula_account_id,
+        ms_account_id,
+    )
+    .await
+}
+
+pub async fn unlink_microsoft_from_nebula_account(
+    data_dir: &Path,
+    nebula_account_id: &str,
+) -> Result<MicrosoftLinkResult, String> {
+    unlink_microsoft_from_nebula_account_with_config(
+        SUPABASE_URL,
+        SUPABASE_PUBLISHABLE_KEY,
+        data_dir,
+        nebula_account_id,
+    )
+    .await
+}
+
+pub async fn resolve_nebula_launch_profile_with_offline(
     data_dir: &Path,
     account_id: &str,
+    force_offline: bool,
 ) -> Result<NebulaProfileRow, String> {
     let store = load_accounts_store(data_dir);
     let cached = store
@@ -760,28 +1027,35 @@ pub async fn resolve_nebula_launch_profile(
         .ok_or_else(|| "La cuenta Nebula seleccionada ya no existe.".to_string())?;
     let cached_model = load_nebula_skin_model(data_dir, account_id);
 
-    if let Ok((secret, _)) =
-        refresh_nebula_session_if_needed(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, data_dir, account_id)
-            .await
-    {
-        if let Ok(mut profile) = ensure_nebula_profile_with_config(
-            SUPABASE_URL,
-            SUPABASE_PUBLISHABLE_KEY,
-            &secret.access_token,
-            &secret.user_id,
-            &cached.username,
-        )
-        .await
+    if !force_offline {
+        if let Ok((secret, _)) =
+            refresh_nebula_session_if_needed(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, data_dir, account_id)
+                .await
         {
-            if profile.skin_model == "classic" && cached_model == "slim" {
-                profile.skin_model = cached_model;
-            } else {
-                let _ = save_nebula_skin_model(data_dir, account_id, &profile.skin_model);
+            if let Ok(mut profile) = ensure_nebula_profile_with_config(
+                SUPABASE_URL,
+                SUPABASE_PUBLISHABLE_KEY,
+                &secret.access_token,
+                &secret.user_id,
+                &cached.username,
+            )
+            .await
+            {
+                if profile.skin_model == "classic" && cached_model == "slim" {
+                    profile.skin_model = cached_model;
+                } else {
+                    let _ = save_nebula_skin_model(data_dir, account_id, &profile.skin_model);
+                }
+                if !profile.linked_mc_verified && profile.linked_mc_uuid.is_none() {
+                    profile.linked_mc_uuid = cached.linked_mc_uuid.clone();
+                    profile.linked_mc_username = cached.linked_mc_username.clone();
+                    profile.linked_mc_verified = cached.linked_mc_verified;
+                }
+                if let Some(vf) = cached.vault_file.as_deref() {
+                    let _ = save_nebula_account_meta(data_dir, &profile, vf);
+                }
+                return Ok(profile);
             }
-            if let Some(vf) = cached.vault_file.as_deref() {
-                let _ = save_nebula_account_meta(data_dir, &profile, vf);
-            }
-            return Ok(profile);
         }
     }
 
@@ -796,7 +1070,17 @@ pub async fn resolve_nebula_launch_profile(
         offline_uuid: cached.uuid,
         active_skin_url: cached.skin_url,
         skin_model: cached_model,
+        linked_mc_uuid: cached.linked_mc_uuid,
+        linked_mc_username: cached.linked_mc_username,
+        linked_mc_verified: cached.linked_mc_verified,
     })
+}
+
+pub async fn resolve_nebula_launch_profile(
+    data_dir: &Path,
+    account_id: &str,
+) -> Result<NebulaProfileRow, String> {
+    resolve_nebula_launch_profile_with_offline(data_dir, account_id, false).await
 }
 
 /// Public wrappers usando las constantes de proyecto (solo publishable key).
@@ -1197,6 +1481,9 @@ mod tests {
             offline_uuid: compute_stable_offline_uuid_dashed("FeTester"),
             active_skin_url: None,
             skin_model: "classic".to_string(),
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
         };
         let meta = save_nebula_account_meta(&dir, &profile, &vf).unwrap();
         let fe = get_nebula_frontend_session(&dir, &meta.id).await.unwrap();
@@ -1262,5 +1549,162 @@ mod tests {
         assert!(validate_otp_code("1234567").is_err());
         assert!(validate_otp_code("12ab56").is_err());
         assert!(validate_otp_code("").is_err());
+    }
+
+    #[test]
+    fn supabase_microsoft_link_payload_never_contains_tokens() {
+        let payload = build_microsoft_link_supabase_payload(
+            "0123456789abcdef0123456789abcdef",
+            "FondueMC",
+            true,
+        )
+        .unwrap();
+        let serialized = payload.to_string();
+        assert_eq!(
+            payload.get("linked_mc_uuid").and_then(|v| v.as_str()),
+            Some("01234567-89ab-cdef-0123-456789abcdef")
+        );
+        assert_eq!(
+            payload.get("linked_mc_username").and_then(|v| v.as_str()),
+            Some("FondueMC")
+        );
+        assert_eq!(
+            payload.get("linked_mc_verified").and_then(|v| v.as_bool()),
+            Some(true)
+        );
+        for forbidden in [
+            "access_token",
+            "refresh_token",
+            "ms_refresh_token",
+            "mc_access_token",
+            "xuid",
+            "secret",
+        ] {
+            assert!(
+                !serialized.contains(forbidden),
+                "Supabase payload must never include secret key: {forbidden}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    #[cfg_attr(target_os = "linux", ignore = "Requires an isolated desktop keyring")]
+    async fn microsoft_link_requires_local_vault_ownership_and_persists_safely() {
+        let dir = unique_tmp("ms_link");
+        let neb_secret = NebulaSessionSecret {
+            access_token: "NEB_TOK".to_string(),
+            refresh_token: "NEB_REF".to_string(),
+            expires_at_epoch_ms: 1,
+            user_id: "uid-link-1".to_string(),
+            email: "link@example.com".to_string(),
+        };
+        let neb_vf = save_nebula_secret(&dir, "uid-link-1", &neb_secret).unwrap();
+        let neb_profile = NebulaProfileRow {
+            id: Some("uid-link-1".to_string()),
+            user_id: "uid-link-1".to_string(),
+            username: "NebulaUser".to_string(),
+            offline_uuid: compute_stable_offline_uuid_dashed("NebulaUser"),
+            active_skin_url: None,
+            skin_model: "classic".to_string(),
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
+        };
+        let neb_meta = save_nebula_account_meta(&dir, &neb_profile, &neb_vf).unwrap();
+
+        // Caso 1: cuenta Microsoft marcada con owns_minecraft=true en JSON pero SIN bóveda local real -> rechaza
+        let mut store = load_accounts_store(&dir);
+        store.accounts.push(StoredAccountMeta {
+            id: "ms:fake".to_string(),
+            username: "FakeMS".to_string(),
+            uuid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string(),
+            account_type: SavedAccountType::Microsoft,
+            owns_minecraft: true,
+            needs_reauth: false,
+            skin_url: None,
+            vault_file: Some("missing.vault".to_string()),
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
+            updated_at_epoch_ms: 10,
+        });
+        save_accounts_store(&dir, &store).unwrap();
+        assert!(
+            link_microsoft_to_nebula_account_with_config(
+                "https://127.0.0.1:1",
+                SUPABASE_PUBLISHABLE_KEY,
+                &dir,
+                &neb_meta.id,
+                "ms:fake",
+            )
+            .await
+            .is_err()
+        );
+
+        // Caso 2: cuenta Microsoft real con secreto válido en bóveda local -> vincula localmente sin tokens
+        let ms_vf = crate::core::vault::save_account_secret(
+            &dir,
+            "ms:real",
+            &crate::core::vault::AccountSecretPayload {
+                ms_refresh_token: "SECRET_MS_REFRESH_TOKEN".to_string(),
+                mc_access_token: "SECRET_MC_ACCESS_TOKEN".to_string(),
+                mc_expires_at_epoch_ms: now_ms() + 60_000,
+                xuid: "SECRET_XUID".to_string(),
+            },
+        )
+        .unwrap();
+        store.accounts.push(StoredAccountMeta {
+            id: "ms:real".to_string(),
+            username: "RealOwner".to_string(),
+            uuid: "0123456789abcdef0123456789abcdef".to_string(),
+            account_type: SavedAccountType::Microsoft,
+            owns_minecraft: true,
+            needs_reauth: false,
+            skin_url: None,
+            vault_file: Some(ms_vf.clone()),
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
+            updated_at_epoch_ms: 20,
+        });
+        save_accounts_store(&dir, &store).unwrap();
+
+        let linked = link_microsoft_to_nebula_account_with_config(
+            "https://127.0.0.1:1",
+            SUPABASE_PUBLISHABLE_KEY,
+            &dir,
+            &neb_meta.id,
+            "ms:real",
+        )
+        .await
+        .expect("verified vault MS account should link");
+        assert_eq!(linked.account.linked_mc_username.as_deref(), Some("RealOwner"));
+        assert_eq!(
+            linked.account.linked_mc_uuid.as_deref(),
+            Some("01234567-89ab-cdef-0123-456789abcdef")
+        );
+        assert!(linked.account.linked_mc_verified);
+
+        let raw_accounts = fs::read_to_string(dir.join("accounts.json")).unwrap();
+        assert!(!raw_accounts.contains("SECRET_MS_REFRESH_TOKEN"));
+        assert!(!raw_accounts.contains("SECRET_MC_ACCESS_TOKEN"));
+        assert!(!raw_accounts.contains("SECRET_XUID"));
+
+        // Desvincular limpia metadatos sin tocar la cuenta MS ni su bóveda
+        let unlinked = unlink_microsoft_from_nebula_account_with_config(
+            "https://127.0.0.1:1",
+            SUPABASE_PUBLISHABLE_KEY,
+            &dir,
+            &neb_meta.id,
+        )
+        .await
+        .unwrap();
+        assert!(!unlinked.account.linked_mc_verified);
+        assert!(unlinked.account.linked_mc_uuid.is_none());
+        assert!(unlinked.account.linked_mc_username.is_none());
+
+        let _ = delete_account_secret(&dir, &ms_vf);
+        let _ = delete_account_secret(&dir, &neb_vf);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

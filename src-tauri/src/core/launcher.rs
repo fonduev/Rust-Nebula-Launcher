@@ -1,17 +1,19 @@
-use crate::core::auth::{resolve_microsoft_launch_session, MICROSOFT_CLIENT_ID};
+use crate::core::auth::{resolve_microsoft_launch_session_with_offline, MICROSOFT_CLIENT_ID};
 use crate::core::crash_analyzer::analyze_crash_in_instance;
 use crate::core::discord_rpc::DiscordRpcManager;
-use crate::core::downloader::{prepare_version_files, CANCELLED_DOWNLOAD_MSG};
+use crate::core::downloader::{prepare_version_files_with_mode, CANCELLED_DOWNLOAD_MSG};
 use crate::core::java::{check_java_compatibility, detect_installed_javas_with_data_dir};
-use crate::core::loaders::ensure_loader_profile_json;
+use crate::core::loaders::ensure_loader_profile_json_with_mode;
 use crate::core::manifest::{expand_argument_values, substitute_vars, validate_version_id};
 use crate::core::migration::load_launcher_config;
 use crate::core::servers::split_host_port;
 use crate::core::stats::record_game_session;
 use crate::core::supabase::{
-    ensure_skin_agent_jar, format_uuid_with_dashes, resolve_nebula_launch_profile,
+    ensure_skin_agent_jar, format_uuid_with_dashes, resolve_nebula_launch_profile_with_offline,
 };
-use crate::core::vault::{has_verified_minecraft_account, load_accounts_store};
+use crate::core::vault::{
+    has_verified_minecraft_account, has_verified_vault_minecraft_account, load_accounts_store,
+};
 use crate::core::{
     resolve_instance_launch_target, resolve_launcher_data_dir, resolve_sandbox_mc_dir,
 };
@@ -68,6 +70,7 @@ pub struct LaunchStartedResponse {
     pub java_path: String,
     pub downloaded_count: u64,
     pub cached_count: u64,
+    pub is_offline_session: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -508,27 +511,38 @@ pub async fn launch_game_flow(
     let data_dir = resolve_launcher_data_dir(&mc_dir);
     let launcher_cfg = load_launcher_config(&data_dir);
     let accounts_store = load_accounts_store(&data_dir);
-    let has_verified_mc = has_verified_minecraft_account(&accounts_store);
+    let has_verified_mc = has_verified_minecraft_account(&accounts_store)
+        && has_verified_vault_minecraft_account(&data_dir, &accounts_store);
+    let offline_mode_active =
+        launcher_cfg.offline_mode && crate::core::is_offline_allowed(has_verified_mc);
 
     let mut nebula_agent_profile: Option<(String, String, Option<String>, String)> = None;
 
-    let auth_params = match &req.account {
+    let (auth_params, is_offline_session) = match &req.account {
         LaunchAccount::Offline { username } => {
             let valid_name =
                 ensure_offline_account_allowed_with_ownership(username, has_verified_mc)?;
-            ResolvedAuthParams {
-                uuid_hex: compute_offline_uuid(&valid_name),
-                username: valid_name,
-                access_token: "0".to_string(),
-                xuid: "0".to_string(),
-                client_id: "0".to_string(),
-                user_type: "legacy".to_string(),
-            }
+            (
+                ResolvedAuthParams {
+                    uuid_hex: compute_offline_uuid(&valid_name),
+                    username: valid_name,
+                    access_token: "0".to_string(),
+                    xuid: "0".to_string(),
+                    client_id: "0".to_string(),
+                    user_type: "legacy".to_string(),
+                },
+                true,
+            )
         }
         LaunchAccount::Nebula { account_id } => {
             let valid_account_id =
                 ensure_nebula_launch_allowed_with_ownership(account_id, has_verified_mc)?;
-            let profile = resolve_nebula_launch_profile(&data_dir, &valid_account_id).await?;
+            let profile = resolve_nebula_launch_profile_with_offline(
+                &data_dir,
+                &valid_account_id,
+                offline_mode_active,
+            )
+            .await?;
             let uuid_hex: String = profile
                 .offline_uuid
                 .chars()
@@ -545,25 +559,39 @@ pub async fn launch_game_flow(
                 profile.active_skin_url.clone(),
                 profile.skin_model.clone(),
             ));
-            ResolvedAuthParams {
-                uuid_hex: stable_hex,
-                username: profile.username,
-                access_token: "0".to_string(),
-                xuid: "0".to_string(),
-                client_id: "0".to_string(),
-                user_type: "legacy".to_string(),
-            }
+            (
+                ResolvedAuthParams {
+                    uuid_hex: stable_hex,
+                    username: profile.username,
+                    access_token: "0".to_string(),
+                    xuid: "0".to_string(),
+                    client_id: "0".to_string(),
+                    user_type: "legacy".to_string(),
+                },
+                true,
+            )
         }
         LaunchAccount::Microsoft { account_id } => {
-            let session = resolve_microsoft_launch_session(&app, &data_dir, account_id).await?;
-            ResolvedAuthParams {
-                username: session.username,
-                uuid_hex: session.uuid,
-                access_token: session.mc_access_token,
-                xuid: session.xuid,
-                client_id: MICROSOFT_CLIENT_ID.to_string(),
-                user_type: "msa".to_string(),
-            }
+            let session = resolve_microsoft_launch_session_with_offline(
+                &app,
+                &data_dir,
+                account_id,
+                has_verified_mc,
+                offline_mode_active,
+            )
+            .await?;
+            let offline_flag = session.is_offline_session || offline_mode_active;
+            (
+                ResolvedAuthParams {
+                    username: session.username,
+                    uuid_hex: session.uuid,
+                    access_token: session.mc_access_token,
+                    xuid: session.xuid,
+                    client_id: MICROSOFT_CLIENT_ID.to_string(),
+                    user_type: "msa".to_string(),
+                },
+                offline_flag,
+            )
         }
     };
 
@@ -616,8 +644,14 @@ pub async fn launch_game_flow(
                     target.instance_folder, target.loader
                 )
             })?;
-            ensure_loader_profile_json(&mc_dir, &target.loader, &target.mc_version, loader_ver)
-                .await
+            ensure_loader_profile_json_with_mode(
+                &mc_dir,
+                &target.loader,
+                &target.mc_version,
+                loader_ver,
+                is_offline_session && launcher_cfg.offline_mode,
+            )
+            .await
                 .map_err(|err| {
                     emit_log(&app, &run_id, &target.mc_version, "stderr", &err);
                     emit_state(&app, &run_id, &target.mc_version, "error", None, &err);
@@ -635,12 +669,13 @@ pub async fn launch_game_flow(
     };
 
     download_cancel.store(false, Ordering::SeqCst);
-    let prepared = match prepare_version_files(
+    let prepared = match prepare_version_files_with_mode(
         &app,
         &mc_dir,
         &run_id,
         &effective_version_id,
         &download_cancel,
+        is_offline_session && launcher_cfg.offline_mode,
     )
     .await
     {
@@ -1204,6 +1239,7 @@ pub async fn launch_game_flow(
         java_path: java_console_path,
         downloaded_count: prepared.downloaded_count,
         cached_count: prepared.cached_count,
+        is_offline_session,
     })
 }
 
@@ -1477,5 +1513,21 @@ mod tests {
         let p_idx = legacy_args.iter().position(|a| a == "--port").unwrap();
         assert_eq!(legacy_args[s_idx + 1], "play.example.org");
         assert_eq!(legacy_args[p_idx + 1], "25566");
+    }
+
+    #[test]
+    fn offline_player_uuid_v3_matches_minecraft_standard() {
+        let steve_hex = compute_offline_uuid("Steve");
+        let steve_again = compute_offline_uuid("Steve");
+        assert_eq!(steve_hex, steve_again);
+        assert_eq!(steve_hex.len(), 32);
+        // Version nibble = 3, variant = RFC 4122 (8/9/a/b)
+        assert_eq!(&steve_hex[12..13], "3");
+        assert!(matches!(&steve_hex[16..17], "8" | "9" | "a" | "b"));
+        // Deterministic MD5("OfflinePlayer:Notch") v3
+        assert_eq!(
+            compute_offline_uuid("Notch"),
+            "b50ad385829d3141a2167e7d7539ba7f"
+        );
     }
 }

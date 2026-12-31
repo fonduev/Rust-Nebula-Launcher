@@ -322,6 +322,8 @@ pub fn run() {
             commands::nebula_resend_verification_cmd,
             commands::update_nebula_username_cmd,
             commands::get_nebula_realtime_session_cmd,
+            commands::link_microsoft_to_nebula_cmd,
+            commands::unlink_microsoft_from_nebula_cmd,
             commands::get_gpu_diagnostics_cmd,
             commands::set_launcher_high_perf_gpu_cmd,
             commands::detect_render_mod_conflicts_cmd,

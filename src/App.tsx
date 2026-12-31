@@ -93,7 +93,7 @@ const INITIAL_BOOTSTRAP: AppBootstrap = {
   recommendedRamMb: 4096,
   accounts: {
     activeAccountId: null,
-    offlineUnlocked: true,
+    offlineUnlocked: false,
     hasVerifiedMicrosoftOwnership: false,
     accounts: [],
   },
@@ -105,6 +105,7 @@ const INITIAL_BOOTSTRAP: AppBootstrap = {
     jvmArgsRaw: "",
     language: "es",
     multiInstance: true,
+    offlineMode: false,
     gpuCompatMode: false,
     discordRpc: true,
     closeAction: "ask",
@@ -578,6 +579,19 @@ export function App() {
   );
 
   const canLaunchNow = bootstrap !== INITIAL_BOOTSTRAP && bootstrap.accounts.offlineUnlocked;
+  const [lastLaunchOffline, setLastLaunchOffline] = useState(false);
+
+  const handleToggleOfflineMode = useCallback(
+    async (enabled: boolean) => {
+      try {
+        const saved = await updateLauncherConfig({ ...bootstrap.config, offlineMode: enabled });
+        setBootstrap((prev) => ({ ...prev, config: saved }));
+      } catch (err) {
+        notify({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      }
+    },
+    [bootstrap.config, notify]
+  );
 
   const handleLaunchGame = useCallback(
     async (
@@ -586,7 +600,10 @@ export function App() {
       connectServer?: string | null
     ) => {
     if (!canLaunchNow) {
-      notify({ ok: false, text: "Para jugar, verifica tu licencia de Minecraft con Microsoft en Ajustes." });
+      notify({
+        ok: false,
+        text: "Conecta una cuenta Microsoft con licencia de Minecraft en Ajustes para verificar este equipo.",
+      });
       return;
     }
     setLaunchError(null);
@@ -625,6 +642,7 @@ export function App() {
         tzOffsetMinutes: new Date().getTimezoneOffset(),
         connectServer: connectServer ?? null,
       });
+      setLastLaunchOffline(Boolean(res.isOfflineSession));
       setSelectedInstanceFolder(res.instanceFolder);
       await refreshBootstrap();
     } catch (err) {
@@ -1030,6 +1048,8 @@ export function App() {
               platform={bootstrap.platform}
               sessionStorageFallback={bootstrap.sessionStorageFallback}
               performanceMode={bootstrap.config.performanceMode}
+              offlineUnlocked={bootstrap.accounts.offlineUnlocked}
+              hasVerifiedMicrosoftOwnership={bootstrap.accounts.hasVerifiedMicrosoftOwnership}
               onEnterMicrosoft={(acc) => {
                 setActiveNebulaOverride(null);
                 setAccountGateMode("microsoft");
@@ -1181,6 +1201,8 @@ export function App() {
           javaDownloadProgress={javaDownloadProgress}
           javaDownloadError={javaDownloadError}
           versionPanoramas={versionPanoramas}
+          onToggleOfflineMode={handleToggleOfflineMode}
+          lastLaunchOffline={lastLaunchOffline}
         />
       ) : activeTab === "instances" ? (
         <InstancesView

@@ -406,11 +406,33 @@ pub async fn ensure_version_metadata(
     mc_dir: &Path,
     version_id: &str,
 ) -> Result<VersionMetadata, String> {
+    ensure_version_metadata_with_mode(client, mc_dir, version_id, false).await
+}
+
+pub async fn ensure_version_metadata_with_mode(
+    client: &reqwest::Client,
+    mc_dir: &Path,
+    version_id: &str,
+    offline_mode: bool,
+) -> Result<VersionMetadata, String> {
     validate_version_id(version_id)?;
     let local_path = mc_dir
         .join("versions")
         .join(version_id)
         .join(format!("{version_id}.json"));
+
+    if offline_mode {
+        if local_path.is_file() {
+            if let Ok(raw) = fs::read_to_string(&local_path).await {
+                if let Ok(meta) = serde_json::from_str::<VersionMetadata>(&raw) {
+                    return Ok(meta);
+                }
+            }
+        }
+        return Err(format!(
+            "Modo sin conexión activo: falta en caché la versión '{version_id}'. Conéctate una vez para prepararla."
+        ));
+    }
 
     let manifest_res = fetch_version_manifest_v2(mc_dir, false).await;
     let manifest_entry = manifest_res
@@ -476,6 +498,15 @@ pub async fn ensure_version_chain_merged(
     mc_dir: &Path,
     version_id: &str,
 ) -> Result<MergedVersionResult, String> {
+    ensure_version_chain_merged_with_mode(client, mc_dir, version_id, false).await
+}
+
+pub async fn ensure_version_chain_merged_with_mode(
+    client: &reqwest::Client,
+    mc_dir: &Path,
+    version_id: &str,
+    offline_mode: bool,
+) -> Result<MergedVersionResult, String> {
     let mut chain = Vec::new();
     let mut current_id = version_id.to_string();
     let mut visited = HashSet::new();
@@ -484,7 +515,8 @@ pub async fn ensure_version_chain_merged(
         if !visited.insert(current_id.clone()) {
             return Err(format!("Ciclo inheritsFrom detectado en '{current_id}'."));
         }
-        let meta = ensure_version_metadata(client, mc_dir, &current_id).await?;
+        let meta =
+            ensure_version_metadata_with_mode(client, mc_dir, &current_id, offline_mode).await?;
         let next = meta.inherits_from.clone();
         chain.push(meta);
         match next {

@@ -13,7 +13,9 @@ import {
   Square,
   Terminal,
   User,
+  WifiOff,
 } from "lucide-react";
+import { appT } from "../../i18n/app";
 import type { InstanceModalTab } from "../instances/WorldsOptionsModal";
 import type {
   AppBootstrap,
@@ -55,6 +57,8 @@ interface HomeViewProps {
   javaDownloadProgress?: JavaDownloadProgressEvent | null;
   javaDownloadError?: string | null;
   versionPanoramas?: Record<string, string>;
+  onToggleOfflineMode?: (enabled: boolean) => Promise<void>;
+  lastLaunchOffline?: boolean;
 }
 
 function isJavaCompatibleForMajor(requiredMajor: number, javas: JavaRuntime[]): boolean {
@@ -118,6 +122,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   javaDownloadProgress = null,
   javaDownloadError = null,
   versionPanoramas = {},
+  onToggleOfflineMode,
+  lastLaunchOffline = false,
 }) => {
   const [pose, setPose] = useState<SkinPose>("idle");
   const [quickOpen, setQuickOpen] = useState(false);
@@ -170,6 +176,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const targetFolder =
     effectiveSupported && activeInstance ? activeInstance.folderName : null;
   const canLaunchNow = bootstrap.accounts.offlineUnlocked;
+  const lang = bootstrap.config.language;
+  const offlineModeActive = Boolean(bootstrap.config.offlineMode && canLaunchNow);
+  const showOfflineBadge =
+    offlineModeActive || (canLaunchNow && !activeMicrosoftAccount) || lastLaunchOffline;
 
   const displayName = activeMicrosoftAccount
     ? activeMicrosoftAccount.username
@@ -196,10 +206,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="col-span-5 flex flex-col justify-center gap-5 pr-3">
           {activeInstance && activeInstance.isSupportedPhase1 ? (
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center rounded-[6px] border border-[#27272A] bg-[#18181B]/90 px-2 py-0.5 text-[11px] font-medium text-[#A1A1AA]">
                   {formatLoaderLabel(activeInstance.loader, activeInstance.loaderVersion)}
                 </span>
+                {showOfflineBadge && (
+                  <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#27272A] bg-[#18181B]/90 px-2 py-0.5 text-[11px] font-medium text-[#A1A1AA]">
+                    <WifiOff className="h-3 w-3 text-[#A1A1AA]" />
+                    <span>{appT(lang, "offline.badge")}</span>
+                  </span>
+                )}
               </div>
               <div className="font-display tabular-nums select-none text-6xl font-bold leading-[0.9] tracking-tight text-[#FAFAFA] xl:text-7xl">
                 {activeInstance.mcVersion}
@@ -228,6 +244,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </option>
                   ))}
                 </select>
+                {showOfflineBadge && (
+                  <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#27272A] bg-[#18181B]/90 px-2 py-0.5 text-[11px] font-medium text-[#A1A1AA]">
+                    <WifiOff className="h-3 w-3 text-[#A1A1AA]" />
+                    <span>{appT(lang, "offline.badge")}</span>
+                  </span>
+                )}
               </div>
               <div className="font-display tabular-nums select-none text-6xl font-bold leading-[0.9] tracking-tight text-[#FAFAFA] xl:text-7xl">
                 {selectedVanillaVersion}
@@ -272,7 +294,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     className="inline-flex min-w-0 cursor-pointer items-center gap-2.5 px-5 text-sm font-semibold transition-colors hover:bg-[#FAFAFA] disabled:cursor-not-allowed disabled:bg-[#18181B] disabled:text-[#71717A]"
                   >
                     <Play className="h-4 w-4 shrink-0 fill-current" />
-                    <span className="truncate">{canLaunchNow ? playButtonLabel : "Verificar licencia"}</span>
+                    <span className="truncate">
+                      {canLaunchNow ? playButtonLabel : appT(lang, "offline.connectMs")}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -312,6 +336,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       })}
                     </select>
                   </div>
+
+                  {canLaunchNow && onToggleOfflineMode && (
+                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-[7px] border border-[#1F1F23] bg-[#09090B] px-2.5 py-2">
+                      <span className="flex items-center gap-2 text-[11px] text-[#FAFAFA]">
+                        <WifiOff className="h-3.5 w-3.5 text-[#A1A1AA]" />
+                        <span>{appT(lang, "offline.modeLabel")}</span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={offlineModeActive}
+                        disabled={isPreparing || isRunning}
+                        onChange={(e) => void onToggleOfflineMode(e.target.checked)}
+                        className="h-3.5 w-3.5 cursor-pointer accent-[#FAFAFA]"
+                      />
+                    </label>
+                  )}
 
                   {!activeMicrosoftAccount && !activeNebulaAccount && (
                     <div className="space-y-1.5">
@@ -360,6 +400,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
               )}
             </div>
+
+            {!canLaunchNow && (
+              <p className="max-w-sm text-[11px] leading-relaxed text-[#71717A]">
+                {appT(lang, "offline.lockedNote")}
+              </p>
+            )}
 
             <div className="tabular-nums flex items-center gap-2 pl-0.5 text-xs text-[#71717A]">
               <span>{formatGb(ramMb)} RAM</span>

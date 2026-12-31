@@ -24,6 +24,12 @@ pub struct StoredAccountMeta {
     pub needs_reauth: bool,
     pub skin_url: Option<String>,
     pub vault_file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_mc_uuid: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_mc_username: Option<String>,
+    #[serde(default)]
+    pub linked_mc_verified: bool,
     pub updated_at_epoch_ms: u64,
 }
 
@@ -398,6 +404,27 @@ pub fn has_verified_minecraft_account(store: &AccountsStore) -> bool {
         .any(|acc| acc.account_type == SavedAccountType::Microsoft && acc.owns_minecraft)
 }
 
+/// Checks BOTH `accounts.json` metadata (`owns_minecraft: true`) AND that an actual
+/// readable Microsoft secret payload exists in this machine's local vault
+/// (Windows DPAPI or Linux Secret Service / `0700`/`0600` local fallback).
+pub fn has_verified_vault_minecraft_account(data_dir: &Path, store: &AccountsStore) -> bool {
+    store.accounts.iter().any(|acc| {
+        if acc.account_type != SavedAccountType::Microsoft || !acc.owns_minecraft {
+            return false;
+        }
+        let Some(vf) = acc.vault_file.as_deref() else {
+            return false;
+        };
+        match load_account_secret(data_dir, vf) {
+            Ok(secret) => {
+                !secret.ms_refresh_token.trim().is_empty()
+                    || !secret.mc_access_token.trim().is_empty()
+            }
+            Err(_) => false,
+        }
+    })
+}
+
 pub fn set_last_local_session(data_dir: &Path, username: &str) -> Result<AccountsStore, String> {
     let trimmed = username.trim();
     if trimmed.is_empty()
@@ -506,6 +533,9 @@ mod tests {
             needs_reauth: true,
             skin_url: None,
             vault_file: None,
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
             updated_at_epoch_ms: 1,
         });
         assert!(!has_verified_minecraft_account(&store));
@@ -519,26 +549,108 @@ mod tests {
             needs_reauth: false,
             skin_url: None,
             vault_file: Some("msa-1.dpapi".into()),
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
             updated_at_epoch_ms: 2,
         });
         assert!(has_verified_minecraft_account(&store));
     }
 
     #[test]
-    fn session_fallback_store_round_trips_and_detects_presence() {
+    fn verified_vault_ownership_requires_real_local_vault_secret() {
+        let dir = unique_tmp("vault_verified");
+        let mut store = AccountsStore::default();
+        // Forged metadata pointing to nonexistent vault file must NOT unlock offline mode
+        store.accounts.push(StoredAccountMeta {
+            id: "msa-fake".into(),
+            username: "Spoof".into(),
+            uuid: "00001111222233334444555566667777".into(),
+            account_type: SavedAccountType::Microsoft,
+            owns_minecraft: true,
+            needs_reauth: false,
+            skin_url: None,
+            vault_file: Some(format!("msa-fake{SESSION_EXT}")),
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
+            updated_at_epoch_ms: 1,
+        });
+        // Even a Nebula account claiming linked_mc_verified=true without local MS vault must stay blocked
+        store.accounts.push(StoredAccountMeta {
+            id: "neb-spoof".into(),
+            username: "NebUser".into(),
+            uuid: "aaaabbbbccccdddd".into(),
+            account_type: SavedAccountType::Nebula,
+            owns_minecraft: false,
+            needs_reauth: false,
+            skin_url: None,
+            vault_file: None,
+            linked_mc_uuid: Some("00001111-2222-3333-4444-555566667777".into()),
+            linked_mc_username: Some("Spoof".into()),
+            linked_mc_verified: true,
+            updated_at_epoch_ms: 2,
+        });
+        assert!(!has_verified_vault_minecraft_account(&dir, &store));
+
+        // Saving a real secret into local vault unlocks verified offline eligibility
+        #[cfg(windows)]
+        {
+            let vf = save_account_secret(
+                &dir,
+                "msa-real",
+                &AccountSecretPayload {
+                    ms_refresh_token: "ms-ref-token".into(),
+                    mc_access_token: "mc-acc-token".into(),
+                    mc_expires_at_epoch_ms: 999_999,
+                    xuid: "123".into(),
+                },
+            )
+            .unwrap();
+            store.accounts.push(StoredAccountMeta {
+                id: "msa-real".into(),
+                username: "RealPlayer".into(),
+                uuid: "11112222333344445555666677778888".into(),
+                account_type: SavedAccountType::Microsoft,
+                owns_minecraft: true,
+                needs_reauth: false,
+                skin_url: None,
+                vault_file: Some(vf),
+                linked_mc_uuid: None,
+                linked_mc_username: None,
+                linked_mc_verified: false,
+                updated_at_epoch_ms: 3,
+            });
+            assert!(has_verified_vault_minecraft_account(&dir, &store));
+        }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn session_fallback_store_round_trips_and_preserves_verified_payload() {
         let dir = unique_tmp("fallback_shared").join("nebula-launcher").join("sessions");
         assert!(!fallback::has_any_fallback_session(&dir));
-        fallback::write_fallback_file(&dir, "scope:msa-1.keyring", b"secret-payload").unwrap();
+        let payload = AccountSecretPayload {
+            ms_refresh_token: "ms-refresh-test".into(),
+            mc_access_token: "mc-access-test".into(),
+            mc_expires_at_epoch_ms: 123_456,
+            xuid: "x1".into(),
+        };
+        let bytes = serde_json::to_vec(&payload).unwrap();
+        fallback::write_fallback_file(&dir, "scope:msa-1.keyring", &bytes).unwrap();
         assert!(fallback::has_any_fallback_session(&dir));
 
         let path = fallback::fallback_file_path(&dir, "scope:msa-1.keyring").unwrap();
         assert!(path.is_file());
         assert_eq!(path.extension().and_then(|s| s.to_str()), Some("bin"));
         assert!(!path.to_string_lossy().contains("msa-1"));
-        assert_eq!(
-            fallback::read_fallback_file(&dir, "scope:msa-1.keyring").unwrap(),
-            Some(b"secret-payload".to_vec())
-        );
+        let loaded_bytes = fallback::read_fallback_file(&dir, "scope:msa-1.keyring")
+            .unwrap()
+            .unwrap();
+        let decoded: AccountSecretPayload = serde_json::from_slice(&loaded_bytes).unwrap();
+        assert_eq!(decoded.ms_refresh_token, "ms-refresh-test");
+        assert_eq!(decoded.mc_access_token, "mc-access-test");
 
         fallback::remove_fallback_file(&dir, "scope:msa-1.keyring");
         assert_eq!(

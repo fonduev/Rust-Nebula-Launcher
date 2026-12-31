@@ -1,9 +1,9 @@
 use crate::core::http::build_http_client;
 use crate::core::vault::{
     clear_active_session_state, delete_account_secret, has_verified_minecraft_account,
-    is_permanent_auth_http_error, load_account_secret, load_accounts_store, save_account_secret,
-    save_accounts_store, AccountSecretPayload, AccountsStore, LastSessionMode, SavedAccountType,
-    StoredAccountMeta,
+    has_verified_vault_minecraft_account, is_permanent_auth_http_error, load_account_secret,
+    load_accounts_store, save_account_secret, save_accounts_store, AccountSecretPayload,
+    AccountsStore, LastSessionMode, SavedAccountType, StoredAccountMeta,
 };
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
@@ -69,6 +69,7 @@ pub struct ValidatedSession {
     pub uuid: String,
     pub mc_access_token: String,
     pub xuid: String,
+    pub is_offline_session: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -256,7 +257,8 @@ fn open_in_system_browser(url: &str) -> Result<(), String> {
 
 pub fn build_accounts_snapshot(data_dir: &Path) -> AccountsSnapshot {
     let store = load_accounts_store(data_dir);
-    let verified = has_verified_minecraft_account(&store);
+    let verified = has_verified_minecraft_account(&store)
+        && has_verified_vault_minecraft_account(data_dir, &store);
     AccountsSnapshot {
         active_account_id: store.active_account_id.clone(),
         last_session_mode: store.last_session_mode.clone(),
@@ -618,13 +620,140 @@ async fn refresh_ms_tokens_classified(
         })
 }
 
-async fn refresh_ms_tokens(
-    client: &reqwest::Client,
-    refresh_token: &str,
-) -> Result<MsTokenResponse, String> {
-    refresh_ms_tokens_classified(client, refresh_token)
-        .await
-        .map_err(|e| e.message)
+fn build_offline_ms_session(meta: &StoredAccountMeta) -> ValidatedSession {
+    ValidatedSession {
+        account_id: meta.id.clone(),
+        username: meta.username.clone(),
+        uuid: meta.uuid.clone(),
+        mc_access_token: "0".to_string(),
+        xuid: "0".to_string(),
+        is_offline_session: true,
+    }
+}
+
+fn try_ms_refresh_offline_fallback(
+    meta: &StoredAccountMeta,
+    secret: &AccountSecretPayload,
+    err: MsRefreshError,
+    allow_offline_fallback: bool,
+) -> Result<ValidatedSession, String> {
+    if !allow_offline_fallback || err.permanent {
+        return Err(err.message);
+    }
+    if meta.account_type != SavedAccountType::Microsoft
+        || meta.needs_reauth
+        || !meta.owns_minecraft
+        || secret.ms_refresh_token.trim().is_empty()
+    {
+        return Err(err.message);
+    }
+    Ok(build_offline_ms_session(meta))
+}
+
+/// Obtiene un token válido de Minecraft para lanzar con cuenta Microsoft,
+/// renovando con el `refresh_token` protegido por DPAPI/llavero si ya expiró.
+/// En modo sin conexión (o fallback ante error transitorio si existe licencia
+/// verificada en la bóveda local), conserva usuario/UUID en caché sin revocar tokens.
+pub async fn resolve_microsoft_launch_session_with_offline(
+    app: &AppHandle,
+    data_dir: &Path,
+    account_id: &str,
+    allow_offline_fallback: bool,
+    force_offline: bool,
+) -> Result<ValidatedSession, String> {
+    let store = load_accounts_store(data_dir);
+    let meta = store
+        .accounts
+        .iter()
+        .find(|a| a.id == account_id)
+        .cloned()
+        .ok_or_else(|| format!("Cuenta '{account_id}' no encontrada."))?;
+
+    if meta.account_type != SavedAccountType::Microsoft || meta.needs_reauth {
+        return Err(format!(
+            "La cuenta '{}' requiere iniciar sesión con Microsoft PKCE antes de lanzar.",
+            meta.username
+        ));
+    }
+
+    if !meta.owns_minecraft {
+        return Err(format!(
+            "La cuenta '{}' no tiene una licencia verificada de Minecraft Java Edition.",
+            meta.username
+        ));
+    }
+
+    let vault_file = meta
+        .vault_file
+        .as_deref()
+        .ok_or_else(|| "Vuelve a iniciar sesión para continuar.".to_string())?;
+    let secret = load_account_secret(data_dir, vault_file)?;
+    if secret.ms_refresh_token.trim().is_empty() {
+        return Err("La sesión local de Microsoft está incompleta. Vuelve a iniciar sesión.".to_string());
+    }
+
+    if force_offline {
+        return Ok(build_offline_ms_session(&meta));
+    }
+
+    // Si el access_token de Minecraft sigue vigente (> 60s de margen), reutilizarlo
+    if secret.mc_expires_at_epoch_ms > now_ms() + 60_000 && !secret.mc_access_token.is_empty() {
+        return Ok(ValidatedSession {
+            account_id: meta.id,
+            username: meta.username,
+            uuid: meta.uuid,
+            mc_access_token: secret.mc_access_token,
+            xuid: secret.xuid,
+            is_offline_session: false,
+        });
+    }
+
+    emit_auth_progress(
+        app,
+        "refresh",
+        format!("Renovando sesión Microsoft de {}...", meta.username),
+    );
+    let client = build_http_client()?;
+    let renewed = match refresh_ms_tokens_classified(&client, &secret.ms_refresh_token).await {
+        Ok(tok) => tok,
+        Err(err) => {
+            return try_ms_refresh_offline_fallback(&meta, &secret, err, allow_offline_fallback);
+        }
+    };
+    let new_refresh = renewed.refresh_token.unwrap_or(secret.ms_refresh_token);
+    complete_minecraft_chain_and_save(app, &client, data_dir, &renewed.access_token, &new_refresh)
+        .await?;
+
+    let refreshed_store = load_accounts_store(data_dir);
+    let updated_meta = refreshed_store
+        .accounts
+        .iter()
+        .find(|a| a.id == account_id)
+        .ok_or_else(|| "No se pudo leer cuenta actualizada tras refresh.".to_string())?;
+    let updated_secret = load_account_secret(
+        data_dir,
+        updated_meta
+            .vault_file
+            .as_deref()
+            .ok_or_else(|| "No se pudo renovar la sesión.".to_string())?,
+    )?;
+
+    Ok(ValidatedSession {
+        account_id: updated_meta.id.clone(),
+        username: updated_meta.username.clone(),
+        uuid: updated_meta.uuid.clone(),
+        mc_access_token: updated_secret.mc_access_token,
+        xuid: updated_secret.xuid,
+        is_offline_session: false,
+    })
+}
+
+pub async fn resolve_microsoft_launch_session(
+    app: &AppHandle,
+    data_dir: &Path,
+    account_id: &str,
+) -> Result<ValidatedSession, String> {
+    resolve_microsoft_launch_session_with_offline(app, data_dir, account_id, false, false).await
 }
 
 fn sanitize_auth_error_body(raw: &str) -> String {
@@ -1123,6 +1252,9 @@ async fn complete_minecraft_chain_and_save(
         needs_reauth: false,
         skin_url,
         vault_file: Some(vault_file),
+        linked_mc_uuid: None,
+        linked_mc_username: None,
+        linked_mc_verified: false,
         updated_at_epoch_ms: now_ms(),
     });
     store.active_account_id = Some(account_id);
@@ -1137,78 +1269,6 @@ async fn complete_minecraft_chain_and_save(
     Ok(build_accounts_snapshot(data_dir))
 }
 
-/// Obtiene un token válido de Minecraft para lanzar con cuenta Microsoft,
-/// renovando con el `refresh_token` protegido por DPAPI si ya expiró.
-pub async fn resolve_microsoft_launch_session(
-    app: &AppHandle,
-    data_dir: &Path,
-    account_id: &str,
-) -> Result<ValidatedSession, String> {
-    let store = load_accounts_store(data_dir);
-    let meta = store
-        .accounts
-        .iter()
-        .find(|a| a.id == account_id)
-        .cloned()
-        .ok_or_else(|| format!("Cuenta '{account_id}' no encontrada."))?;
-
-    if meta.account_type != SavedAccountType::Microsoft || meta.needs_reauth {
-        return Err(format!(
-            "La cuenta '{}' requiere iniciar sesión con Microsoft PKCE antes de lanzar.",
-            meta.username
-        ));
-    }
-
-    let vault_file = meta
-        .vault_file
-        .as_deref()
-        .ok_or_else(|| "Vuelve a iniciar sesión para continuar.".to_string())?;
-    let secret = load_account_secret(data_dir, vault_file)?;
-
-    // Si el access_token de Minecraft sigue vigente (> 60s de margen), reutilizarlo
-    if secret.mc_expires_at_epoch_ms > now_ms() + 60_000 && !secret.mc_access_token.is_empty() {
-        return Ok(ValidatedSession {
-            account_id: meta.id,
-            username: meta.username,
-            uuid: meta.uuid,
-            mc_access_token: secret.mc_access_token,
-            xuid: secret.xuid,
-        });
-    }
-
-    emit_auth_progress(
-        app,
-        "refresh",
-        format!("Renovando sesión Microsoft de {}...", meta.username),
-    );
-    let client = build_http_client()?;
-    let renewed = refresh_ms_tokens(&client, &secret.ms_refresh_token).await?;
-    let new_refresh = renewed.refresh_token.unwrap_or(secret.ms_refresh_token);
-    complete_minecraft_chain_and_save(app, &client, data_dir, &renewed.access_token, &new_refresh)
-        .await?;
-
-    let refreshed_store = load_accounts_store(data_dir);
-    let updated_meta = refreshed_store
-        .accounts
-        .iter()
-        .find(|a| a.id == account_id)
-        .ok_or_else(|| "No se pudo leer cuenta actualizada tras refresh.".to_string())?;
-    let updated_secret = load_account_secret(
-        data_dir,
-        updated_meta
-            .vault_file
-            .as_deref()
-            .ok_or_else(|| "No se pudo renovar la sesión.".to_string())?,
-    )?;
-
-    Ok(ValidatedSession {
-        account_id: updated_meta.id.clone(),
-        username: updated_meta.username.clone(),
-        uuid: updated_meta.uuid.clone(),
-        mc_access_token: updated_secret.mc_access_token,
-        xuid: updated_secret.xuid,
-    })
-}
 
 pub fn set_active_account(data_dir: &Path, account_id: Option<String>) -> Result<AccountsSnapshot, String> {
     let mut store = load_accounts_store(data_dir);
@@ -1625,6 +1685,9 @@ mod tests {
             needs_reauth: false,
             skin_url: None,
             vault_file: Some("nebula-u1.dpapi".into()),
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
             updated_at_epoch_ms: 1,
         });
         store.active_account_id = Some("nebula-u1".into());
@@ -1655,6 +1718,9 @@ mod tests {
             needs_reauth: false,
             skin_url: None,
             vault_file: None,
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
             updated_at_epoch_ms: 1,
         });
         save_accounts_store(&dir, &store).unwrap();
@@ -1727,6 +1793,93 @@ mod tests {
             let n6 = s6.read(&mut resp6).await.unwrap();
             assert!(String::from_utf8_lossy(&resp6[..n6]).starts_with("HTTP/1.1 200 OK"));
             assert_eq!(server_v6.await.unwrap().unwrap(), "CODE_IPV6");
+        }
+    }
+
+    #[test]
+    fn ms_offline_fallback_keeps_cached_identity_on_transient_error_and_fails_closed_on_permanent() {
+        let secret = AccountSecretPayload {
+            ms_refresh_token: "ms-ref-keep".into(),
+            mc_access_token: "expired-mc".into(),
+            mc_expires_at_epoch_ms: 1,
+            xuid: "25354".into(),
+        };
+
+        let mut meta = StoredAccountMeta {
+            id: "ms:u1".into(),
+            username: "VerifiedPlayer".into(),
+            uuid: "0123456789abcdef0123456789abcdef".into(),
+            account_type: SavedAccountType::Microsoft,
+            owns_minecraft: true,
+            needs_reauth: false,
+            skin_url: None,
+            vault_file: Some("ms_u1.dpapi".into()),
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
+            updated_at_epoch_ms: 10,
+        };
+
+        // 1. Error transitorio con licencia verificada -> conserva usuario/UUID, token "0"
+        let offline_session = try_ms_refresh_offline_fallback(
+            &meta,
+            &secret,
+            MsRefreshError {
+                permanent: false,
+                message: "Sin conexión".into(),
+            },
+            true,
+        )
+        .expect("transient error should fall back cleanly in offline mode");
+        assert_eq!(offline_session.username, "VerifiedPlayer");
+        assert_eq!(offline_session.uuid, "0123456789abcdef0123456789abcdef");
+        assert_eq!(offline_session.mc_access_token, "0");
+        assert_eq!(offline_session.xuid, "0");
+        assert!(offline_session.is_offline_session);
+
+        // 2. Error permanente (token revocado) -> falla cerrado incluso con fallback habilitado
+        let perm_err = try_ms_refresh_offline_fallback(
+            &meta,
+            &secret,
+            MsRefreshError {
+                permanent: true,
+                message: "Tu sesión caducó".into(),
+            },
+            true,
+        )
+        .expect_err("permanent auth error must fail closed");
+        assert!(perm_err.contains("caducó"));
+
+        // 3. Sin posesión verificada -> falla cerrado
+        meta.owns_minecraft = false;
+        assert!(try_ms_refresh_offline_fallback(
+            &meta,
+            &secret,
+            MsRefreshError {
+                permanent: false,
+                message: "Sin conexión".into(),
+            },
+            true,
+        )
+        .is_err());
+
+        // 4. Bóveda local real: tokens no se revocan al usar fallback
+        #[cfg(windows)]
+        {
+            let dir = std::env::temp_dir().join(format!("nebula-ms-off-{}", uuid::Uuid::new_v4()));
+            let vf = save_account_secret(&dir, "ms:u1", &secret).unwrap();
+            meta.owns_minecraft = true;
+            meta.vault_file = Some(vf.clone());
+            let mut store = AccountsStore::default();
+            store.accounts.push(meta.clone());
+            save_accounts_store(&dir, &store).unwrap();
+            assert!(has_verified_vault_minecraft_account(&dir, &store));
+            assert_eq!(
+                load_account_secret(&dir, &vf).unwrap().ms_refresh_token,
+                "ms-ref-keep"
+            );
+            let _ = delete_account_secret(&dir, &vf);
+            let _ = std::fs::remove_dir_all(&dir);
         }
     }
 }

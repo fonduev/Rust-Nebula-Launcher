@@ -819,6 +819,16 @@ pub async fn ensure_loader_profile_json(
     mc_version: &str,
     loader_version: &str,
 ) -> Result<String, String> {
+    ensure_loader_profile_json_with_mode(mc_dir, loader, mc_version, loader_version, false).await
+}
+
+pub async fn ensure_loader_profile_json_with_mode(
+    mc_dir: &Path,
+    loader: &str,
+    mc_version: &str,
+    loader_version: &str,
+    offline_mode: bool,
+) -> Result<String, String> {
     validate_version_id(mc_version)?;
     validate_version_id(loader_version)?;
 
@@ -854,6 +864,12 @@ pub async fn ensure_loader_profile_json(
                 }
             }
 
+            if offline_mode {
+                return Err(format!(
+                    "Modo sin conexión activo: falta el perfil local de {loader_lower} {mc_version} ({loader_version}). Conéctate una vez para prepararlo."
+                ));
+            }
+
             let client = build_http_client()?;
             let resp = client
                 .get(&url)
@@ -886,9 +902,33 @@ pub async fn ensure_loader_profile_json(
             Ok(profile_id)
         }
         "forge" | "neoforge" => {
+            if offline_mode {
+                if let Some(existing) =
+                    find_installed_loader_profile(mc_dir, &loader_lower, mc_version, loader_version)
+                        .await
+                {
+                    return Ok(existing);
+                }
+                return Err(format!(
+                    "Modo sin conexión activo: falta el perfil local de {loader_lower} {mc_version} ({loader_version}). Conéctate una vez para prepararlo."
+                ));
+            }
             ensure_forge_or_neoforge_profile(mc_dir, &loader_lower, mc_version, loader_version).await
         }
-        "optifine" => ensure_optifine_profile(mc_dir, mc_version, loader_version).await,
+        "optifine" => {
+            if offline_mode {
+                if let Some(existing) =
+                    find_installed_loader_profile(mc_dir, "optifine", mc_version, loader_version)
+                        .await
+                {
+                    return Ok(existing);
+                }
+                return Err(format!(
+                    "Modo sin conexión activo: falta el perfil local de optifine {mc_version} ({loader_version}). Conéctate una vez para prepararlo."
+                ));
+            }
+            ensure_optifine_profile(mc_dir, mc_version, loader_version).await
+        }
         other => Err(format!("Loader '{other}' no soportado.")),
     }
 }

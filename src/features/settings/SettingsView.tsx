@@ -13,14 +13,18 @@ import {
   Gamepad2,
   History,
   KeyRound,
+  Link2,
   MessageSquare,
   RefreshCw,
   Save,
   ShieldCheck,
   Sparkles,
   Trash2,
+  Unlink,
+  WifiOff,
   XCircle,
 } from "lucide-react";
+import { appT } from "../../i18n/app";
 import { LegalModal, type LegalTab } from "../../components/legal/LegalModal";
 import {
   isLaunchIntroEnabled,
@@ -41,6 +45,7 @@ import {
   exportDiagnosticsZip,
   exportProfileJson,
   getGpuDiagnostics,
+  linkMicrosoftToNebula,
   openDirectory,
   openExternalUrl,
   pickDirectory,
@@ -53,6 +58,7 @@ import {
   setInstanceJavaPath,
   setLauncherHighPerfGpu,
   startMicrosoftLogin,
+  unlinkMicrosoftFromNebula,
   updateLauncherConfig,
   updateNebulaUsername,
   type AppBootstrap,
@@ -218,6 +224,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [nebulaProfileMsg, setNebulaProfileMsg] = useState<{ ok: boolean; text: string } | null>(
     null
   );
+  const verifiedMsAccounts = bootstrap.accounts.accounts.filter(
+    (a) => a.accountType === "microsoft" && a.ownsMinecraft && !a.needsReauth
+  );
+  const [selectedLinkMsId, setSelectedLinkMsId] = useState<string>(
+    verifiedMsAccounts[0]?.id ?? ""
+  );
+  const [linkingMsBusy, setLinkingMsBusy] = useState(false);
+  const [linkMsMsg, setLinkMsMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [offlineModeBusy, setOfflineModeBusy] = useState(false);
+  const [offlineModeMsg, setOfflineModeMsg] = useState<string | null>(null);
   const [gpuDiag, setGpuDiag] = useState<GpuDiagnosticsSnapshot | null>(null);
   const [gpuBusy, setGpuBusy] = useState(false);
   const [gpuMsg, setGpuMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -433,7 +449,75 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   useEffect(() => {
     setNebulaUsernameDraft(nebulaAccount?.username ?? "");
     setNebulaProfileMsg(null);
+    setLinkMsMsg(null);
   }, [nebulaAccount?.id, nebulaAccount?.username]);
+
+  useEffect(() => {
+    if (
+      verifiedMsAccounts.length > 0 &&
+      !verifiedMsAccounts.some((a) => a.id === selectedLinkMsId)
+    ) {
+      setSelectedLinkMsId(verifiedMsAccounts[0].id);
+    }
+  }, [verifiedMsAccounts, selectedLinkMsId]);
+
+  const handleToggleOfflineSetting = async (enabled: boolean) => {
+    if (!bootstrap.accounts.offlineUnlocked) return;
+    setOfflineModeBusy(true);
+    setOfflineModeMsg(null);
+    try {
+      const nextCfg: LauncherConfig = { ...configDraft, offlineMode: enabled };
+      const saved = await updateLauncherConfig(nextCfg);
+      setConfigDraft(saved);
+      await onRefreshBootstrap();
+    } catch (err) {
+      setOfflineModeMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setOfflineModeBusy(false);
+    }
+  };
+
+  const handleLinkMicrosoft = async () => {
+    if (!nebulaAccount || !selectedLinkMsId) return;
+    setLinkingMsBusy(true);
+    setLinkMsMsg(null);
+    try {
+      const res = await linkMicrosoftToNebula(nebulaAccount.id, selectedLinkMsId);
+      await onRefreshBootstrap();
+      setLinkMsMsg({
+        ok: true,
+        text:
+          res.notice ||
+          (isEn
+            ? `Linked with ${res.account.linkedMcUsername ?? "Microsoft"}.`
+            : `Vinculada con ${res.account.linkedMcUsername ?? "Microsoft"}.`),
+      });
+    } catch (err) {
+      setLinkMsMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setLinkingMsBusy(false);
+    }
+  };
+
+  const handleUnlinkMicrosoft = async () => {
+    if (!nebulaAccount) return;
+    setLinkingMsBusy(true);
+    setLinkMsMsg(null);
+    try {
+      const res = await unlinkMicrosoftFromNebula(nebulaAccount.id);
+      await onRefreshBootstrap();
+      setLinkMsMsg({
+        ok: true,
+        text:
+          res.notice ||
+          (isEn ? "Microsoft link removed." : "Vinculación con Microsoft eliminada."),
+      });
+    } catch (err) {
+      setLinkMsMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setLinkingMsBusy(false);
+    }
+  };
 
   const handleSaveNebulaUsername = async () => {
     if (!nebulaAccount) return;
@@ -788,6 +872,64 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </div>
 
+          {/* Modo sin conexión legítimo (requiere licencia verificada en bóveda local) */}
+          <div className="mt-1 space-y-2.5 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-sm font-medium text-[#FAFAFA]">
+                  <WifiOff className="h-4 w-4 text-[#A1A1AA]" />
+                  <span>{appT(isEn ? "en" : "es", "offline.modeLabel")}</span>
+                  <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#27272A] bg-[#18181B] px-1.5 py-0.5 text-[10px] font-medium text-[#A1A1AA]">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        bootstrap.accounts.offlineUnlocked ? "bg-[#22C55E]" : "bg-[#71717A]"
+                      }`}
+                    />
+                    <span>
+                      {bootstrap.accounts.offlineUnlocked
+                        ? appT(isEn ? "en" : "es", "offline.gateUnlocked")
+                        : appT(isEn ? "en" : "es", "offline.gateLocked")}
+                    </span>
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-[#71717A]">
+                  {appT(isEn ? "en" : "es", "offline.modeDesc")}
+                </p>
+              </div>
+              {bootstrap.accounts.offlineUnlocked ? (
+                <label className="flex cursor-pointer items-center gap-2 rounded-[7px] border border-[#27272A] bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-[#FAFAFA]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(configDraft.offlineMode)}
+                    disabled={offlineModeBusy}
+                    onChange={(e) => void handleToggleOfflineSetting(e.target.checked)}
+                    className="h-3.5 w-3.5 cursor-pointer accent-[#FAFAFA]"
+                  />
+                  <span>{Boolean(configDraft.offlineMode) ? (isEn ? "Enabled" : "Activo") : (isEn ? "Disabled" : "Inactivo")}</span>
+                </label>
+              ) : (
+                <button
+                  type="button"
+                  disabled={loggingIn}
+                  onClick={() => void handleMicrosoftLogin()}
+                  className="obs-btn-primary cursor-pointer px-3.5 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+                >
+                  {appT(isEn ? "en" : "es", "offline.connectMs")}
+                </button>
+              )}
+            </div>
+            <p className="text-[11px] text-[#71717A]">
+              {bootstrap.accounts.offlineUnlocked
+                ? appT(isEn ? "en" : "es", "offline.unlockedNote")
+                : appT(isEn ? "en" : "es", "offline.lockedNote")}
+            </p>
+            {offlineModeMsg && (
+              <div className="rounded-[7px] border border-[#FAFAFA]/40 bg-[#18181B] px-3 py-1.5 text-[11px] text-[#FAFAFA]">
+                {offlineModeMsg}
+              </div>
+            )}
+          </div>
+
           {/* Perfil Nebula activo */}
           <div className="mt-1 space-y-2.5 rounded-[10px] border border-[#1F1F23] bg-[#09090B] p-4 text-xs">
             <div className="text-sm font-medium text-[#FAFAFA]">
@@ -829,6 +971,98 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     {nebulaProfileMsg.text}
                   </div>
                 )}
+
+                {/* Vinculación con Microsoft (solo UUID/nombre, jamás tokens MS) */}
+                <div className="space-y-2 rounded-[8px] border border-[#1F1F23] bg-[#111113] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-[#FAFAFA]">
+                      <Link2 className="h-3.5 w-3.5 text-[#A1A1AA]" />
+                      <span>{appT(isEn ? "en" : "es", "msLink.title")}</span>
+                    </div>
+                    {nebulaAccount.linkedMcVerified && (
+                      <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[10px] font-medium text-[#FAFAFA]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
+                        <span>{appT(isEn ? "en" : "es", "msLink.linkedBadge")}</span>
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[#71717A]">
+                    {appT(isEn ? "en" : "es", "msLink.desc")}
+                  </p>
+                  {nebulaAccount.linkedMcVerified && nebulaAccount.linkedMcUsername ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[7px] border border-[#27272A] bg-[#09090B] px-3 py-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-[#FAFAFA]">
+                          {nebulaAccount.linkedMcUsername}
+                        </div>
+                        {nebulaAccount.linkedMcUuid && (
+                          <div className="tabular-nums truncate font-mono text-[10px] text-[#71717A]">
+                            {nebulaAccount.linkedMcUuid}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={linkingMsBusy}
+                        onClick={() => void handleUnlinkMicrosoft()}
+                        className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
+                      >
+                        <Unlink className="h-3 w-3" />
+                        <span>{appT(isEn ? "en" : "es", "msLink.unlinkBtn")}</span>
+                      </button>
+                    </div>
+                  ) : verifiedMsAccounts.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {verifiedMsAccounts.length > 1 && (
+                        <select
+                          value={selectedLinkMsId}
+                          onChange={(e) => setSelectedLinkMsId(e.target.value)}
+                          aria-label={appT(isEn ? "en" : "es", "msLink.selectMs")}
+                          className="rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5 text-xs text-[#FAFAFA] focus:border-[#FAFAFA]/40 focus:outline-none"
+                        >
+                          {verifiedMsAccounts.map((ms) => (
+                            <option key={ms.id} value={ms.id} className="bg-[#111113] text-[#FAFAFA]">
+                              {ms.username}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <button
+                        type="button"
+                        disabled={linkingMsBusy || !selectedLinkMsId}
+                        onClick={() => void handleLinkMicrosoft()}
+                        className="obs-btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
+                      >
+                        <Link2 className="h-3.5 w-3.5" />
+                        <span>
+                          {appT(isEn ? "en" : "es", "msLink.linkBtn", {
+                            name:
+                              verifiedMsAccounts.find((m) => m.id === selectedLinkMsId)
+                                ?.username ?? "Microsoft",
+                          })}
+                        </span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-[#71717A]">
+                      {appT(isEn ? "en" : "es", "msLink.needMs")}
+                    </div>
+                  )}
+                  <p className="text-[10px] text-[#71717A]">
+                    {appT(isEn ? "en" : "es", "msLink.localOnlyNote")}
+                  </p>
+                  {linkMsMsg && (
+                    <div
+                      className={`rounded-[7px] border px-2.5 py-1.5 text-[11px] ${
+                        linkMsMsg.ok
+                          ? "border-[#27272A] bg-[#18181B] text-[#FAFAFA]"
+                          : "border-[#FAFAFA]/40 bg-[#18181B] text-[#FAFAFA]"
+                      }`}
+                    >
+                      {linkMsMsg.text}
+                    </div>
+                  )}
+                </div>
               </div>
             ) : (
               <p className="text-[11px] text-[#71717A]">

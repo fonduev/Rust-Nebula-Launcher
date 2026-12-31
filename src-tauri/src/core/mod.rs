@@ -611,7 +611,8 @@ pub fn build_bootstrap(discord_rpc: DiscordRpcStatus) -> AppBootstrap {
     let system_ram_total_mb = read_total_ram_mb();
     let recommended_ram_mb = compute_recommended_ram_mb(system_ram_total_mb);
     let accounts_store = load_accounts_store(&data_dir);
-    let verified_ownership = has_verified_minecraft_account(&accounts_store);
+    let verified_ownership = has_verified_minecraft_account(&accounts_store)
+        && crate::core::vault::has_verified_vault_minecraft_account(&data_dir, &accounts_store);
     let accounts = build_accounts_snapshot(&data_dir);
     let config = load_launcher_config(&data_dir);
     let electron_migration = inspect_electron_migration(&data_dir, None);

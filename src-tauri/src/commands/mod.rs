@@ -2,6 +2,9 @@ use crate::core::auth::{
     build_accounts_snapshot, remove_account, set_active_account, start_microsoft_pkce_login,
     AccountsSnapshot, AuthFlowState,
 };
+use crate::core::vault::{
+    has_verified_minecraft_account, has_verified_vault_minecraft_account, load_accounts_store,
+};
 use crate::core::cleaner::{
     clean_sandbox_targets, preview_sandbox_cleanup, CleanerPreview, CleanerResult,
 };
@@ -58,9 +61,10 @@ use crate::core::stats::{
     InstanceDiskUsage, StatsDashboard, SystemHardwareInfo,
 };
 use crate::core::supabase::{
-    get_nebula_frontend_session, login_nebula_account, request_nebula_password_reset,
-    resend_nebula_verification, signup_nebula_account, update_nebula_username, upload_nebula_skin,
-    NebulaAuthResponse, NebulaFrontendSession,
+    get_nebula_frontend_session, link_microsoft_to_nebula_account, login_nebula_account,
+    request_nebula_password_reset, resend_nebula_verification, signup_nebula_account,
+    unlink_microsoft_from_nebula_account, update_nebula_username, upload_nebula_skin,
+    MicrosoftLinkResult, NebulaAuthResponse, NebulaFrontendSession,
 };
 use crate::core::updater::{check_for_updates, UpdateCheckResult};
 use crate::core::worlds::{
@@ -281,6 +285,14 @@ pub async fn update_launcher_config(
     let mc_dir = resolve_sandbox_mc_dir();
     let data_dir = resolve_launcher_data_dir(&mc_dir);
     let to_save = config.clone();
+    if to_save.offline_mode {
+        let store = load_accounts_store(&data_dir);
+        let verified = has_verified_minecraft_account(&store)
+            && has_verified_vault_minecraft_account(&data_dir, &store);
+        if !core::is_offline_allowed(verified) {
+            return Err("Conecta una cuenta Microsoft con Minecraft una vez en este equipo para usar el modo sin conexión.".to_string());
+        }
+    }
     tokio::task::spawn_blocking(move || save_launcher_config(&data_dir, &to_save))
         .await
         .map_err(|e| format!("Error guardando configuración: {e}"))??;
@@ -1196,6 +1208,25 @@ pub async fn get_nebula_realtime_session_cmd(
     let mc_dir = resolve_sandbox_mc_dir();
     let data_dir = resolve_launcher_data_dir(&mc_dir);
     get_nebula_frontend_session(&data_dir, &account_id).await
+}
+
+#[tauri::command]
+pub async fn link_microsoft_to_nebula_cmd(
+    nebula_account_id: String,
+    ms_account_id: String,
+) -> Result<MicrosoftLinkResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    link_microsoft_to_nebula_account(&data_dir, &nebula_account_id, &ms_account_id).await
+}
+
+#[tauri::command]
+pub async fn unlink_microsoft_from_nebula_cmd(
+    nebula_account_id: String,
+) -> Result<MicrosoftLinkResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    let data_dir = resolve_launcher_data_dir(&mc_dir);
+    unlink_microsoft_from_nebula_account(&data_dir, &nebula_account_id).await
 }
 
 #[tauri::command]

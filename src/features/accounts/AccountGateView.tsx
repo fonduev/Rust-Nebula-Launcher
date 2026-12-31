@@ -39,6 +39,8 @@ interface AccountGateViewProps {
   platform?: string;
   sessionStorageFallback?: boolean;
   performanceMode?: boolean;
+  offlineUnlocked?: boolean;
+  hasVerifiedMicrosoftOwnership?: boolean;
   onEnterMicrosoft: (account?: StoredAccountMeta | null) => void;
   onEnterOffline: (username: string) => void;
   onEnterNebula: (account: StoredAccountMeta) => void;
@@ -52,6 +54,8 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
   authProgress = null,
   platform = "",
   sessionStorageFallback = false,
+  offlineUnlocked = false,
+  hasVerifiedMicrosoftOwnership = false,
   onEnterMicrosoft,
   onEnterOffline,
   onEnterNebula,
@@ -312,14 +316,24 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
               </p>
 
               {savedNebulaAccount && (
-                <button
-                  type="button"
-                  onClick={() => onEnterNebula(savedNebulaAccount)}
-                  className="obs-btn-secondary mt-3 flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-xs font-medium"
-                >
-                  <span className="truncate">Continuar como {savedNebulaAccount.username}</span>
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FAFAFA]" />
-                </button>
+                <div className="mt-3 space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onEnterNebula(savedNebulaAccount)}
+                    className="obs-btn-secondary flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-xs font-medium"
+                  >
+                    <span className="truncate">Continuar como {savedNebulaAccount.username}</span>
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FAFAFA]" />
+                  </button>
+                  {savedNebulaAccount.linkedMcVerified && savedNebulaAccount.linkedMcUsername && (
+                    <div className="flex items-center gap-1.5 px-1 text-[11px] text-[#A1A1AA]">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#22C55E]" />
+                      <span className="truncate">
+                        Vinculada con {savedNebulaAccount.linkedMcUsername}
+                      </span>
+                    </div>
+                  )}
+                </div>
               )}
 
               <div className="mt-3 grid grid-cols-2 gap-0.5 rounded-[7px] border border-[#27272A] bg-[#09090B] p-0.5 text-xs">
@@ -567,21 +581,32 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
               </form>
             </section>
 
-            {/* 3. Modo local */}
+            {/* 3. Modo local / Sin conexión */}
             <section className="flex flex-col justify-between rounded-[10px] border border-[#1F1F23] bg-[#111113] p-5">
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#27272A] bg-[#18181B]">
                     <User className="h-5 w-5 text-[#A1A1AA]" />
                   </div>
-                  <span className="rounded-[6px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[10px] font-medium text-[#A1A1AA]">
-                    Local
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[10px] font-medium text-[#A1A1AA]">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          offlineUnlocked ? "bg-[#22C55E]" : "bg-[#71717A]"
+                        }`}
+                      />
+                      <span>{offlineUnlocked ? "Sin conexión" : "Requiere licencia"}</span>
+                    </span>
+                  </div>
                 </div>
                 <div>
                   <h2 className="font-display text-base font-semibold text-[#FAFAFA]">Modo local</h2>
                   <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
-                    Puedes explorar el launcher. Jugar requiere una licencia de Minecraft verificada con Microsoft.
+                    {offlineUnlocked
+                      ? hasVerifiedMicrosoftOwnership
+                        ? "Licencia verificada en este equipo. Puedes jugar en solitario o LAN sin conexión."
+                        : "Modo local listo en este equipo para jugar en solitario o redes LAN."
+                      : "Puedes explorar el launcher. Jugar requiere conectar una cuenta Microsoft con licencia una vez."}
                   </p>
                 </div>
                 <ul className="space-y-1.5 border-t border-[#1F1F23] pt-3 text-[11px] text-[#71717A]">
@@ -591,7 +616,11 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                   </li>
                   <li className="flex items-center gap-2">
                     <Lock className="h-3.5 w-3.5 shrink-0" />
-                    <span>Requiere licencia oficial para jugar</span>
+                    <span>
+                      {offlineUnlocked
+                        ? "Perfil local (UUID v3) sin servidores online"
+                        : "Requiere licencia oficial para jugar"}
+                    </span>
                   </li>
                 </ul>
               </div>
@@ -617,7 +646,7 @@ export const AccountGateView: React.FC<AccountGateViewProps> = ({
                   type="submit"
                   className="obs-btn-secondary w-full cursor-pointer py-2.5 text-xs font-medium"
                 >
-                  Entrar en modo local
+                  {offlineUnlocked ? "Entrar sin conexión" : "Entrar en modo local"}
                 </button>
               </form>
             </section>

@@ -1,6 +1,6 @@
-use crate::core::http::{build_http_client, download_verified_file};
+use crate::core::http::{build_http_client, download_verified_file, file_matches_expected};
 use crate::core::manifest::{
-    ensure_version_chain_merged, resolve_libraries, VersionMetadata,
+    ensure_version_chain_merged_with_mode, resolve_libraries, VersionMetadata,
 };
 use crate::core::zip_extract::extract_zip_natives;
 use futures_util::stream::{self, StreamExt};
@@ -102,6 +102,30 @@ fn emit_progress(
     );
 }
 
+async fn ensure_file_with_offline_mode(
+    client: &reqwest::Client,
+    url: &str,
+    dest: &Path,
+    expected_sha1: Option<&str>,
+    expected_size: Option<u64>,
+    offline_mode: bool,
+    label: &str,
+) -> Result<(u64, bool), String> {
+    if offline_mode {
+        if let Some(sz) = file_matches_expected(dest, expected_sha1, expected_size).await {
+            return Ok((sz, false));
+        }
+        let name = dest
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("archivo");
+        return Err(format!(
+            "Modo sin conexión activo: falta '{label}' ({name}) en caché local. Conéctate una vez para prepararlo."
+        ));
+    }
+    download_verified_file(client, url, dest, expected_sha1, expected_size).await
+}
+
 async fn run_parallel_downloads(
     app: &AppHandle,
     client: &reqwest::Client,
@@ -112,6 +136,7 @@ async fn run_parallel_downloads(
     items: Vec<DownloadItem>,
     concurrency: usize,
     cancel_flag: &Arc<AtomicBool>,
+    offline_mode: bool,
 ) -> Result<(u64, u64), String> {
     check_download_cancelled(cancel_flag)?;
     let total_files = items.len() as u64;
@@ -152,12 +177,14 @@ async fn run_parallel_downloads(
 
         async move {
             check_download_cancelled(&cancel_flag)?;
-            let (sz, was_downloaded) = download_verified_file(
+            let (sz, was_downloaded) = ensure_file_with_offline_mode(
                 &client,
                 &item.url,
                 &item.dest,
                 item.sha1.as_deref(),
                 item.size,
+                offline_mode,
+                &stage,
             )
             .await?;
             check_download_cancelled(&cancel_flag)?;
@@ -221,6 +248,17 @@ pub async fn prepare_version_files(
     version_id: &str,
     cancel_flag: &Arc<AtomicBool>,
 ) -> Result<PreparedVanillaFiles, String> {
+    prepare_version_files_with_mode(app, mc_dir, run_id, version_id, cancel_flag, false).await
+}
+
+pub async fn prepare_version_files_with_mode(
+    app: &AppHandle,
+    mc_dir: &Path,
+    run_id: &str,
+    version_id: &str,
+    cancel_flag: &Arc<AtomicBool>,
+    offline_mode: bool,
+) -> Result<PreparedVanillaFiles, String> {
     check_download_cancelled(cancel_flag)?;
     let client = build_http_client()?;
 
@@ -236,7 +274,8 @@ pub async fn prepare_version_files(
         0,
     );
 
-    let merged = ensure_version_chain_merged(&client, mc_dir, version_id).await?;
+    let merged =
+        ensure_version_chain_merged_with_mode(&client, mc_dir, version_id, offline_mode).await?;
     let meta = merged.meta;
     let client_jar_id = merged.client_jar_version_id;
     let mut downloaded_count = 0u64;
@@ -264,12 +303,14 @@ pub async fn prepare_version_files(
         0,
         client_dl.size.unwrap_or(0),
     );
-    let (client_sz, client_fresh) = download_verified_file(
+    let (client_sz, client_fresh) = ensure_file_with_offline_mode(
         &client,
         &client_dl.url,
         &client_jar,
         client_dl.sha1.as_deref(),
         client_dl.size,
+        offline_mode,
+        "client.jar",
     )
     .await?;
     if client_fresh {
@@ -297,12 +338,14 @@ pub async fn prepare_version_files(
             .join("assets")
             .join("log_configs")
             .join(&logging_client.file.id);
-        let (_, fresh) = download_verified_file(
+        let (_, fresh) = ensure_file_with_offline_mode(
             &client,
             &logging_client.file.url,
             &log_path,
             Some(&logging_client.file.sha1),
             Some(logging_client.file.size),
+            offline_mode,
+            "log_config",
         )
         .await?;
         if fresh {
@@ -339,6 +382,7 @@ pub async fn prepare_version_files(
         lib_items,
         12,
         cancel_flag,
+        offline_mode,
     )
     .await?;
     downloaded_count += lib_dl;
@@ -370,12 +414,14 @@ pub async fn prepare_version_files(
         .join("indexes")
         .join(format!("{}.json", asset_index_meta.id));
 
-    let (_, idx_fresh) = download_verified_file(
+    let (_, idx_fresh) = ensure_file_with_offline_mode(
         &client,
         &asset_index_meta.url,
         &asset_index_path,
         Some(&asset_index_meta.sha1),
         Some(asset_index_meta.size),
+        offline_mode,
+        "asset_index",
     )
     .await?;
     if idx_fresh {
@@ -414,6 +460,7 @@ pub async fn prepare_version_files(
         asset_items,
         16,
         cancel_flag,
+        offline_mode,
     )
     .await?;
     downloaded_count += asset_dl;
