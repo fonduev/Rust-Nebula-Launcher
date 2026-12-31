@@ -581,8 +581,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setLoggingIn(true);
     setAuthError(null);
     try {
-      await startMicrosoftLogin();
+      const snapshot = await startMicrosoftLogin();
       await onRefreshBootstrap();
+      const active = snapshot.accounts.find((a) => a.id === snapshot.activeAccountId);
+      if (active) onActiveAccountSelected?.(active.id, active);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -694,9 +696,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </h2>
                 <p className="text-[11px] text-[#71717A]">
                   {bootstrap.platform === "linux"
-                    ? bootstrap.sessionStorageFallback
-                      ? "Secret Service no disponible: las sesiones se guardan en ~/.config/nebula-launcher/ con permisos privados (0600)."
-                      : "Usa Secret Service del sistema (o guardado local privado 0600 si no está disponible)."
+                    ? "Las sesiones solo se guardan con Secret Service desbloqueado."
                     : "Las sesiones se cifran en este equipo."}
                 </p>
               </div>

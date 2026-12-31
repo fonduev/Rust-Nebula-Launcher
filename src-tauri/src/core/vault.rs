@@ -232,11 +232,7 @@ pub fn save_accounts_store(data_dir: &Path, store: &AccountsStore) -> Result<(),
         .map_err(|e| format!("Error guardando accounts.json: {e}"))
 }
 
-pub fn save_account_secret(
-    data_dir: &Path,
-    account_id: &str,
-    payload: &AccountSecretPayload,
-) -> Result<String, String> {
+fn account_vault_name(account_id: &str) -> Result<String, String> {
     let clean_id: String = account_id
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
@@ -244,7 +240,15 @@ pub fn save_account_secret(
     if clean_id.is_empty() {
         return Err("ID de cuenta inválido para la sesión.".to_string());
     }
-    let file_name = format!("{clean_id}{SESSION_EXT}");
+    Ok(format!("{clean_id}{SESSION_EXT}"))
+}
+
+pub fn save_account_secret(
+    data_dir: &Path,
+    account_id: &str,
+    payload: &AccountSecretPayload,
+) -> Result<String, String> {
+    let file_name = account_vault_name(account_id)?;
     let bytes = serde_json::to_vec(payload).map_err(|e| e.to_string())?;
     write_session(data_dir, &file_name, bytes)?;
     Ok(file_name)
@@ -269,134 +273,6 @@ pub fn delete_account_secret(data_dir: &Path, vault_file: &str) -> Result<(), St
     super::linux_vault::remove(data_dir, vault_file)
 }
 
-#[cfg(any(target_os = "linux", test))]
-pub(super) mod fallback {
-    use sha2::{Digest, Sha256};
-    use std::fs::{self, OpenOptions};
-    use std::io::Write;
-    use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicBool, Ordering};
-
-    static FALLBACK_USED: AtomicBool = AtomicBool::new(false);
-
-    pub(crate) fn mark_fallback_used() {
-        FALLBACK_USED.store(true, Ordering::SeqCst);
-    }
-
-    pub(crate) fn is_fallback_used() -> bool {
-        FALLBACK_USED.load(Ordering::SeqCst)
-    }
-
-    pub(crate) fn fallback_file_path(dir: &Path, key: &str) -> Result<PathBuf, String> {
-        if key.is_empty() {
-            return Err("Identificador de sesión inválido.".to_string());
-        }
-        let hashed = hex::encode(Sha256::digest(key.as_bytes()));
-        Ok(dir.join(format!("{hashed}.bin")))
-    }
-
-    fn ensure_private_dir(dir: &Path) -> Result<(), String> {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
-            if let Some(parent) = dir.parent() {
-                if !parent.exists() {
-                    fs::DirBuilder::new()
-                        .recursive(true)
-                        .mode(0o700)
-                        .create(parent)
-                        .map_err(|e| format!("No se pudo crear carpeta local de sesiones: {e}"))?;
-                }
-                let _ = fs::set_permissions(parent, fs::Permissions::from_mode(0o700));
-            }
-            if !dir.exists() {
-                fs::DirBuilder::new()
-                    .recursive(true)
-                    .mode(0o700)
-                    .create(dir)
-                    .map_err(|e| format!("No se pudo crear carpeta local de sesiones: {e}"))?;
-            }
-            fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
-                .map_err(|e| format!("No se pudieron aplicar permisos 0700: {e}"))?;
-        }
-        #[cfg(not(unix))]
-        {
-            fs::create_dir_all(dir)
-                .map_err(|e| format!("No se pudo crear carpeta local de sesiones: {e}"))?;
-        }
-        Ok(())
-    }
-
-    pub(crate) fn write_fallback_file(dir: &Path, key: &str, bytes: &[u8]) -> Result<(), String> {
-        if bytes.is_empty() {
-            return Err("No se puede guardar una sesión vacía.".to_string());
-        }
-        ensure_private_dir(dir)?;
-        let target = fallback_file_path(dir, key)?;
-        let tmp = target.with_extension("tmp");
-        let mut opts = OpenOptions::new();
-        opts.create(true).write(true).truncate(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(0o600);
-        }
-        let mut file = opts
-            .open(&tmp)
-            .map_err(|e| format!("No se pudo crear archivo local de sesión: {e}"))?;
-        file.write_all(bytes)
-            .and_then(|_| file.flush())
-            .map_err(|e| format!("No se pudo escribir archivo local de sesión: {e}"))?;
-        drop(file);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600))
-                .map_err(|e| format!("No se pudieron aplicar permisos 0600: {e}"))?;
-        }
-        fs::rename(&tmp, &target)
-            .map_err(|e| format!("No se pudo guardar archivo local de sesión: {e}"))?;
-        Ok(())
-    }
-
-    pub(crate) fn read_fallback_file(dir: &Path, key: &str) -> Result<Option<Vec<u8>>, String> {
-        let target = fallback_file_path(dir, key)?;
-        if !target.is_file() {
-            return Ok(None);
-        }
-        let bytes = fs::read(&target)
-            .map_err(|e| format!("No se pudo leer archivo local de sesión: {e}"))?;
-        Ok(Some(bytes))
-    }
-
-    pub(crate) fn remove_fallback_file(dir: &Path, key: &str) {
-        if let Ok(target) = fallback_file_path(dir, key) {
-            let _ = fs::remove_file(target);
-        }
-    }
-
-    pub(crate) fn has_any_fallback_session(dir: &Path) -> bool {
-        fs::read_dir(dir)
-            .map(|entries| {
-                entries
-                    .filter_map(Result::ok)
-                    .any(|e| e.path().extension().and_then(|s| s.to_str()) == Some("bin"))
-            })
-            .unwrap_or(false)
-    }
-}
-
-pub fn is_session_storage_fallback_active() -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        return super::linux_vault::fallback_active();
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        false
-    }
-}
-
 pub fn has_verified_minecraft_account(store: &AccountsStore) -> bool {
     store
         .accounts
@@ -406,19 +282,22 @@ pub fn has_verified_minecraft_account(store: &AccountsStore) -> bool {
 
 /// Checks BOTH `accounts.json` metadata (`owns_minecraft: true`) AND that an actual
 /// readable Microsoft secret payload exists in this machine's local vault
-/// (Windows DPAPI or Linux Secret Service / `0700`/`0600` local fallback).
+/// (Windows DPAPI or Linux Secret Service).
 pub fn has_verified_vault_minecraft_account(data_dir: &Path, store: &AccountsStore) -> bool {
     store.accounts.iter().any(|acc| {
-        if acc.account_type != SavedAccountType::Microsoft || !acc.owns_minecraft {
+        if acc.account_type != SavedAccountType::Microsoft || !acc.owns_minecraft || acc.needs_reauth {
             return false;
         }
         let Some(vf) = acc.vault_file.as_deref() else {
             return false;
         };
+        if account_vault_name(&acc.id).ok().as_deref() != Some(vf) {
+            return false;
+        }
         match load_account_secret(data_dir, vf) {
             Ok(secret) => {
                 !secret.ms_refresh_token.trim().is_empty()
-                    || !secret.mc_access_token.trim().is_empty()
+                    && !secret.mc_access_token.trim().is_empty()
             }
             Err(_) => false,
         }
@@ -622,45 +501,11 @@ mod tests {
                 updated_at_epoch_ms: 3,
             });
             assert!(has_verified_vault_minecraft_account(&dir, &store));
+            store.accounts.last_mut().unwrap().needs_reauth = true;
+            assert!(!has_verified_vault_minecraft_account(&dir, &store));
         }
 
         let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn session_fallback_store_round_trips_and_preserves_verified_payload() {
-        let dir = unique_tmp("fallback_shared").join("nebula-launcher").join("sessions");
-        assert!(!fallback::has_any_fallback_session(&dir));
-        let payload = AccountSecretPayload {
-            ms_refresh_token: "ms-refresh-test".into(),
-            mc_access_token: "mc-access-test".into(),
-            mc_expires_at_epoch_ms: 123_456,
-            xuid: "x1".into(),
-        };
-        let bytes = serde_json::to_vec(&payload).unwrap();
-        fallback::write_fallback_file(&dir, "scope:msa-1.keyring", &bytes).unwrap();
-        assert!(fallback::has_any_fallback_session(&dir));
-
-        let path = fallback::fallback_file_path(&dir, "scope:msa-1.keyring").unwrap();
-        assert!(path.is_file());
-        assert_eq!(path.extension().and_then(|s| s.to_str()), Some("bin"));
-        assert!(!path.to_string_lossy().contains("msa-1"));
-        let loaded_bytes = fallback::read_fallback_file(&dir, "scope:msa-1.keyring")
-            .unwrap()
-            .unwrap();
-        let decoded: AccountSecretPayload = serde_json::from_slice(&loaded_bytes).unwrap();
-        assert_eq!(decoded.ms_refresh_token, "ms-refresh-test");
-        assert_eq!(decoded.mc_access_token, "mc-access-test");
-
-        fallback::remove_fallback_file(&dir, "scope:msa-1.keyring");
-        assert_eq!(
-            fallback::read_fallback_file(&dir, "scope:msa-1.keyring").unwrap(),
-            None
-        );
-        assert!(!fallback::has_any_fallback_session(&dir));
-        assert!(fallback::fallback_file_path(&dir, "").is_err());
-
-        let _ = fs::remove_dir_all(dir.parent().unwrap().parent().unwrap());
     }
 
     #[test]

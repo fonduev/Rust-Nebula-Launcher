@@ -79,7 +79,6 @@ const INITIAL_BOOTSTRAP: AppBootstrap = {
   buildMode: "development",
   platform: "",
   nativeUpdates: false,
-  sessionStorageFallback: false,
   activeTheme: "galaxy",
   offlineDevUnlocked: true,
   sandboxMcDir: "",
@@ -180,7 +179,6 @@ export function App() {
   const [versionPanoramas, setVersionPanoramas] = useState<Record<string, string>>({});
   const pendingAutoLaunchRef = useRef<string | null>(null);
   const ramInitializedRef = useRef<boolean>(false);
-  const restoreAttemptedRef = useRef<boolean>(false);
   const introStartRef = useRef<number>(Date.now());
   const [introReducedMotion] = useState<boolean>(() => prefersReducedMotion());
   const [introActive, setIntroActive] = useState<boolean>(() => isLaunchIntroEnabled());
@@ -210,11 +208,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (restoreAttemptedRef.current) return;
-    restoreAttemptedRef.current = true;
     let cancelled = false;
     const init = async () => {
       await refreshBootstrap();
+      if (cancelled) return;
       try {
         const res = await restoreActiveSession();
         if (cancelled) return;
@@ -511,6 +508,7 @@ export function App() {
   }, []);
 
   const activeMicrosoftAccount = useMemo(() => {
+    if (accountGateMode !== "microsoft") return null;
     const activeId = bootstrap.accounts.activeAccountId;
     if (!activeId) return null;
     const found = bootstrap.accounts.accounts.find((a) => a.id === activeId);
@@ -518,7 +516,7 @@ export function App() {
       return null;
     }
     return found;
-  }, [bootstrap.accounts]);
+  }, [accountGateMode, bootstrap.accounts]);
 
   const savedMicrosoftAccount = useMemo(() => {
     const eligible = (a: AppBootstrap["accounts"]["accounts"][number]) =>
@@ -578,7 +576,8 @@ export function App() {
     [refreshBootstrap]
   );
 
-  const canLaunchNow = bootstrap !== INITIAL_BOOTSTRAP && bootstrap.accounts.offlineUnlocked;
+  const canLaunchNow = bootstrap.accounts.offlineUnlocked &&
+    (accountGateMode === "offline" || !!activeMicrosoftAccount || !!activeNebulaAccount);
   const [lastLaunchOffline, setLastLaunchOffline] = useState(false);
 
   const handleToggleOfflineMode = useCallback(
@@ -929,7 +928,7 @@ export function App() {
     (id: string | null, selected?: AppBootstrap["accounts"]["accounts"][number] | null) => {
       if (id === null) {
         setActiveNebulaOverride(null);
-        setAccountGateMode((prev) => (prev === "nebula" ? "offline" : prev));
+        setAccountGateMode("offline");
         return;
       }
       if (selected?.accountType === "nebula") {
@@ -1046,29 +1045,26 @@ export function App() {
               savedNebulaAccount={savedNebulaAccount}
               authProgress={authProgress}
               platform={bootstrap.platform}
-              sessionStorageFallback={bootstrap.sessionStorageFallback}
               performanceMode={bootstrap.config.performanceMode}
               offlineUnlocked={bootstrap.accounts.offlineUnlocked}
-              hasVerifiedMicrosoftOwnership={bootstrap.accounts.hasVerifiedMicrosoftOwnership}
-              onEnterMicrosoft={(acc) => {
+              onEnterMicrosoft={async (accounts, offline) => {
+                const config = bootstrap.config.offlineMode === offline
+                  ? bootstrap.config
+                  : await updateLauncherConfig({ ...bootstrap.config, offlineMode: offline });
+                setBootstrap((prev) => ({ ...prev, accounts, config }));
                 setActiveNebulaOverride(null);
+                setLastLaunchOffline(false);
                 setAccountGateMode("microsoft");
                 setActiveTab("home");
-                if (acc && bootstrap.accounts.activeAccountId !== acc.id) {
-                  void selectActiveAccount(acc.id)
-                    .then(() => refreshBootstrap())
-                    .catch(() => void refreshBootstrap());
-                } else {
-                  void refreshBootstrap();
-                }
               }}
               onEnterOffline={(name) => {
+                setActiveNebulaOverride(null);
                 setOfflineUsername(name);
                 setAccountGateMode("offline");
-                setActiveTab("home");
+                setActiveTab(bootstrap.accounts.offlineUnlocked ? "home" : "instances");
                 void setLocalSession(name)
                   .then(() => refreshBootstrap())
-                  .catch(() => {});
+                  .catch((err) => notify({ ok: false, text: String(err) }));
               }}
               onEnterNebula={(acc) => {
                 setActiveNebulaOverride(acc);
@@ -1201,6 +1197,7 @@ export function App() {
           javaDownloadProgress={javaDownloadProgress}
           javaDownloadError={javaDownloadError}
           versionPanoramas={versionPanoramas}
+          canLaunchNow={canLaunchNow}
           onToggleOfflineMode={handleToggleOfflineMode}
           lastLaunchOffline={lastLaunchOffline}
         />

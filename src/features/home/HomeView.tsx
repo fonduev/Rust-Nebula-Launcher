@@ -57,6 +57,7 @@ interface HomeViewProps {
   javaDownloadProgress?: JavaDownloadProgressEvent | null;
   javaDownloadError?: string | null;
   versionPanoramas?: Record<string, string>;
+  canLaunchNow: boolean;
   onToggleOfflineMode?: (enabled: boolean) => Promise<void>;
   lastLaunchOffline?: boolean;
 }
@@ -122,6 +123,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   javaDownloadProgress = null,
   javaDownloadError = null,
   versionPanoramas = {},
+  canLaunchNow,
   onToggleOfflineMode,
   lastLaunchOffline = false,
 }) => {
@@ -175,7 +177,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     effectiveSupported && activeInstance ? activeInstance.mcVersion : selectedVanillaVersion;
   const targetFolder =
     effectiveSupported && activeInstance ? activeInstance.folderName : null;
-  const canLaunchNow = bootstrap.accounts.offlineUnlocked;
   const lang = bootstrap.config.language;
   const offlineModeActive = Boolean(bootstrap.config.offlineMode && canLaunchNow);
   const showOfflineBadge =
@@ -262,6 +263,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           {/* Split-button único: Jugar <instancia> | chevron de opciones rápidas (RAM, consola, ajustes) */}
           <div className="space-y-2.5">
+            {canLaunchNow && (activeMicrosoftAccount || activeNebulaAccount) && onToggleOfflineMode && (
+              <label className="flex max-w-[340px] cursor-pointer items-center justify-between gap-2 rounded-[7px] border border-[#1F1F23] bg-[#09090B] px-2.5 py-2">
+                <span className="flex items-center gap-2 text-[11px] text-[#FAFAFA]">
+                  <WifiOff className="h-3.5 w-3.5 text-[#A1A1AA]" />
+                  <span>{appT(lang, "offline.modeLabel")}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={offlineModeActive}
+                  disabled={isPreparing || isRunning}
+                  onChange={(e) => void onToggleOfflineMode(e.target.checked)}
+                  className="h-3.5 w-3.5 cursor-pointer accent-[#FAFAFA]"
+                />
+              </label>
+            )}
+
             <div ref={popoverRef} className="relative inline-flex max-w-full">
               {isRunning ? (
                 <div className="inline-flex h-11 overflow-hidden rounded-[8px] border border-[#27272A] bg-[#27272A]">
@@ -337,23 +354,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </select>
                   </div>
 
-                  {canLaunchNow && onToggleOfflineMode && (
-                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-[7px] border border-[#1F1F23] bg-[#09090B] px-2.5 py-2">
-                      <span className="flex items-center gap-2 text-[11px] text-[#FAFAFA]">
-                        <WifiOff className="h-3.5 w-3.5 text-[#A1A1AA]" />
-                        <span>{appT(lang, "offline.modeLabel")}</span>
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={offlineModeActive}
-                        disabled={isPreparing || isRunning}
-                        onChange={(e) => void onToggleOfflineMode(e.target.checked)}
-                        className="h-3.5 w-3.5 cursor-pointer accent-[#FAFAFA]"
-                      />
-                    </label>
-                  )}
-
-                  {!activeMicrosoftAccount && !activeNebulaAccount && (
+                  {canLaunchNow && !activeMicrosoftAccount && !activeNebulaAccount && (
                     <div className="space-y-1.5">
                       <span className="text-[11px] text-[#A1A1AA]">Usuario local</span>
                       <div className="flex items-center gap-2 rounded-[7px] border border-[#27272A] bg-[#18181B] px-2.5 py-1.5">

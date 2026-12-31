@@ -45,7 +45,6 @@ use crate::core::migration::{
     inspect_electron_migration, load_launcher_config, ElectronMigrationStatus, LauncherConfig,
 };
 use crate::core::stats::{compute_recommended_ram_mb, read_total_ram_mb};
-use crate::core::vault::{has_verified_minecraft_account, load_accounts_store};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
@@ -91,7 +90,6 @@ pub struct AppBootstrap {
     pub build_mode: String,
     pub platform: String,
     pub native_updates: bool,
-    pub session_storage_fallback: bool,
     pub active_theme: String,
     pub offline_dev_unlocked: bool,
     pub sandbox_mc_dir: String,
@@ -610,9 +608,6 @@ pub fn build_bootstrap(discord_rpc: DiscordRpcStatus) -> AppBootstrap {
     let detected_javas = detect_installed_javas_with_data_dir(Some(&sandbox_dir), Some(&data_dir));
     let system_ram_total_mb = read_total_ram_mb();
     let recommended_ram_mb = compute_recommended_ram_mb(system_ram_total_mb);
-    let accounts_store = load_accounts_store(&data_dir);
-    let verified_ownership = has_verified_minecraft_account(&accounts_store)
-        && crate::core::vault::has_verified_vault_minecraft_account(&data_dir, &accounts_store);
     let accounts = build_accounts_snapshot(&data_dir);
     let config = load_launcher_config(&data_dir);
     let electron_migration = inspect_electron_migration(&data_dir, None);
@@ -621,14 +616,13 @@ pub fn build_bootstrap(discord_rpc: DiscordRpcStatus) -> AppBootstrap {
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         platform: std::env::consts::OS.to_string(),
         native_updates: cfg!(windows) || std::env::var_os("APPIMAGE").is_some(),
-        session_storage_fallback: crate::core::vault::is_session_storage_fallback_active(),
         build_mode: if cfg!(debug_assertions) {
             "development".to_string()
         } else {
             "release".to_string()
         },
         active_theme: "galaxy".to_string(),
-        offline_dev_unlocked: is_offline_allowed(verified_ownership),
+        offline_dev_unlocked: accounts.offline_unlocked,
         sandbox_mc_dir: sandbox_dir.to_string_lossy().replace('\\', "/"),
         launcher_data_dir: data_dir.to_string_lossy().replace('\\', "/"),
         sandbox_exists: sandbox_dir.exists(),

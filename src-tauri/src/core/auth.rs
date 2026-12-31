@@ -263,7 +263,7 @@ pub fn build_accounts_snapshot(data_dir: &Path) -> AccountsSnapshot {
         active_account_id: store.active_account_id.clone(),
         last_session_mode: store.last_session_mode.clone(),
         last_local_username: store.last_local_username.clone(),
-        offline_unlocked: verified || cfg!(debug_assertions),
+        offline_unlocked: verified,
         has_verified_microsoft_ownership: verified,
         accounts: store.accounts,
     }
@@ -1478,7 +1478,8 @@ pub async fn restore_active_session(
                 }
             };
 
-            if secret.mc_expires_at_epoch_ms > now_ms().saturating_add(60_000)
+            let offline = crate::core::migration::load_launcher_config(data_dir).offline_mode;
+            if (offline || secret.mc_expires_at_epoch_ms > now_ms().saturating_add(60_000))
                 && !secret.mc_access_token.is_empty()
             {
                 return Ok(SessionRestoreResult {

@@ -561,7 +561,6 @@ export interface JavaDownloadProgressEvent {
 export interface AppBootstrap {
   platform: string;
   nativeUpdates: boolean;
-  sessionStorageFallback?: boolean;
   appVersion: string;
   buildMode: "development" | "release" | string;
   activeTheme: "galaxy" | string;

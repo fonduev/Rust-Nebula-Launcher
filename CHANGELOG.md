@@ -1,5 +1,11 @@
 # Changelog — Nebula Launcher (Rust)
 
+## v0.1.8 — 2026-12-30
+
+- **Perfiles Premium e invitado.** Entra con Microsoft o usa un apodo opcional para gestionar instancias y mods. El perfil de invitado no inicia Minecraft ni abre una demo.
+- **Juego sin conexión.** Verifica Minecraft Java con Microsoft y descarga tu instancia una vez. Activa el modo sin conexión desde Inicio para conservar tu jugador e inventario.
+- **Sesiones en Linux.** Nebula solo guarda sesiones con Secret Service desbloqueado. Los archivos de sesión de versiones anteriores ya no se leen. Puede ser necesario volver a iniciar sesión.
+
 ## v0.1.7 — 2026-12-30
 
 - **Asistente gráfico online para Linux (`NebulaSetup-linux-x86_64`):** instalador paso a paso en espacio de usuario (sin `sudo`) con estética Obsidiana & Blanco Puro (`eframe`/`egui` `0.31`, `wayland`/`x11`/`glow`, ES/EN), descarga únicamente desde `releases/latest/download/latest.json` con allowlist estricta de dominios HTTPS de GitHub Releases, doble verificación (`SHA256SUMS.txt` + firma Ed25519 `.sig`/`signature`), accesos directos `.desktop` escapados, iconos `hicolor`, soporte `nebula://` y desinstalador gráfico (`--uninstall`) que conserva los datos del usuario por defecto.

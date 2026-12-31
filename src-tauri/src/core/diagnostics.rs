@@ -2,7 +2,7 @@ use crate::core::auth::MICROSOFT_CLIENT_ID;
 use crate::core::java::detect_installed_javas_with_data_dir;
 use crate::core::migration::load_launcher_config;
 use crate::core::stats::read_total_ram_mb;
-use crate::core::vault::{is_session_storage_fallback_active, load_accounts_store};
+use crate::core::vault::load_accounts_store;
 use crate::core::scan_sandbox_instances;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
@@ -300,8 +300,6 @@ pub fn export_diagnostics_zip(
     let instances = scan_sandbox_instances(mc_dir);
     let session_storage = if cfg!(windows) {
         "dpapi"
-    } else if is_session_storage_fallback_active() {
-        "local-file-0600"
     } else {
         "secret-service"
     };

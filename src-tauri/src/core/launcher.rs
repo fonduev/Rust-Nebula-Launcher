@@ -594,6 +594,13 @@ pub fn resolve_command_invocation(
     Ok((wrapper_exe, full_args))
 }
 
+fn require_full_game(args: &[String]) -> Result<(), String> {
+    if args.iter().any(|arg| arg == "--demo" || arg.starts_with("--demo=")) {
+        return Err("Esta instancia solicita el modo de prueba. Selecciona una instalación completa de Minecraft Java.".into());
+    }
+    Ok(())
+}
+
 pub async fn launch_game_flow(
     app: AppHandle,
     state: Arc<Mutex<HashMap<String, ActiveGameEntry>>>,
@@ -615,6 +622,7 @@ pub async fn launch_game_flow(
     let accounts_store = load_accounts_store(&data_dir);
     let has_verified_mc = has_verified_minecraft_account(&accounts_store)
         && has_verified_vault_minecraft_account(&data_dir, &accounts_store);
+
     let offline_mode_active =
         launcher_cfg.offline_mode && crate::core::is_offline_allowed(has_verified_mc);
 
@@ -687,6 +695,12 @@ pub async fn launch_game_flow(
         }
     };
 
+    let cache_only = matches!(req.account, LaunchAccount::Offline { .. })
+        || (is_offline_session && (offline_mode_active || matches!(req.account, LaunchAccount::Microsoft { .. })));
+    if cache_only && req.connect_server.as_deref().is_some_and(|addr| !addr.trim().is_empty()) {
+        return Err("Para entrar a un servidor, inicia sesión en línea.".into());
+    }
+
     let target = resolve_instance_launch_target(
         &mc_dir,
         &req.version_id,
@@ -741,7 +755,7 @@ pub async fn launch_game_flow(
                 &target.loader,
                 &target.mc_version,
                 loader_ver,
-                is_offline_session && launcher_cfg.offline_mode,
+                cache_only,
             )
             .await
                 .map_err(|err| {
@@ -767,7 +781,7 @@ pub async fn launch_game_flow(
         &run_id,
         &effective_version_id,
         &download_cancel,
-        is_offline_session && launcher_cfg.offline_mode,
+        cache_only,
     )
     .await
     {
@@ -868,6 +882,8 @@ pub async fn launch_game_flow(
         req.height,
         connect_target.as_ref(),
     );
+
+    require_full_game(&launch_args)?;
 
     if let Some((ref host, port)) = connect_target {
         let mode = if supports_quick_play_multiplayer(&prepared.version_meta) {
@@ -1487,6 +1503,14 @@ pub(crate) fn smoke_check_detected_java(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refuses_demo_launch_instead_of_modifying_the_requested_mode() {
+        assert!(require_full_game(&["--username".into(), "DemoPlayer".into()]).is_ok());
+        for flag in ["--demo", "--demo=true"] {
+            assert!(require_full_game(&[flag.into()]).is_err());
+        }
+    }
 
     #[test]
     fn offline_uuid_matches_mojang_java_algorithm() {
