@@ -68,7 +68,7 @@
       <div class="container">
         <span class="section-label" data-i18n="priv.hero.label">Privacidad</span>
         <h1 data-i18n="priv.hero.h1">Política de Privacidad</h1>
-        <p data-i18n="priv.hero.p">Última actualización: 29 de diciembre de 2026.</p>
+        <p data-i18n="priv.hero.p">Última actualización: 31 de diciembre de 2026.</p>
       </div>
     </section>
 
@@ -98,7 +98,7 @@
               <ul>
                 <li data-i18n-html="priv.s1.li1">Windows cifra los tokens de Microsoft y Nebula con DPAPI en <code>vault/*.dpapi</code>. En Linux, Nebula solo utiliza el llavero del escritorio (Secret Service). Si está bloqueado o no está disponible, la sesión no se guarda. Al quitar una cuenta desde Ajustes se elimina su sesión guardada.</li>
                 <li data-i18n-html="priv.s1.li2"><code>config.json</code>: ajustes locales (RAM, flags JVM, idioma y opción explícita de GPU).</li>
-                <li data-i18n-html="priv.s1.li3"><code>accounts.json</code> y <code>stats.json</code>: metadatos no sensibles e historial local.</li>
+                <li data-i18n-html="priv.s1.li3"><code>accounts.json</code>, <code>stats.json</code> y diagnósticos bajo demanda (<code>.zip</code> sanitizado que redacta rutas de usuario, correos y tokens).</li>
               </ul>
             </section>
 
@@ -106,7 +106,7 @@
               <h2 data-i18n="priv.s2.h2">2. Nebula Account opcional (Supabase)</h2>
               <p data-i18n-html="priv.s2.p">Solo si creas una Nebula Account opcional (perfil y funciones sociales), se guarda en Supabase (usando únicamente la <em>publishable key</em>):</p>
               <ul>
-                <li data-i18n="priv.s2.li1">Correo electrónico y nombre de perfil.</li>
+                <li data-i18n="priv.s2.li1">Correo electrónico, nombre de perfil y metadatos públicos opcionales (UUID y nombre vinculado, jamás tokens Microsoft).</li>
                 <li data-i18n="priv.s2.li2">Imagen de skin si decides subir una.</li>
                 <li data-i18n="priv.s2.li3">Amistades, mensajes directos y presencia temporal en Social.</li>
               </ul>
@@ -177,6 +177,6 @@
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=9" defer></script>
+  <script src="assets/js/main.js?v=11" defer></script>
 </body>
 </html>

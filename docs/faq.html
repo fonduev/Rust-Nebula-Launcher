@@ -121,7 +121,7 @@
               <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-panel" id="faq-5" hidden data-i18n="faq.a5">
-              Un perfil complementario opcional en Supabase para personalización, amigos y chat en tiempo real. No sustituye tu cuenta Microsoft ni se usa para autenticar Minecraft.
+              Un perfil complementario opcional en Supabase para personalización, amigos, chat en tiempo real y vinculación pública opcional de identidad (UUID/nombre, sin subir tokens Microsoft). No sustituye tu cuenta Microsoft.
             </div>
           </div>
 
@@ -131,7 +131,7 @@
               <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-panel" id="faq-6" hidden data-i18n="faq.a6">
-              Consulta la API pública de GitHub Releases para avisarte de versiones nuevas. Nunca instala cambios silenciosos sin tu confirmación.
+              Windows y AppImage (también instalado vía NebulaSetup) permiten verificar e instalar actualizaciones firmadas desde Ajustes. Con paquete Debian (.deb), instala la nueva versión con tu gestor de paquetes.
             </div>
           </div>
 
@@ -141,7 +141,17 @@
               <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="faq-panel" id="faq-7" hidden data-i18n-html="faq.a7">
-              En Windows, abre Configuración → Aplicaciones y desinstala Nebula Launcher. En Linux elimina el AppImage o desinstala el paquete con tu gestor. Antes de borrar tus datos, respalda tus mundos. Informa de fallos en <a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues">GitHub Issues</a> sin incluir datos privados.
+              En Windows, abre Configuración → Aplicaciones y desinstala Nebula Launcher. En Linux, ejecuta <code>NebulaSetup-linux-x86_64 --uninstall</code>, borra el AppImage o quita el paquete .deb. Respalda tus mundos antes de borrar datos y reporta fallos en <a href="https://github.com/fonduev/Rust-Nebula-Launcher/issues">GitHub Issues</a>.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-8">
+              <span data-i18n="faq.q8">¿Cómo funciona el modo sin conexión?</span>
+              <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </button>
+            <div class="faq-panel" id="faq-8" hidden data-i18n="faq.a8">
+              Tras verificar tu sesión y preparar la instancia una vez con red, activa Modo sin conexión desde Inicio o Ajustes para lanzar partidas locales y en red LAN conservando tu jugador y datos.
             </div>
           </div>
         </div>
@@ -189,6 +199,6 @@
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=9" defer></script>
+  <script src="assets/js/main.js?v=11" defer></script>
 </body>
 </html>

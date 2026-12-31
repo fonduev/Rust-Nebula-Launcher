@@ -157,7 +157,7 @@
           <strong>Windows SmartScreen:</strong> Nebula Launcher es software open-source y el instalador aún no cuenta con un certificado comercial de firma de código, por lo que Windows SmartScreen puede mostrar un aviso preventivo (<em>&ldquo;Más información → Ejecutar de todas formas&rdquo;</em>). Antes de ejecutarlo, puedes comprobar su integridad descargando <a href="https://github.com/fonduev/Rust-Nebula-Launcher/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt</a>, ejecutando <code>Get-FileHash NebulaSetup.exe -Algorithm SHA256</code> y revisando el <a href="https://github.com/fonduev/Rust-Nebula-Launcher" target="_blank" rel="noopener">código fuente en GitHub</a>.
         </div>
         <div class="callout" style="margin-top: 14px;" data-reveal data-i18n-html="dl.linux_note">
-          <strong>Linux (AppImage y .deb):</strong> si tu distribución no incluye FUSE 2 y el archivo <code>.AppImage</code> no inicia, instala el paquete <code>.deb</code> con tu gestor de paquetes (por ejemplo <code>sudo apt install ./Nebula.Launcher_*.deb</code>).
+          <strong>Linux (NebulaSetup, AppImage y .deb):</strong> usa <code>NebulaSetup-linux-x86_64</code> para instalar en tu usuario sin <code>sudo</code> con verificación automática de SHA-256 y firma Ed25519 (<code>--uninstall</code> para desinstalar), o usa <code>.AppImage</code> / <code>.deb</code> (<code>sudo apt install ./Nebula.Launcher_*.deb</code> si falta FUSE 2).
         </div>
       </div>
     </section>
@@ -203,6 +203,6 @@
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=10" defer></script>
+  <script src="assets/js/main.js?v=11" defer></script>
 </body>
 </html>

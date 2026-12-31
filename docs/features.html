@@ -82,7 +82,7 @@
             <ul class="clean-list">
               <li data-i18n="feat.r1.li1">Icono, banner y descripción personalizables por perfil.</li>
               <li data-i18n-html="feat.r1.li2">Cuarentena de mods en <code>mods/.quarantine/</code> para restaurar sin borrar.</li>
-              <li data-i18n="feat.r1.li3">Pack FPS opcional para Fabric y exportación ZIP segura.</li>
+              <li data-i18n="feat.r1.li3">Pack FPS opcional para Fabric y exportación (.mrpack, ZIP, CurseForge, Prism y Server Pack).</li>
             </ul>
           </div>
           <div class="feature-row-media">
@@ -96,8 +96,8 @@
             <h2 data-i18n="feat.r2.h2">Explorador integrado con selector de versión</h2>
             <p data-i18n="feat.r2.p">Busca modpacks, mods, texturas y shaders filtrando por versión y loader, con cancelación en vivo.</p>
             <ul class="clean-list">
-              <li data-i18n="feat.r2.li1">Validación de hashes antes de instalar cada archivo.</li>
-              <li data-i18n-html="feat.r2.li2">Importación local <code>.mrpack</code> y <code>.zip</code> protegida contra zip-slip.</li>
+              <li data-i18n="feat.r2.li1">Resolución automática de dependencias y validación SHA-512/SHA-1.</li>
+              <li data-i18n-html="feat.r2.li2">Importación desde .minecraft, Modrinth, Prism, CurseForge, <code>.mrpack</code> y <code>.zip</code>.</li>
               <li data-i18n="feat.r2.li3">Sin claves API incrustadas en el binario.</li>
             </ul>
           </div>
@@ -131,9 +131,9 @@
               <h2 data-i18n="idx.sc.p1.h3">Prueba un mod sin perder los demás</h2>
               <p data-i18n="idx.sc.p1.p">Busca en Modrinth y compara los resultados con lo que ya tienes instalado en la instancia.</p>
               <ul class="clean-list">
-                <li data-i18n="idx.sc.p1.li1">Filtra por versión y cargador.</li>
+                <li data-i18n="idx.sc.p1.li1">Filtra por versión/loader y resuelve dependencias.</li>
                 <li data-i18n="idx.sc.p1.li2">Desactiva archivos sin borrarlos.</li>
-                <li data-i18n="idx.sc.p1.li3">Cancela cambios pendientes antes de cerrar el juego.</li>
+                <li data-i18n="idx.sc.p1.li3">Actualizaciones con respaldo y rollback antes de abrir el juego.</li>
               </ul>
             </div>
           </article>
@@ -159,7 +159,7 @@
             <p data-i18n="feat.r5.p">CPU, GPU, RAM, espacio en disco e historial de sesiones almacenados exclusivamente en local.</p>
             <ul class="clean-list">
               <li data-i18n="feat.r5.li1">Analizador automático de crashes (OpenGL, RAM, mods).</li>
-              <li data-i18n="feat.r5.li2">Vista previa exacta antes de borrar temporales o cachés.</li>
+              <li data-i18n-html="feat.r5.li2">Exportar diagnóstico (<code>.zip</code> sanitizado sin correos ni tokens) y vista previa de limpieza.</li>
               <li data-i18n-html="feat.r5.li3">Nunca toca <code>saves/</code>, <code>mods/</code> ni <code>config/</code>.</li>
             </ul>
           </div>
@@ -179,7 +179,7 @@
             </ul>
           </div>
           <div class="feature-row-media">
-            <img src="assets/img/settings.webp?v=3" width="1242" height="762" loading="lazy" data-i18n-alt="shot.settings" alt="Preferencias del launcher">
+            <img src="assets/img/settings.webp?v=4" width="1242" height="762" loading="lazy" data-i18n-alt="shot.settings" alt="Preferencias del launcher">
           </div>
         </article>
       </div>
@@ -194,12 +194,12 @@
 
         <div class="compact-split" data-reveal>
           <article class="compact-card">
-            <h3 data-i18n="feat.e1.h3">Social opcional (Nebula Account)</h3>
-            <p data-i18n="feat.e1.p">Amigos, presencia en línea y chat en tiempo real sobre Supabase Realtime. Completamente opcional.</p>
+            <h3 data-i18n="feat.e1.h3">Social y vinculación opcional</h3>
+            <p data-i18n="feat.e1.p">Amigos, visibilidad de actividad configurable, chat en tiempo real sobre Supabase y vinculación pública opcional (UUID/nombre sin tokens Microsoft).</p>
           </article>
           <article class="compact-card">
-            <h3 data-i18n="feat.e2.h3">Bandeja e instancia única</h3>
-            <p data-i18n-html="feat.e2.p">Enfoca la ventana abierta, soporta <code>--launch-instance</code> y pregunta si minimizar o salir.</p>
+            <h3 data-i18n="feat.e2.h3">Onboarding, Ctrl+K y bandeja</h3>
+            <p data-i18n-html="feat.e2.p">Asistente inicial en 3 pasos, paleta rápida <code>Ctrl+K</code>, soporte <code>--launch-instance</code> y bandeja del sistema.</p>
           </article>
         </div>
       </div>
@@ -258,6 +258,6 @@
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=9" defer></script>
+  <script src="assets/js/main.js?v=11" defer></script>
 </body>
 </html>
