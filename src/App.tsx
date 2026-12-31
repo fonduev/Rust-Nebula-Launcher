@@ -51,6 +51,7 @@ import { Sidebar, type NavTab } from "./components/layout/Sidebar";
 import {
   isLaunchIntroEnabled,
   prefersReducedMotion,
+  SPLASH_FADE_START_MS,
   SplashIntro,
 } from "./components/layout/SplashIntro";
 import { TopNav } from "./components/layout/TopNav";
@@ -179,8 +180,10 @@ export function App() {
   const pendingAutoLaunchRef = useRef<string | null>(null);
   const ramInitializedRef = useRef<boolean>(false);
   const restoreAttemptedRef = useRef<boolean>(false);
+  const introStartRef = useRef<number>(Date.now());
   const [introReducedMotion] = useState<boolean>(() => prefersReducedMotion());
   const [introActive, setIntroActive] = useState<boolean>(() => isLaunchIntroEnabled());
+  const [introLateResolve, setIntroLateResolve] = useState<boolean>(false);
   const handleIntroDone = useCallback(() => {
     setIntroActive(false);
   }, []);
@@ -214,6 +217,9 @@ export function App() {
       try {
         const res = await restoreActiveSession();
         if (cancelled) return;
+        if (Date.now() - introStartRef.current > SPLASH_FADE_START_MS) {
+          setIntroLateResolve(true);
+        }
         if (res.mode === "microsoft") {
           setActiveNebulaOverride(null);
           setAccountGateMode("microsoft");
@@ -234,7 +240,12 @@ export function App() {
         }
         await refreshBootstrap();
       } catch {
-        if (!cancelled) setAccountGateMode("gate");
+        if (!cancelled) {
+          if (Date.now() - introStartRef.current > SPLASH_FADE_START_MS) {
+            setIntroLateResolve(true);
+          }
+          setAccountGateMode("gate");
+        }
       }
     };
     void init();
@@ -974,96 +985,93 @@ export function App() {
     </div>
   ) : null;
 
-  if (accountGateMode === "loading") {
-    return (
-      <>
-        <div
-          aria-busy="true"
-          aria-label="Restaurando sesión"
-          className="flex h-screen w-screen flex-col items-center justify-center bg-[#09090B] text-[#FAFAFA]"
-        >
-          <img
-            src="/logos/nebula-logo.png"
-            alt="Nebula Launcher"
-            className="h-14 w-14 select-none object-contain opacity-90"
-            draggable={false}
-          />
-          <div className="mt-4 h-0.5 w-16 overflow-hidden rounded-full bg-[#1F1F23]">
-            <div className="h-full w-1/2 animate-pulse rounded-full bg-[#FAFAFA]" />
-          </div>
-        </div>
-        {bootstrap.platform === "linux" && <ResizeEdges />}
-        {closePromptModal}
-        {introActive && (
-          <SplashIntro reducedMotion={introReducedMotion} onDone={handleIntroDone} />
-        )}
-      </>
-    );
-  }
+  const applyAppReveal = introActive && !introLateResolve;
 
-  if (accountGateMode === "gate") {
-    return (
-      <>
-        <div
-          className={`h-screen w-screen bg-[#09090B] ${
-            introActive ? "nebula-app-reveal" : ""
-          }`}
-        >
-          <AccountGateView
-            offlineUsername={offlineUsername}
-            onChangeOfflineUsername={setOfflineUsername}
-            savedMicrosoftAccount={savedMicrosoftAccount}
-            savedNebulaAccount={savedNebulaAccount}
-            authProgress={authProgress}
-            platform={bootstrap.platform}
-            sessionStorageFallback={bootstrap.sessionStorageFallback}
-            performanceMode={bootstrap.config.performanceMode}
-            onEnterMicrosoft={(acc) => {
-              setActiveNebulaOverride(null);
-              setAccountGateMode("microsoft");
-              setActiveTab("home");
-              if (acc && bootstrap.accounts.activeAccountId !== acc.id) {
+  const renderScreen = () => {
+    if (accountGateMode === "loading") {
+      return (
+        <>
+          <div
+            aria-busy="true"
+            aria-label={bootstrap.config.language === "en" ? "Starting Nebula Launcher" : "Iniciando Nebula Launcher"}
+            className="flex h-screen w-screen items-center justify-center bg-[#09090B]"
+          >
+            {!introActive && (
+              <img
+                src="/logos/nebula-logo.png"
+                alt="Nebula Launcher"
+                width={96}
+                height={96}
+                draggable={false}
+                className="h-24 w-24 select-none object-contain opacity-80"
+              />
+            )}
+          </div>
+          {bootstrap.platform === "linux" && <ResizeEdges />}
+          {closePromptModal}
+        </>
+      );
+    }
+
+    if (accountGateMode === "gate") {
+      return (
+        <>
+          <div
+            className={`h-screen w-screen bg-[#09090B] ${
+              applyAppReveal ? "nebula-app-reveal" : ""
+            }`}
+          >
+            <AccountGateView
+              offlineUsername={offlineUsername}
+              onChangeOfflineUsername={setOfflineUsername}
+              savedMicrosoftAccount={savedMicrosoftAccount}
+              savedNebulaAccount={savedNebulaAccount}
+              authProgress={authProgress}
+              platform={bootstrap.platform}
+              sessionStorageFallback={bootstrap.sessionStorageFallback}
+              performanceMode={bootstrap.config.performanceMode}
+              onEnterMicrosoft={(acc) => {
+                setActiveNebulaOverride(null);
+                setAccountGateMode("microsoft");
+                setActiveTab("home");
+                if (acc && bootstrap.accounts.activeAccountId !== acc.id) {
+                  void selectActiveAccount(acc.id)
+                    .then(() => refreshBootstrap())
+                    .catch(() => void refreshBootstrap());
+                } else {
+                  void refreshBootstrap();
+                }
+              }}
+              onEnterOffline={(name) => {
+                setOfflineUsername(name);
+                setAccountGateMode("offline");
+                setActiveTab("home");
+                void setLocalSession(name)
+                  .then(() => refreshBootstrap())
+                  .catch(() => {});
+              }}
+              onEnterNebula={(acc) => {
+                setActiveNebulaOverride(acc);
+                setAccountGateMode("nebula");
+                setActiveTab("home");
                 void selectActiveAccount(acc.id)
                   .then(() => refreshBootstrap())
                   .catch(() => void refreshBootstrap());
-              } else {
-                void refreshBootstrap();
-              }
-            }}
-            onEnterOffline={(name) => {
-              setOfflineUsername(name);
-              setAccountGateMode("offline");
-              setActiveTab("home");
-              void setLocalSession(name)
-                .then(() => refreshBootstrap())
-                .catch(() => {});
-            }}
-            onEnterNebula={(acc) => {
-              setActiveNebulaOverride(acc);
-              setAccountGateMode("nebula");
-              setActiveTab("home");
-              void selectActiveAccount(acc.id)
-                .then(() => refreshBootstrap())
-                .catch(() => void refreshBootstrap());
-            }}
-          />
-        </div>
-        {bootstrap.platform === "linux" && <ResizeEdges />}
-        {closePromptModal}
-        {introActive && (
-          <SplashIntro reducedMotion={introReducedMotion} onDone={handleIntroDone} />
-        )}
-      </>
-    );
-  }
+              }}
+            />
+          </div>
+          {bootstrap.platform === "linux" && <ResizeEdges />}
+          {closePromptModal}
+        </>
+      );
+    }
 
-  return (
-    <>
-    <div
-      className={`relative flex h-screen w-screen overflow-hidden bg-[#09090B] text-[#FAFAFA] ${
-        introActive ? "nebula-app-reveal" : ""
-      }`}
-    >
+    return (
+      <div
+        className={`relative flex h-screen w-screen overflow-hidden bg-[#09090B] text-[#FAFAFA] ${
+          applyAppReveal ? "nebula-app-reveal" : ""
+        }`}
+      >
       <BackgroundStage
         wallpaper={activeWallpaper}
         backgroundUrl={activeHomeBackgroundUrl}
@@ -1412,9 +1420,15 @@ export function App() {
         onFinish={() => void handleWalkthroughFinish()}
       />
     </div>
-    {introActive && (
-      <SplashIntro reducedMotion={introReducedMotion} onDone={handleIntroDone} />
-    )}
+    );
+  };
+
+  return (
+    <>
+      {renderScreen()}
+      {introActive && (
+        <SplashIntro reducedMotion={introReducedMotion} onDone={handleIntroDone} />
+      )}
     </>
   );
 }
