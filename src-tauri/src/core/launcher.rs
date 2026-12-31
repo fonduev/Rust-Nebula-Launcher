@@ -697,7 +697,7 @@ pub async fn launch_game_flow(
         }
     };
 
-    let cache_only = matches!(req.account, LaunchAccount::Offline { .. })
+    let cache_only = (matches!(req.account, LaunchAccount::Offline { .. }) && REQUIRE_VERIFIED_LICENSE)
         || (is_offline_session && (offline_mode_active || matches!(req.account, LaunchAccount::Microsoft { .. })));
     if cache_only && req.connect_server.as_deref().is_some_and(|addr| !addr.trim().is_empty()) {
         return Err("Para entrar a un servidor, inicia sesión en línea.".into());
