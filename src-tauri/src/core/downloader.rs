@@ -68,7 +68,7 @@ struct DownloadItem {
 }
 
 fn emit_progress(
-    app: &AppHandle,
+    app: Option<&AppHandle>,
     run_id: &str,
     version_id: &str,
     stage: &str,
@@ -78,6 +78,9 @@ fn emit_progress(
     bytes_downloaded: u64,
     total_bytes: u64,
 ) {
+    let Some(app) = app else {
+        return;
+    };
     let percent = if total_bytes > 0 {
         ((bytes_downloaded as f64 / total_bytes as f64) * 100.0).clamp(0.0, 100.0)
     } else if total > 0 {
@@ -127,7 +130,7 @@ async fn ensure_file_with_offline_mode(
 }
 
 async fn run_parallel_downloads(
-    app: &AppHandle,
+    app: Option<&AppHandle>,
     client: &reqwest::Client,
     run_id: &str,
     version_id: &str,
@@ -163,7 +166,7 @@ async fn run_parallel_downloads(
     );
 
     let results: Vec<Result<(), String>> = stream::iter(items.into_iter().map(|item| {
-        let app = app.clone();
+        let app = app.cloned();
         let client = client.clone();
         let completed = completed.clone();
         let bytes_done = bytes_done.clone();
@@ -202,7 +205,7 @@ async fn run_parallel_downloads(
             // Emite periódicamente para mantener fluidez sin saturar IPC con miles de assets
             if cur_done == total_files || cur_done % 10 == 0 || total_files <= 60 {
                 emit_progress(
-                    &app,
+                    app.as_ref(),
                     &run_id,
                     &version_id,
                     &stage,
@@ -253,6 +256,17 @@ pub async fn prepare_version_files(
 
 pub async fn prepare_version_files_with_mode(
     app: &AppHandle,
+    mc_dir: &Path,
+    run_id: &str,
+    version_id: &str,
+    cancel_flag: &Arc<AtomicBool>,
+    offline_mode: bool,
+) -> Result<PreparedVanillaFiles, String> {
+    prepare_version_files_with_mode_opt(Some(app), mc_dir, run_id, version_id, cancel_flag, offline_mode).await
+}
+
+pub(crate) async fn prepare_version_files_with_mode_opt(
+    app: Option<&AppHandle>,
     mc_dir: &Path,
     run_id: &str,
     version_id: &str,

@@ -1,6 +1,8 @@
 use crate::core::auth::{resolve_microsoft_launch_session_with_offline, MICROSOFT_CLIENT_ID};
 use crate::core::crash_analyzer::analyze_crash_in_instance;
 use crate::core::discord_rpc::DiscordRpcManager;
+#[cfg(any(test, debug_assertions))]
+use crate::core::downloader::prepare_version_files_with_mode_opt;
 use crate::core::downloader::{prepare_version_files_with_mode, CANCELLED_DOWNLOAD_MSG};
 use crate::core::java::{check_java_compatibility, detect_installed_javas_with_data_dir};
 use crate::core::loaders::ensure_loader_profile_json_with_mode;
@@ -13,6 +15,7 @@ use crate::core::supabase::{
 };
 use crate::core::vault::{
     has_verified_minecraft_account, has_verified_vault_minecraft_account, load_accounts_store,
+    AccountsStore,
 };
 use crate::core::{
     resolve_instance_launch_target, resolve_launcher_data_dir, resolve_sandbox_mc_dir,
@@ -138,6 +141,105 @@ pub fn validate_offline_username(username: &str) -> Result<String, String> {
         );
     }
     Ok(trimmed.to_string())
+}
+
+/// Comprueba en disco + bóveda local (`vault.rs`) si existe una licencia verificada.
+/// En `release` (`#[cfg(not(debug_assertions))]`) esto sigue siendo obligatorio para lanzar.
+pub fn has_verified_launch_eligibility(data_dir: &Path, store: &AccountsStore) -> bool {
+    has_verified_minecraft_account(store) && has_verified_vault_minecraft_account(data_dir, store)
+}
+
+pub(crate) fn resolve_offline_auth_params(valid_username: &str) -> ResolvedAuthParams {
+    ResolvedAuthParams {
+        uuid_hex: compute_offline_uuid(valid_username),
+        username: valid_username.to_string(),
+        access_token: "0".to_string(),
+        xuid: "0".to_string(),
+        client_id: "0".to_string(),
+        user_type: "legacy".to_string(),
+    }
+}
+
+pub(crate) fn merge_extra_jvm_flags(base_flags: &[String], jvm_args_raw: &str) -> Vec<String> {
+    let mut flags = base_flags.to_vec();
+    for tok in jvm_args_raw.split_whitespace() {
+        flags.push(tok.to_string());
+    }
+    flags
+}
+
+pub(crate) async fn resolve_java_console_for_launch(
+    mc_dir: &Path,
+    data_dir: &Path,
+    required_java: u32,
+    override_java: Option<&str>,
+    instance_java: Option<&str>,
+    config_java: &str,
+) -> Result<(String, &'static str), String> {
+    let clean_override = override_java.map(str::trim).filter(|s| !s.is_empty());
+    let clean_instance = instance_java.map(str::trim).filter(|s| !s.is_empty());
+    let clean_config = if config_java.trim().is_empty() {
+        None
+    } else {
+        Some(config_java.trim())
+    };
+
+    let (custom_java, source_label) = if let Some(p) = clean_override {
+        (Some(p), "override")
+    } else if let Some(p) = clean_instance {
+        (Some(p), "instance.json")
+    } else if let Some(p) = clean_config {
+        (Some(p), "config.json")
+    } else {
+        (None, "auto")
+    };
+
+    if let Some(custom) = custom_java {
+        let p = PathBuf::from(custom);
+        #[cfg(not(windows))]
+        let console_candidate = p;
+        #[cfg(windows)]
+        let console_candidate = if p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.eq_ignore_ascii_case("javaw.exe"))
+            .unwrap_or(false)
+        {
+            let j_exe = p.with_file_name("java.exe");
+            if j_exe.is_file() {
+                j_exe
+            } else {
+                p
+            }
+        } else {
+            p
+        };
+        if !console_candidate.is_file() {
+            return Err(format!(
+                "Ruta de Java configurada inválida: {}",
+                console_candidate.display()
+            ));
+        }
+        return Ok((console_candidate.to_string_lossy().to_string(), source_label));
+    }
+
+    let detected = tokio::task::spawn_blocking({
+        let sandbox = mc_dir.to_path_buf();
+        let d_dir = data_dir.to_path_buf();
+        move || detect_installed_javas_with_data_dir(Some(&sandbox), Some(&d_dir))
+    })
+    .await
+    .map_err(|e| format!("Error escaneando Java: {e}"))?;
+
+    let report = check_java_compatibility(required_java, &detected);
+    if !report.compatible {
+        return Err(report.message);
+    }
+    let path = report
+        .selected
+        .map(|r| r.console_path)
+        .ok_or_else(|| "No se encontró una versión compatible de Java.".to_string())?;
+    Ok((path, source_label))
 }
 
 /// Política centralizada de acceso offline:
@@ -522,17 +624,7 @@ pub async fn launch_game_flow(
         LaunchAccount::Offline { username } => {
             let valid_name =
                 ensure_offline_account_allowed_with_ownership(username, has_verified_mc)?;
-            (
-                ResolvedAuthParams {
-                    uuid_hex: compute_offline_uuid(&valid_name),
-                    username: valid_name,
-                    access_token: "0".to_string(),
-                    xuid: "0".to_string(),
-                    client_id: "0".to_string(),
-                    user_type: "legacy".to_string(),
-                },
-                true,
-            )
+            (resolve_offline_auth_params(&valid_name), true)
         }
         LaunchAccount::Nebula { account_id } => {
             let valid_account_id =
@@ -699,100 +791,26 @@ pub async fn launch_game_flow(
         .map(|j| j.major_version)
         .unwrap_or(8);
 
-    let custom_java = req
-        .custom_java_path
-        .as_deref()
-        .filter(|s| !s.trim().is_empty())
-        .or_else(|| target.java_path.as_deref().filter(|s| !s.trim().is_empty()))
-        .or_else(|| {
-            if launcher_cfg.java_path.trim().is_empty() {
-                None
-            } else {
-                Some(launcher_cfg.java_path.as_str())
-            }
-        });
-
-    let java_source_label = if req
-        .custom_java_path
-        .as_deref()
-        .map(|s| !s.trim().is_empty())
-        .unwrap_or(false)
+    let (java_console_path, java_source_label) = match resolve_java_console_for_launch(
+        &mc_dir,
+        &data_dir,
+        required_java,
+        req.custom_java_path.as_deref(),
+        target.java_path.as_deref(),
+        &launcher_cfg.java_path,
+    )
+    .await
     {
-        "override"
-    } else if target
-        .java_path
-        .as_deref()
-        .map(|s| !s.trim().is_empty())
-        .unwrap_or(false)
-    {
-        "instance.json"
-    } else if !launcher_cfg.java_path.trim().is_empty() {
-        "config.json"
-    } else {
-        "auto"
-    };
-
-    let java_console_path = if let Some(custom) = custom_java {
-        let p = PathBuf::from(custom.trim());
-        #[cfg(not(windows))]
-        let console_candidate = p;
-        #[cfg(windows)]
-        let console_candidate = if p
-            .file_name()
-            .and_then(|n| n.to_str())
-            .map(|n| n.eq_ignore_ascii_case("javaw.exe"))
-            .unwrap_or(false)
-        {
-            let j_exe = p.with_file_name("java.exe");
-            if j_exe.is_file() {
-                j_exe
-            } else {
-                p
-            }
-        } else {
-            p
-        };
-        if !console_candidate.is_file() {
-            let err = format!(
-                "Ruta de Java configurada inválida: {}",
-                console_candidate.display()
-            );
+        Ok(res) => res,
+        Err(err) => {
+            emit_log(&app, &run_id, &effective_version_id, "stderr", &err);
             emit_state(&app, &run_id, &effective_version_id, "error", None, &err);
             return Err(err);
         }
-        console_candidate.to_string_lossy().to_string()
-    } else {
-        let detected = tokio::task::spawn_blocking({
-            let sandbox = mc_dir.clone();
-            let d_dir = data_dir.clone();
-            move || detect_installed_javas_with_data_dir(Some(&sandbox), Some(&d_dir))
-        })
-        .await
-        .map_err(|e| format!("Error escaneando Java: {e}"))?;
-
-        let report = check_java_compatibility(required_java, &detected);
-        if !report.compatible {
-            emit_log(&app, &run_id, &effective_version_id, "stderr", &report.message);
-            emit_state(
-                &app,
-                &run_id,
-                &effective_version_id,
-                "error",
-                None,
-                &report.message,
-            );
-            return Err(report.message);
-        }
-        report
-            .selected
-            .map(|r| r.console_path)
-            .ok_or_else(|| "No se encontró una versión compatible de Java.".to_string())?
     };
 
-    let mut extra_jvm_flags = launcher_cfg.jvm_flags.clone();
-    for tok in launcher_cfg.jvm_args_raw.split_whitespace() {
-        extra_jvm_flags.push(tok.to_string());
-    }
+    let mut extra_jvm_flags =
+        merge_extra_jvm_flags(&launcher_cfg.jvm_flags, &launcher_cfg.jvm_args_raw);
 
     // Inyectar nebula-skin-agent.jar SOLO cuando la cuenta activa es Nebula Account.
     if let Some((neb_user, neb_uuid, neb_skin_url, neb_skin_model)) = nebula_agent_profile {
@@ -1275,6 +1293,197 @@ pub async fn stop_running_game(
     Ok(stopped)
 }
 
+#[cfg(any(test, debug_assertions))]
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Debug, Clone)]
+pub(crate) struct LaunchDryRunCommand {
+    pub spawn_exe: String,
+    pub args: Vec<String>,
+    pub java_path: String,
+    pub java_source: &'static str,
+    pub effective_version_id: String,
+    pub mc_version: String,
+    pub loader: String,
+    pub main_class: String,
+    pub game_dir: PathBuf,
+    pub natives_dir: PathBuf,
+    pub classpath: Vec<PathBuf>,
+    pub asset_index_id: String,
+    pub auth: ResolvedAuthParams,
+    pub logs: Vec<String>,
+}
+
+/// Construye el comando completo de arranque en modo `dry-run` reutilizando
+/// el pipeline real (instancia, perfil de loader, cadena `inheritsFrom`,
+/// classpath, natives, Java y argumentos JVM/juego) SIN lanzar Minecraft ni
+/// pedir tokens de Microsoft. Solo disponible en `debug`/`test`, jamás en `release`.
+#[cfg(any(test, debug_assertions))]
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) async fn prepare_launch_command_dry_run(
+    mc_dir: &Path,
+    data_dir: &Path,
+    version_id: &str,
+    instance_folder: Option<&str>,
+    offline_username: &str,
+    ram_mb: u32,
+    custom_java_path: Option<&str>,
+    width: Option<u32>,
+    height: Option<u32>,
+    connect_server: Option<&str>,
+) -> Result<LaunchDryRunCommand, String> {
+    let valid_name = validate_offline_username(offline_username)?;
+    let auth = resolve_offline_auth_params(&valid_name);
+    let launcher_cfg = load_launcher_config(data_dir);
+    let target = resolve_instance_launch_target(mc_dir, version_id, instance_folder)?;
+
+    let effective_version_id = match target.loader.as_str() {
+        "vanilla" => target.mc_version.clone(),
+        "fabric" | "quilt" | "forge" | "neoforge" | "optifine" => {
+            let loader_ver = target.loader_version.as_deref().ok_or_else(|| {
+                format!(
+                    "La instancia '{}' usa {} pero no define loaderVersion.",
+                    target.instance_folder, target.loader
+                )
+            })?;
+            ensure_loader_profile_json_with_mode(
+                mc_dir,
+                &target.loader,
+                &target.mc_version,
+                loader_ver,
+                true,
+            )
+            .await?
+        }
+        other => {
+            return Err(format!(
+                "El loader '{other}' de '{}' no está soportado aún.",
+                target.instance_folder
+            ));
+        }
+    };
+
+    let cancel = Arc::new(AtomicBool::new(false));
+    let prepared = prepare_version_files_with_mode_opt(
+        None,
+        mc_dir,
+        "dry-run",
+        &effective_version_id,
+        &cancel,
+        true,
+    )
+    .await?;
+
+    let required_java = prepared
+        .version_meta
+        .java_version
+        .as_ref()
+        .map(|j| j.major_version)
+        .unwrap_or(8);
+
+    let (java_path, java_source) = resolve_java_console_for_launch(
+        mc_dir,
+        data_dir,
+        required_java,
+        custom_java_path,
+        target.java_path.as_deref(),
+        &launcher_cfg.java_path,
+    )
+    .await?;
+
+    let extra_jvm_flags =
+        merge_extra_jvm_flags(&launcher_cfg.jvm_flags, &launcher_cfg.jvm_args_raw);
+    let connect_target = match connect_server.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(addr) => Some(validate_connect_server(addr)?),
+        None => None,
+    };
+
+    let launch_args = build_game_command_args(
+        &prepared.version_meta,
+        mc_dir,
+        &target.game_dir,
+        &prepared.natives_dir,
+        &prepared.classpath,
+        prepared.logging_xml_path.as_deref(),
+        &prepared.asset_index_id,
+        &auth,
+        ram_mb,
+        &extra_jvm_flags,
+        width,
+        height,
+        connect_target.as_ref(),
+    );
+    let (spawn_exe, args) =
+        resolve_command_invocation(&launcher_cfg.prepend_command, &java_path, &launch_args)?;
+
+    let logs = vec![
+        format!(
+            "Dry-run preparado para {} ({}) en {}",
+            target.instance_display_name,
+            effective_version_id,
+            target.game_dir.display()
+        ),
+        format!(
+            "Java {} [{}]: {}, RAM {} MB, jugador {} [{}]",
+            required_java, java_source, java_path, ram_mb, auth.username, auth.user_type
+        ),
+        format!(
+            "MainClass: {}, classpath ({} entradas), natives en {}",
+            prepared.version_meta.main_class,
+            prepared.classpath.len(),
+            prepared.natives_dir.display()
+        ),
+    ];
+
+    Ok(LaunchDryRunCommand {
+        spawn_exe,
+        args,
+        java_path,
+        java_source,
+        effective_version_id,
+        mc_version: target.mc_version,
+        loader: target.loader,
+        main_class: prepared.version_meta.main_class,
+        game_dir: target.game_dir,
+        natives_dir: prepared.natives_dir,
+        classpath: prepared.classpath,
+        asset_index_id: prepared.asset_index_id,
+        auth,
+        logs,
+    })
+}
+
+#[cfg(debug_assertions)]
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn smoke_check_detected_java(
+    mc_dir: Option<&Path>,
+    data_dir: Option<&Path>,
+) -> Result<(String, u32, String), String> {
+    let detected = detect_installed_javas_with_data_dir(mc_dir, data_dir);
+    let runtime = detected.first().ok_or_else(|| {
+        "No se detectó ningún binario de Java para comprobar java -version.".to_string()
+    })?;
+    let output = std::process::Command::new(&runtime.console_path)
+        .arg("-version")
+        .output()
+        .map_err(|e| format!("No se pudo ejecutar {} -version: {e}", runtime.console_path))?;
+    let combined = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    if !output.status.success() {
+        return Err(format!(
+            "{} -version falló ({}): {}",
+            runtime.console_path,
+            output.status,
+            combined.trim()
+        ));
+    }
+    let (major, _, _, _) = crate::core::java::parse_java_version_output(&combined)
+        .ok_or_else(|| format!("Salida inesperada de java -version: {}", combined.trim()))?;
+    Ok((runtime.console_path.clone(), major, combined.trim().to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1529,5 +1738,351 @@ mod tests {
             compute_offline_uuid("Notch"),
             "b50ad385829d3141a2167e7d7539ba7f"
         );
+    }
+
+    #[tokio::test]
+    async fn dry_run_builds_complete_vanilla_and_fabric_commands_with_spaced_paths_and_no_ms_tokens() {
+        use crate::core::http::compute_sha1_bytes;
+        use crate::core::vault::{save_accounts_store, StoredAccountMeta, SavedAccountType};
+
+        let root = std::env::temp_dir()
+            .join(format!("nebula dry run {}", uuid::Uuid::new_v4()))
+            .join("Sand Box Dir");
+        let mc_dir = root.join("mc with spaces");
+        let data_dir = root.join("data dir");
+
+        // 1. Java dummy en ruta con espacios (incluye javaw.exe + java.exe en Windows)
+        let java_bin_dir = root.join("Java 21 Spaces").join("bin");
+        std::fs::create_dir_all(&java_bin_dir).unwrap();
+        let java_exe = java_bin_dir.join(if cfg!(windows) { "java.exe" } else { "java" });
+        std::fs::write(&java_exe, b"stub-java-bin").unwrap();
+        #[cfg(windows)]
+        let javaw_exe = {
+            let p = java_bin_dir.join("javaw.exe");
+            std::fs::write(&p, b"stub-javaw-bin").unwrap();
+            p
+        };
+        #[cfg(not(windows))]
+        let javaw_exe = java_exe.clone();
+
+        // 2. Client JAR, librerías temporales (Vanilla + Fabric) y AssetIndex con SHA-1 real
+        let client_bytes = b"vanilla-client-1.21.1-jar";
+        let client_sha1 = compute_sha1_bytes(client_bytes);
+        let vanilla_ver_dir = mc_dir.join("versions").join("1.21.1");
+        std::fs::create_dir_all(&vanilla_ver_dir).unwrap();
+        std::fs::write(vanilla_ver_dir.join("1.21.1.jar"), client_bytes).unwrap();
+
+        let lib_vanilla_bytes = b"logging-lib-jar";
+        let lib_vanilla_sha1 = compute_sha1_bytes(lib_vanilla_bytes);
+        let lib_vanilla_rel = PathBuf::from("com/mojang/logging/1.2.7/logging-1.2.7.jar");
+        let lib_vanilla_path = mc_dir.join("libraries").join(&lib_vanilla_rel);
+        std::fs::create_dir_all(lib_vanilla_path.parent().unwrap()).unwrap();
+        std::fs::write(&lib_vanilla_path, lib_vanilla_bytes).unwrap();
+
+        let lib_fabric_path = mc_dir
+            .join("libraries")
+            .join("net/fabricmc/fabric-loader/0.16.10/fabric-loader-0.16.10.jar");
+        std::fs::create_dir_all(lib_fabric_path.parent().unwrap()).unwrap();
+        std::fs::write(&lib_fabric_path, b"fabric-loader-jar").unwrap();
+
+        let asset_bytes = br#"{"objects":{}}"#;
+        let asset_sha1 = compute_sha1_bytes(asset_bytes);
+        let asset_index_path = mc_dir.join("assets").join("indexes").join("17.json");
+        std::fs::create_dir_all(asset_index_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_index_path, asset_bytes).unwrap();
+
+        let vanilla_json = serde_json::json!({
+            "id": "1.21.1",
+            "type": "release",
+            "mainClass": "net.minecraft.client.main.Main",
+            "javaVersion": { "majorVersion": 21 },
+            "downloads": {
+                "client": {
+                    "url": "https://example.invalid/1.21.1.jar",
+                    "sha1": client_sha1,
+                    "size": client_bytes.len()
+                }
+            },
+            "assetIndex": {
+                "id": "17",
+                "url": "https://example.invalid/17.json",
+                "sha1": asset_sha1,
+                "size": asset_bytes.len()
+            },
+            "libraries": [
+                {
+                    "name": "com.mojang:logging:1.2.7",
+                    "downloads": {
+                        "artifact": {
+                            "path": "com/mojang/logging/1.2.7/logging-1.2.7.jar",
+                            "url": "https://example.invalid/logging-1.2.7.jar",
+                            "sha1": lib_vanilla_sha1,
+                            "size": lib_vanilla_bytes.len()
+                        }
+                    }
+                }
+            ],
+            "arguments": {
+                "jvm": [
+                    "-Djava.library.path=${natives_directory}",
+                    "-cp",
+                    "${classpath}"
+                ],
+                "game": [
+                    "--username", "${auth_player_name}",
+                    "--version", "${version_name}",
+                    "--gameDir", "${game_directory}",
+                    "--assetsDir", "${assets_root}",
+                    "--assetIndex", "${assets_index_name}",
+                    "--uuid", "${auth_uuid}",
+                    "--accessToken", "${auth_access_token}",
+                    "--clientId", "${clientid}",
+                    "--xuid", "${auth_xuid}",
+                    "--userType", "${user_type}",
+                    {"rules":[{"action":"allow","features":{"has_custom_resolution":true}}],"value":["--width","${resolution_width}","--height","${resolution_height}"]}
+                ]
+            }
+        });
+        std::fs::write(
+            vanilla_ver_dir.join("1.21.1.json"),
+            serde_json::to_vec_pretty(&vanilla_json).unwrap(),
+        )
+        .unwrap();
+
+        let fabric_profile_id = "fabric-loader-0.16.10-1.21.1";
+        let fabric_ver_dir = mc_dir.join("versions").join(fabric_profile_id);
+        std::fs::create_dir_all(&fabric_ver_dir).unwrap();
+        let fabric_json = serde_json::json!({
+            "id": fabric_profile_id,
+            "inheritsFrom": "1.21.1",
+            "type": "release",
+            "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+            "libraries": [
+                {
+                    "name": "net.fabricmc:fabric-loader:0.16.10",
+                    "url": "https://maven.fabricmc.net/"
+                }
+            ],
+            "arguments": {
+                "jvm": [],
+                "game": []
+            }
+        });
+        std::fs::write(
+            fabric_ver_dir.join(format!("{fabric_profile_id}.json")),
+            serde_json::to_vec_pretty(&fabric_json).unwrap(),
+        )
+        .unwrap();
+
+        // Instancias con espacios en el nombre
+        let vanilla_inst_dir = mc_dir.join("instances").join("Vanilla Espacios");
+        std::fs::create_dir_all(&vanilla_inst_dir).unwrap();
+        std::fs::write(
+            vanilla_inst_dir.join("instance.json"),
+            serde_json::json!({
+                "name": "Vanilla Espacios",
+                "mcVersion": "1.21.1",
+                "loader": "vanilla",
+                "loaderVersion": ""
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let fabric_inst_dir = mc_dir.join("instances").join("Fabric Espacios");
+        std::fs::create_dir_all(&fabric_inst_dir).unwrap();
+        std::fs::write(
+            fabric_inst_dir.join("instance.json"),
+            serde_json::json!({
+                "name": "Fabric Espacios",
+                "mcVersion": "1.21.1",
+                "loader": "fabric",
+                "loaderVersion": "0.16.10",
+                "javaPath": javaw_exe.to_string_lossy().to_string()
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        // Plantar cuenta dummy en accounts.json para asegurar que dry-run ignora auth MS y tokens
+        let mut store = AccountsStore::default();
+        store.accounts.push(StoredAccountMeta {
+            id: "ms:dummy-no-read".into(),
+            username: "NeverUsedMs".into(),
+            uuid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+            account_type: SavedAccountType::Microsoft,
+            owns_minecraft: false,
+            needs_reauth: false,
+            skin_url: None,
+            vault_file: Some("missing-should-not-open.dpapi".into()),
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
+            updated_at_epoch_ms: 1,
+        });
+        save_accounts_store(&data_dir, &store).unwrap();
+
+        // A. Dry-run Vanilla con override de Java y ruta con espacios
+        let v_plan = prepare_launch_command_dry_run(
+            &mc_dir,
+            &data_dir,
+            "1.21.1",
+            Some("Vanilla Espacios"),
+            "DryRunHero",
+            4096,
+            Some(&java_exe.to_string_lossy()),
+            Some(1280),
+            Some(720),
+            None,
+        )
+        .await
+        .expect("vanilla dry-run should build offline launch command");
+
+        assert_eq!(v_plan.java_source, "override");
+        assert_eq!(PathBuf::from(&v_plan.java_path), java_exe);
+        assert_eq!(PathBuf::from(&v_plan.spawn_exe), java_exe);
+        assert_eq!(v_plan.mc_version, "1.21.1");
+        assert_eq!(v_plan.loader, "vanilla");
+        assert_eq!(v_plan.game_dir, vanilla_inst_dir);
+        assert_eq!(v_plan.asset_index_id, "17");
+        assert_eq!(v_plan.auth.uuid_hex, compute_offline_uuid("DryRunHero"));
+        assert_eq!(v_plan.main_class, "net.minecraft.client.main.Main");
+        assert!(v_plan.natives_dir.is_dir());
+        assert!(v_plan.classpath.iter().all(|p| p.is_file()));
+        assert!(v_plan.classpath.iter().any(|p| p.ends_with("logging-1.2.7.jar")));
+        assert!(v_plan.classpath.iter().any(|p| p.ends_with("1.21.1.jar")));
+
+        assert!(v_plan.args.contains(&"-Xms512M".to_string()));
+        assert!(v_plan.args.contains(&"-Xmx4096M".to_string()));
+        assert!(v_plan
+            .args
+            .contains(&format!("-Djava.library.path={}", v_plan.natives_dir.display())));
+        let cp_idx = v_plan.args.iter().position(|a| a == "-cp").unwrap();
+        let cp_sep = if cfg!(windows) { ";" } else { ":" };
+        assert!(v_plan.args[cp_idx + 1].contains(cp_sep));
+        assert!(v_plan.args[cp_idx + 1].contains("mc with spaces"));
+        assert_eq!(
+            v_plan.args[v_plan.args.iter().position(|a| a == "--gameDir").unwrap() + 1],
+            vanilla_inst_dir.to_string_lossy().to_string()
+        );
+        assert_eq!(
+            v_plan.args[v_plan.args.iter().position(|a| a == "--assetsDir").unwrap() + 1],
+            mc_dir.join("assets").to_string_lossy().to_string()
+        );
+        assert_eq!(
+            v_plan.args[v_plan.args.iter().position(|a| a == "--uuid").unwrap() + 1],
+            compute_offline_uuid("DryRunHero")
+        );
+        assert_eq!(
+            v_plan.args[v_plan.args.iter().position(|a| a == "--accessToken").unwrap() + 1],
+            "0"
+        );
+        assert_eq!(
+            v_plan.args[v_plan.args.iter().position(|a| a == "--userType").unwrap() + 1],
+            "legacy"
+        );
+        assert!(v_plan.args.contains(&"net.minecraft.client.main.Main".to_string()));
+
+        // B. Dry-run Fabric heredando 1.21.1 + javaPath de instance.json
+        let f_plan = prepare_launch_command_dry_run(
+            &mc_dir,
+            &data_dir,
+            "1.21.1",
+            Some("Fabric Espacios"),
+            "FabricTester",
+            6144,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("fabric dry-run should resolve inheritsFrom + classpath + natives");
+
+        assert_eq!(f_plan.java_source, "instance.json");
+        assert_eq!(PathBuf::from(&f_plan.spawn_exe), java_exe);
+        assert_eq!(f_plan.effective_version_id, fabric_profile_id);
+        assert_eq!(f_plan.main_class, "net.fabricmc.loader.impl.launch.knot.KnotClient");
+        assert!(f_plan.natives_dir.is_dir());
+        assert!(f_plan.classpath.iter().all(|p| p.is_file()));
+        assert!(f_plan.classpath.iter().any(|p| p.ends_with("fabric-loader-0.16.10.jar")));
+        assert!(f_plan.classpath.iter().any(|p| p.ends_with("logging-1.2.7.jar")));
+        assert!(f_plan.classpath.iter().any(|p| p.ends_with("1.21.1.jar")));
+        assert!(f_plan.args.contains(&"-Xmx6144M".to_string()));
+        assert!(f_plan
+            .args
+            .contains(&"net.fabricmc.loader.impl.launch.knot.KnotClient".to_string()));
+        assert_eq!(
+            f_plan.args[f_plan.args.iter().position(|a| a == "--gameDir").unwrap() + 1],
+            fabric_inst_dir.to_string_lossy().to_string()
+        );
+        assert_eq!(
+            f_plan.args[f_plan.args.iter().position(|a| a == "--uuid").unwrap() + 1],
+            compute_offline_uuid("FabricTester")
+        );
+
+        // C. Cero tokens de Microsoft en comandos ni en logs diagnósticos
+        for combined in [v_plan.args.join(" "), v_plan.logs.join("\n"), f_plan.args.join(" "), f_plan.logs.join("\n")] {
+            assert!(!combined.contains("msa"));
+            assert!(!combined.contains(MICROSOFT_CLIENT_ID));
+            assert!(!combined.contains("M.R3_"));
+            assert!(!combined.contains("eyJ"));
+        }
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn unverified_vault_still_blocks_real_launch_in_release() {
+        use crate::core::vault::{save_accounts_store, StoredAccountMeta, SavedAccountType};
+
+        let dir = std::env::temp_dir().join(format!("nebula-vault-gate-{}", uuid::Uuid::new_v4()));
+
+        // Caso 1: AccountsStore completamente vacío -> sin elegibilidad verificada
+        let empty = AccountsStore::default();
+        assert!(!has_verified_launch_eligibility(&dir, &empty));
+        assert!(validate_offline_policy(true, has_verified_launch_eligibility(&dir, &empty)).is_err());
+
+        // Caso 2: accounts.json adulterado (owns_minecraft=true pero SIN secreto real en bóveda vault.rs)
+        let mut forged = AccountsStore::default();
+        forged.accounts.push(StoredAccountMeta {
+            id: "ms:forged".into(),
+            username: "ForgedUser".into(),
+            uuid: "0123456789abcdef0123456789abcdef".into(),
+            account_type: SavedAccountType::Microsoft,
+            owns_minecraft: true,
+            needs_reauth: false,
+            skin_url: None,
+            vault_file: Some("missing-vault.dpapi".into()),
+            linked_mc_uuid: None,
+            linked_mc_username: None,
+            linked_mc_verified: false,
+            updated_at_epoch_ms: 1,
+        });
+        save_accounts_store(&dir, &forged).unwrap();
+
+        assert!(!has_verified_launch_eligibility(&dir, &forged));
+        assert!(validate_offline_policy(true, has_verified_launch_eligibility(&dir, &forged)).is_err());
+
+        // Verificar también que el flujo real conserva `has_verified_vault_minecraft_account(&data_dir, &accounts_store)`
+        let src = include_str!("launcher.rs");
+        let flow_start = src.find("pub async fn launch_game_flow(").unwrap();
+        let flow_src = &src[flow_start..];
+        assert!(
+            flow_src.contains("has_verified_vault_minecraft_account(&data_dir, &accounts_store)"),
+            "launch_game_flow must enforce real vault verification in release"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn debug_java_binary_smoke_check_runs_dash_version() {
+        let (java_bin, major, version_output) = smoke_check_detected_java(None, None)
+            .expect("debug smoke check expects at least one installed Java runtime for `java -version`");
+        assert!(Path::new(&java_bin).is_file());
+        assert!(major >= 8, "expected Java >= 8, got {major}");
+        assert!(version_output.to_lowercase().contains("version"));
     }
 }
