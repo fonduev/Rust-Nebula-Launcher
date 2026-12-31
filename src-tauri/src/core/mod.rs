@@ -6,6 +6,7 @@ pub mod curseforge;
 pub mod diagnostics;
 pub mod discord_rpc;
 pub mod downloader;
+pub mod export;
 pub mod gpu_perf;
 pub mod http;
 pub mod importer;

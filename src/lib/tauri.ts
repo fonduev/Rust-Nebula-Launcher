@@ -1339,18 +1339,29 @@ export interface DetectedExternalInstance {
   name: string;
   path: string;
   mcVersion?: string | null;
+  loader?: string | null;
+  loaderVersion?: string | null;
+  ramMb?: number | null;
   hasWorlds: boolean;
   hasMods: boolean;
+  hasConfig: boolean;
+  hasScripts: boolean;
   hasResourcepacks: boolean;
   hasShaders: boolean;
+  hasScreenshots: boolean;
+  hasServers: boolean;
   hasOptions: boolean;
 }
 
 export interface ImportSelection {
   worlds: boolean;
   mods: boolean;
+  config: boolean;
+  scripts: boolean;
   resourcepacks: boolean;
   shaders: boolean;
+  screenshots: boolean;
+  servers: boolean;
   options: boolean;
 }
 
@@ -1359,8 +1370,12 @@ export interface ImportInstanceResult {
   instanceName: string;
   worldsCopied: number;
   modsCopied: number;
+  configCopied: number;
+  scriptsCopied: number;
   resourcepacksCopied: number;
   shadersCopied: number;
+  screenshotsCopied: number;
+  serversCopied: boolean;
   optionsCopied: boolean;
   skippedExisting: number;
   warnings: string[];
@@ -1441,6 +1456,75 @@ export async function exportInstanceMrpack(
   return invoke<ExportInstanceZipResult>("export_instance_mrpack_cmd", {
     instanceFolder,
     includeOverrides,
+  });
+}
+
+export type ExportFormatId =
+  | "mrpack"
+  | "curseforge"
+  | "prism"
+  | "gdlpack"
+  | "server"
+  | "backup"
+  | "world"
+  | "modlist";
+
+export interface ExportOptions {
+  format: ExportFormatId;
+  outputPath?: string | null;
+  includeMods?: boolean;
+  includeConfig?: boolean;
+  includeDefaultconfigs?: boolean;
+  includeKubejs?: boolean;
+  includeScripts?: boolean;
+  includeDatapacks?: boolean;
+  includeResourcepacks?: boolean;
+  includeShaderpacks?: boolean;
+  includeOptions?: boolean;
+  includeServers?: boolean;
+  includeSaves?: boolean;
+  includeScreenshots?: boolean;
+  includeLogs?: boolean;
+  includeUnresolvedInOverrides?: boolean;
+  serverOutputAsFolder?: boolean;
+  worldName?: string | null;
+  modlistFormat?: "html" | "md" | "csv" | "json" | "txt";
+  gameRunning?: boolean;
+  confirmedRunningSaves?: boolean;
+  excludeClientModFiles?: string[];
+}
+
+export interface ExportSuiteResult {
+  format: string;
+  outputPath: string;
+  entriesCount: number;
+  sizeBytes: number;
+  skippedClientMods: string[];
+  ambiguousMods: string[];
+  unresolvedMods: string[];
+  warnings: string[];
+  curseforgeNotice?: string | null;
+}
+
+export async function pickSaveFile(defaultName: string, extension: string): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<string | null>("pick_save_file_cmd", { defaultName, extension });
+}
+
+export async function exportUniversal(
+  instanceFolder: string,
+  options: ExportOptions
+): Promise<ExportSuiteResult> {
+  return invoke<ExportSuiteResult>("export_universal_cmd", { instanceFolder, options });
+}
+
+export async function importUniversalPackBase64(
+  zipBase64: string,
+  customName?: string | null
+): Promise<ModpackImportResult> {
+  return invoke<ModpackImportResult>("import_universal_pack_cmd", {
+    zipBase64,
+    customName: customName ?? null,
   });
 }
 

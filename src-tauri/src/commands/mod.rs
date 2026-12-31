@@ -1423,6 +1423,95 @@ pub async fn pick_directory_cmd(initial_dir: Option<String>) -> Result<Option<St
 }
 
 #[tauri::command]
+pub async fn export_universal_cmd(
+    instance_folder: String,
+    options: crate::core::export::ExportOptions,
+) -> Result<crate::core::export::ExportSuiteResult, String> {
+    let mc_dir = resolve_sandbox_mc_dir();
+    crate::core::export::export_universal(&mc_dir, &instance_folder, &options).await
+}
+
+#[tauri::command]
+pub async fn import_universal_pack_cmd(
+    zip_base64: String,
+    custom_name: Option<String>,
+) -> Result<ModpackImportResult, String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(zip_base64.trim())
+        .map_err(|_| "El archivo seleccionado no pudo leerse correctamente.".to_string())?;
+    let mc_dir = resolve_sandbox_mc_dir();
+    crate::core::export::import_universal_pack_bytes(&mc_dir, &bytes, custom_name.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn pick_save_file_cmd(
+    default_name: String,
+    extension: String,
+) -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(move || {
+        let safe_name = crate::core::export::sanitize_windows_filename(&default_name);
+        let ext = extension.trim().trim_start_matches('.').to_ascii_lowercase();
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let script = format!(
+                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; \
+                 Add-Type -AssemblyName System.Windows.Forms | Out-Null; \
+                 $d = New-Object System.Windows.Forms.SaveFileDialog; \
+                 $d.FileName = '{safe_name}'; \
+                 $d.Filter = 'Archivo (*.{ext})|*.{ext}|Todos (*.*)|*.*'; \
+                 if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.FileName }}"
+            );
+            let output = std::process::Command::new("powershell.exe")
+                .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", &script])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|_| format_picker_unavailable_message())?;
+            if !output.status.success() {
+                return Err(format_picker_unavailable_message());
+            }
+            let selected = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            return Ok(if selected.is_empty() { None } else { Some(selected) });
+        }
+        #[cfg(not(windows))]
+        {
+            let mut zenity = std::process::Command::new("zenity");
+            zenity.args([
+                "--file-selection",
+                "--save",
+                "--confirm-overwrite",
+                &format!("--filename={safe_name}"),
+            ]);
+            if let Ok(output) = zenity.output() {
+                if output.status.success() {
+                    let s = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    return Ok(if s.is_empty() { None } else { Some(s) });
+                }
+                if output.status.code() == Some(1) {
+                    return Ok(None);
+                }
+            }
+            let mut kdialog = std::process::Command::new("kdialog");
+            kdialog.args(["--getsavefilename", &safe_name]);
+            if let Ok(output) = kdialog.output() {
+                if output.status.success() {
+                    let s = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    return Ok(if s.is_empty() { None } else { Some(s) });
+                }
+                if output.status.code() == Some(1) {
+                    return Ok(None);
+                }
+            }
+            Err(format_picker_unavailable_message())
+        }
+    })
+    .await
+    .map_err(|_| format_picker_unavailable_message())?
+}
+
+#[tauri::command]
 pub fn open_directory_cmd(path: String) -> Result<String, String> {
     let dir = validate_open_directory_path(&path)?;
     #[cfg(windows)]

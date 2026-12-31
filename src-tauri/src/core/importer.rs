@@ -17,10 +17,17 @@ pub struct DetectedExternalInstance {
     pub name: String,
     pub path: String,
     pub mc_version: Option<String>,
+    pub loader: Option<String>,
+    pub loader_version: Option<String>,
+    pub ram_mb: Option<u32>,
     pub has_worlds: bool,
     pub has_mods: bool,
+    pub has_config: bool,
+    pub has_scripts: bool,
     pub has_resourcepacks: bool,
     pub has_shaders: bool,
+    pub has_screenshots: bool,
+    pub has_servers: bool,
     pub has_options: bool,
 }
 
@@ -29,8 +36,16 @@ pub struct DetectedExternalInstance {
 pub struct ImportSelection {
     pub worlds: bool,
     pub mods: bool,
+    #[serde(default)]
+    pub config: bool,
+    #[serde(default)]
+    pub scripts: bool,
     pub resourcepacks: bool,
     pub shaders: bool,
+    #[serde(default)]
+    pub screenshots: bool,
+    #[serde(default)]
+    pub servers: bool,
     pub options: bool,
 }
 
@@ -41,8 +56,12 @@ pub struct ImportInstanceResult {
     pub instance_name: String,
     pub worlds_copied: usize,
     pub mods_copied: usize,
+    pub config_copied: usize,
+    pub scripts_copied: usize,
     pub resourcepacks_copied: usize,
     pub shaders_copied: usize,
+    pub screenshots_copied: usize,
+    pub servers_copied: bool,
     pub options_copied: bool,
     pub skipped_existing: usize,
     pub warnings: Vec<String>,
@@ -55,53 +74,161 @@ fn dir_has_entries(path: &Path) -> bool {
         .is_some()
 }
 
+#[derive(Default)]
+struct ExternalMeta {
+    name: Option<String>,
+    mc_version: Option<String>,
+    loader: Option<String>,
+    loader_version: Option<String>,
+    ram_mb: Option<u32>,
+}
+
 fn inspect_game_dir(
     source: &str,
     source_label: &str,
     name: &str,
     dir: &Path,
-    mc_version: Option<String>,
+    meta: ExternalMeta,
 ) -> Option<DetectedExternalInstance> {
     if !dir.is_dir() {
         return None;
     }
+    let display_name = meta.name.unwrap_or_else(|| name.to_string());
     let path_str = dir.to_string_lossy().to_string();
-    let id = format!("{source}:{name}:{}", path_str.len());
+    let id = format!("{source}:{display_name}:{}", path_str.len());
     Some(DetectedExternalInstance {
         id,
         source: source.to_string(),
         source_label: source_label.to_string(),
-        name: name.to_string(),
+        name: display_name,
         path: path_str,
-        mc_version,
+        mc_version: meta.mc_version,
+        loader: meta.loader,
+        loader_version: meta.loader_version,
+        ram_mb: meta.ram_mb,
         has_worlds: dir_has_entries(&dir.join("saves")),
         has_mods: dir_has_entries(&dir.join("mods")),
+        has_config: dir_has_entries(&dir.join("config")) || dir_has_entries(&dir.join("defaultconfigs")),
+        has_scripts: dir_has_entries(&dir.join("kubejs")) || dir_has_entries(&dir.join("scripts")),
         has_resourcepacks: dir_has_entries(&dir.join("resourcepacks")),
         has_shaders: dir_has_entries(&dir.join("shaderpacks")),
+        has_screenshots: dir_has_entries(&dir.join("screenshots")),
+        has_servers: dir.join("servers.dat").is_file(),
         has_options: dir.join("options.txt").is_file(),
     })
 }
 
-fn read_prism_mc_version(instance_root: &Path) -> Option<String> {
-    let raw = fs::read_to_string(instance_root.join("mmc-pack.json")).ok()?;
-    let json: serde_json::Value = serde_json::from_str(&raw).ok()?;
-    json.get("components")?.as_array()?.iter().find_map(|c| {
-        if c.get("uid")?.as_str()? == "net.minecraft" {
-            c.get("version")?.as_str().map(str::to_string)
-        } else {
-            None
+fn read_prism_meta(instance_root: &Path) -> ExternalMeta {
+    let mut meta = ExternalMeta::default();
+    if let Ok(raw) = fs::read_to_string(instance_root.join("mmc-pack.json")) {
+        if let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) {
+            if let Some(arr) = json.get("components").and_then(|c| c.as_array()) {
+                for c in arr {
+                    let uid = c.get("uid").and_then(|v| v.as_str()).unwrap_or("");
+                    let ver = c.get("version").and_then(|v| v.as_str()).map(str::to_string);
+                    match uid {
+                        "net.minecraft" => meta.mc_version = ver,
+                        "net.fabricmc.fabric-loader" => {
+                            meta.loader = Some("fabric".into());
+                            meta.loader_version = ver;
+                        }
+                        "org.quiltmc.quilt-loader" => {
+                            meta.loader = Some("quilt".into());
+                            meta.loader_version = ver;
+                        }
+                        "net.neoforged" | "net.neoforged.neoforge" => {
+                            meta.loader = Some("neoforge".into());
+                            meta.loader_version = ver;
+                        }
+                        "net.minecraftforge" => {
+                            meta.loader = Some("forge".into());
+                            meta.loader_version = ver;
+                        }
+                        _ => {}
+                    }
+                }
+            }
         }
-    })
+    }
+    if let Ok(cfg) = fs::read_to_string(instance_root.join("instance.cfg")) {
+        for line in cfg.lines() {
+            let Some((k, v)) = line.split_once('=') else { continue };
+            match k.trim() {
+                "name" if !v.trim().is_empty() => meta.name = Some(v.trim().to_string()),
+                "MaxMemAlloc" => meta.ram_mb = v.trim().parse::<u32>().ok().filter(|n| *n >= 512),
+                _ => {}
+            }
+        }
+    }
+    meta
 }
 
-fn read_cf_mc_version(instance_root: &Path) -> Option<String> {
-    let raw = fs::read_to_string(instance_root.join("minecraftinstance.json")).ok()?;
-    let json: serde_json::Value = serde_json::from_str(&raw).ok()?;
-    json.get("baseModLoader")
+fn read_modrinth_app_meta(app_dir: &Path, profile_name: &str) -> ExternalMeta {
+    let mut meta = ExternalMeta::default();
+    let db_path = app_dir.join("app.db");
+    if !db_path.is_file() {
+        return meta;
+    }
+    // Copia temporal de solo lectura: jamás abrir ni escribir el app.db original.
+    let Ok(tmp_file) = tempfile::NamedTempFile::new() else {
+        return meta;
+    };
+    if fs::copy(&db_path, tmp_file.path()).is_err() {
+        return meta;
+    }
+    let Ok(bytes) = fs::read(tmp_file.path()) else {
+        return meta;
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    if let Some(pos) = text.find(profile_name) {
+        let start = pos.saturating_sub(64);
+        let end = (pos + profile_name.len() + 256).min(text.len());
+        let slice = &text[start..end];
+        for loader in ["neoforge", "fabric", "quilt", "forge"] {
+            if slice.contains(loader) {
+                meta.loader = Some(loader.to_string());
+                break;
+            }
+        }
+        for tok in slice.split(|c: char| !(c.is_ascii_digit() || c == '.')) {
+            if tok.starts_with("1.") && tok.len() >= 4 && tok.len() <= 8 {
+                meta.mc_version = Some(tok.trim_end_matches('.').to_string());
+                break;
+            }
+        }
+    }
+    meta
+}
+
+fn read_cf_meta(instance_root: &Path) -> ExternalMeta {
+    let mut meta = ExternalMeta::default();
+    let Ok(raw) = fs::read_to_string(instance_root.join("minecraftinstance.json")) else {
+        return meta;
+    };
+    let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return meta;
+    };
+    meta.name = json.get("name").and_then(|v| v.as_str()).map(str::to_string);
+    meta.mc_version = json
+        .get("baseModLoader")
         .and_then(|b| b.get("minecraftVersion"))
         .or_else(|| json.get("gameVersion"))
         .and_then(|v| v.as_str())
-        .map(str::to_string)
+        .map(str::to_string);
+    if let Some(loader_id) = json
+        .get("baseModLoader")
+        .and_then(|b| b.get("name"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_ascii_lowercase())
+    {
+        for l in ["neoforge", "fabric", "quilt", "forge"] {
+            if loader_id.contains(l) {
+                meta.loader = Some(l.to_string());
+                break;
+            }
+        }
+    }
+    meta
 }
 
 pub fn detect_external_instances() -> Vec<DetectedExternalInstance> {
@@ -166,7 +293,7 @@ pub fn detect_external_instances() -> Vec<DetectedExternalInstance> {
             continue;
         }
         if source == "minecraft" {
-            if let Some(item) = inspect_game_dir(&source, &label, "Minecraft oficial (.minecraft)", &root, None) {
+            if let Some(item) = inspect_game_dir(&source, &label, "Minecraft oficial (.minecraft)", &root, ExternalMeta::default()) {
                 found.push(item);
             }
             continue;
@@ -183,19 +310,22 @@ pub fn detect_external_instances() -> Vec<DetectedExternalInstance> {
             if name.starts_with('.') || name == "_LAUNCHER_TEMP" {
                 continue;
             }
-            let (game_dir, mc_ver) = if source == "prism" || source == "multimc" {
+            let (game_dir, meta) = if source == "prism" || source == "multimc" {
                 let g = if p.join(".minecraft").is_dir() {
                     p.join(".minecraft")
                 } else {
                     p.join("minecraft")
                 };
-                (g, read_prism_mc_version(&p))
+                (g, read_prism_meta(&p))
             } else if source == "curseforge" {
-                (p.clone(), read_cf_mc_version(&p))
+                (p.clone(), read_cf_meta(&p))
+            } else if source == "modrinth" {
+                let app_dir = root.parent().unwrap_or(&root);
+                (p.clone(), read_modrinth_app_meta(app_dir, &name))
             } else {
-                (p.clone(), None)
+                (p.clone(), ExternalMeta::default())
             };
-            if let Some(item) = inspect_game_dir(&source, &label, &name, &game_dir, mc_ver) {
+            if let Some(item) = inspect_game_dir(&source, &label, &name, &game_dir, meta) {
                 found.push(item);
             }
         }
@@ -233,6 +363,16 @@ fn validate_source_dir(raw: &str) -> Result<PathBuf, String> {
     fs::canonicalize(p).map_err(|e| format!("No se pudo acceder a la carpeta de origen: {e}"))
 }
 
+fn is_forbidden_account_entry(name: &str) -> bool {
+    let low = name.to_ascii_lowercase();
+    matches!(
+        low.as_str(),
+        "accounts.json" | "launcher_accounts.json" | "vault" | "sessions" | "cookies" | "usercache.json"
+    ) || low.contains("token")
+        || low.contains("secret")
+        || low.contains("apikey")
+}
+
 fn copy_dir_recursive_safe(
     src_root: &Path,
     src_dir: &Path,
@@ -253,6 +393,9 @@ fn copy_dir_recursive_safe(
     let rd = fs::read_dir(src_dir).map_err(|e| format!("Error leyendo origen: {e}"))?;
     for entry in rd.flatten() {
         let fname = entry.file_name().to_string_lossy().to_string();
+        if is_forbidden_account_entry(&fname) {
+            continue;
+        }
         validate_safe_entry_name(&fname)?;
         let sp = entry.path();
         let fmeta = match fs::symlink_metadata(&sp) {
@@ -406,6 +549,18 @@ pub fn import_external_instance(
     } else {
         0
     };
+    let config_copied = if selection.config {
+        copy_top_items(&src_root, "config", &canon_dst, false, overwrite_existing, &mut skipped_existing)?
+            + copy_top_items(&src_root, "defaultconfigs", &canon_dst, false, overwrite_existing, &mut skipped_existing)?
+    } else {
+        0
+    };
+    let scripts_copied = if selection.scripts {
+        copy_top_items(&src_root, "kubejs", &canon_dst, false, overwrite_existing, &mut skipped_existing)?
+            + copy_top_items(&src_root, "scripts", &canon_dst, false, overwrite_existing, &mut skipped_existing)?
+    } else {
+        0
+    };
     let resourcepacks_copied = if selection.resourcepacks {
         copy_top_items(&src_root, "resourcepacks", &canon_dst, false, overwrite_existing, &mut skipped_existing)?
     } else {
@@ -416,6 +571,24 @@ pub fn import_external_instance(
     } else {
         0
     };
+    let screenshots_copied = if selection.screenshots {
+        copy_top_items(&src_root, "screenshots", &canon_dst, false, overwrite_existing, &mut skipped_existing)?
+    } else {
+        0
+    };
+    let mut servers_copied = false;
+    if selection.servers {
+        let src_srv = src_root.join("servers.dat");
+        if src_srv.is_file() && !fs::symlink_metadata(&src_srv).map(|m| m.file_type().is_symlink()).unwrap_or(true) {
+            let dst_srv = canon_dst.join("servers.dat");
+            if dst_srv.exists() && !overwrite_existing {
+                skipped_existing += 1;
+            } else {
+                fs::copy(&src_srv, &dst_srv).map_err(|e| format!("Error copiando servers.dat: {e}"))?;
+                servers_copied = true;
+            }
+        }
+    }
     let mut options_copied = false;
     if selection.options {
         let src_opt = src_root.join("options.txt");
@@ -465,8 +638,12 @@ pub fn import_external_instance(
         instance_name: safe_name,
         worlds_copied,
         mods_copied,
+        config_copied,
+        scripts_copied,
         resourcepacks_copied,
         shaders_copied,
+        screenshots_copied,
+        servers_copied,
         options_copied,
         skipped_existing,
         warnings,
@@ -493,8 +670,12 @@ mod tests {
         let sel = ImportSelection {
             worlds: true,
             mods: true,
+            config: false,
+            scripts: false,
             resourcepacks: false,
             shaders: false,
+            screenshots: false,
+            servers: false,
             options: true,
         };
         let res = import_external_instance(
@@ -548,8 +729,12 @@ mod tests {
         let sel = ImportSelection {
             worlds: true,
             mods: false,
+            config: false,
+            scripts: false,
             resourcepacks: false,
             shaders: false,
+            screenshots: false,
+            servers: false,
             options: false,
         };
         assert!(validate_source_dir("../escape").is_err());

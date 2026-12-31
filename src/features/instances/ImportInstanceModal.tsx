@@ -30,8 +30,12 @@ export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
   const [selection, setSelection] = useState<ImportSelection>({
     worlds: true,
     mods: true,
+    config: true,
+    scripts: false,
     resourcepacks: true,
     shaders: true,
+    screenshots: false,
+    servers: true,
     options: true,
   });
   const [busy, setBusy] = useState(false);
@@ -63,11 +67,16 @@ export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
     setSourcePath(item.path);
     setTargetName(item.name.replace(/\(\.minecraft\)/gi, "").trim() || "Instancia importada");
     if (item.mcVersion) setMcVersion(item.mcVersion);
+    if (item.loader) setLoader(item.loader);
     setSelection({
       worlds: item.hasWorlds,
       mods: item.hasMods,
+      config: item.hasConfig,
+      scripts: item.hasScripts,
       resourcepacks: item.hasResourcepacks,
       shaders: item.hasShaders,
+      screenshots: item.hasScreenshots,
+      servers: item.hasServers,
       options: item.hasOptions,
     });
     setError(null);
@@ -183,6 +192,8 @@ export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
                         <div className="truncate text-[10px] text-[#71717A]">
                           {item.sourceLabel}
                           {item.mcVersion ? ` · ${item.mcVersion}` : ""}
+                          {item.loader ? ` · ${item.loader}` : ""}
+                          {item.ramMb ? ` · ${Math.round(item.ramMb / 1024)} GB` : ""}
                         </div>
                       </div>
                       {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#FAFAFA]" />}
@@ -268,8 +279,12 @@ export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
                 [
                   ["worlds", "Mundos (saves/)"],
                   ["mods", "Mods"],
+                  ["config", "Config (config/ + defaultconfigs/)"],
+                  ["scripts", "Scripts / KubeJS"],
                   ["resourcepacks", "Packs de recursos"],
                   ["shaders", "Shaders"],
+                  ["screenshots", "Capturas (screenshots/)"],
+                  ["servers", "Servidores (servers.dat)"],
                   ["options", "Opciones (options.txt)"],
                 ] as const
               ).map(([key, label]) => (
@@ -310,8 +325,11 @@ export const ImportInstanceModal: React.FC<ImportInstanceModalProps> = ({
               </div>
               <p className="mt-1 text-[11px] text-[#A1A1AA]">
                 {summary.worldsCopied} mundos · {summary.modsCopied} mods ·{" "}
-                {summary.resourcepacksCopied} packs de recursos · {summary.shadersCopied} shaders
-                {summary.optionsCopied ? " · options.txt copiado" : ""}
+                {summary.configCopied} config · {summary.scriptsCopied} scripts ·{" "}
+                {summary.resourcepacksCopied} packs · {summary.shadersCopied} shaders ·{" "}
+                {summary.screenshotsCopied} capturas
+                {summary.serversCopied ? " · servers.dat" : ""}
+                {summary.optionsCopied ? " · options.txt" : ""}
                 {summary.skippedExisting > 0
                   ? ` · ${summary.skippedExisting} omitidos por ya existir`
                   : ""}
