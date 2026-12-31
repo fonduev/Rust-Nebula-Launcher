@@ -1,6 +1,6 @@
 [package]
 name = "nebula-launcher"
-version = "0.1.5"
+version = "0.1.6"
 description = "Nebula Launcher - Minecraft Launcher escrito en Rust + Tauri 2"
 authors = ["Nebula Studios"]
 edition = "2021"

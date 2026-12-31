@@ -1,5 +1,16 @@
 # Changelog — Nebula Launcher (Rust)
 
+## v0.1.6 — 2026-12-30
+
+- **Onboarding, guía rápida e importación inicial:** asistente de 3 pasos (`OnboardingModal`) con idioma, apariencia básica, RAM con chips seguros, estado/descarga de Java y carpeta de datos editable; recorrido interactivo por la barra lateral (`SidebarWalkthrough`) y flujo diferido de importación (`Importar ahora` / `Más tarde` + tooltip contextual en `Instancias`).
+- **Importador y suite universal de exportación (Windows ↔ Linux):** detección de solo lectura de `.minecraft`, Modrinth App, Prism/MultiMC y CurseForge (lectura de metadatos sin modificar el origen y 9 casillas selectivas). Exportación/importación en streaming en 8 formatos (`.mrpack`, CurseForge `.zip` sin IDs inventados, Prism/MultiMC, `.gdlpack`, Server Pack con vista previa de mods solo-cliente/dudosos y `start.sh` `0o755`, Respaldo portable, Mundo individual y Lista de mods), con validación de nombres reservados, colisiones y symlinks.
+- **Taller de mods mejorado:** resolución recursiva de dependencias `required` de Modrinth con detección de ciclos/duplicados, verificación y actualización de mods con respaldo y rollback (`.update-backup/`), y soporte opcional de proxy CurseForge (`NEBULA_CURSEFORGE_PROXY_URL`) sin claves embebidas.
+- **Soporte, diagnóstico y limpieza:** botón **Exportar diagnóstico** (`.zip` sanitizado redactando rutas personales, correos, tokens y claves), traductor humano de errores de cierre en consola, instalador de Adoptium Java, limpiador de cachés, controles de cuenta y borrado de datos locales.
+- **Autenticación y sesión:** auto-restauración de la última sesión activa al arrancar (`microsoft` / `nebula` / `local`), retorno automático de ventana y deep link `nebula://verified`, página `docs/reset-password.html` y verificación opcional por código OTP de 6 dígitos en `AccountGateView`.
+- **Social, servidor destacado y atajos:** switch de privacidad de actividad (`Mostrar qué estoy jugando` / `Oculto`) respetado por Supabase Presence y Discord RPC, bloqueo local de usuarios y migración SQL documentada para reportes (`supabase/migrations/20261230_social_reports.sql`); tarjeta editable de servidor destacado con caché SLP de 60s y paleta rápida **`Ctrl+K` / `Cmd+K`**.
+- **Animación de entrada y localización ES/EN:** restaurado el zoom limpio de `SplashIntro` sobre `#09090B` eliminando la barra de carga introducida al restaurar sesión (ahora con único montaje raíz en paralelo y fallback limpio sin barra para sesiones lentas); diccionario `src/i18n/app.ts` validado por `scripts/check_i18n.js` (`417` claves ES/EN: `docs=311`, `app=106`, `MISSING=0`) y logs sanitizados también al exportar paquetes.
+- **Ajustes, web y accesibilidad:** Ajustes reorganizados en 4 pestañas, `:focus-visible` en `#FAFAFA`, soporte de `prefers-reduced-motion`, galería accesible rescatada en `docs/` (`workshop.webp`, `client.webp`) y verificación automática de referencias rotas (`DOCS_BROKEN_REFS=0`).
+
 ## v0.1.5 — 2026-12-30
 
 - **Paridad Windows ↔ Linux en sesiones:** en Linux se mantiene Secret Service (`keyring`) como primera opción y, cuando no hay daemon o llavero desbloqueado, se usa fallback automático a `~/.config/nebula-launcher/sessions/` (directorio `0700`, archivo `0600`) con aviso discreto en la UI. DPAPI en Windows permanece intacto.
