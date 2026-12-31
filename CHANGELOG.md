@@ -1,5 +1,11 @@
 # Changelog — Nebula Launcher (Rust)
 
+## v0.1.7 — 2026-12-30
+
+- **Asistente gráfico online para Linux (`NebulaSetup-linux-x86_64`):** instalador paso a paso en espacio de usuario (sin `sudo`) con estética Obsidiana & Blanco Puro (`eframe`/`egui` `0.31`, `wayland`/`x11`/`glow`, ES/EN), descarga únicamente desde `releases/latest/download/latest.json` con allowlist estricta de dominios HTTPS de GitHub Releases, doble verificación (`SHA256SUMS.txt` + firma Ed25519 `.sig`/`signature`), accesos directos `.desktop` escapados, iconos `hicolor`, soporte `nebula://` y desinstalador gráfico (`--uninstall`) que conserva los datos del usuario por defecto.
+- **Seguridad reforzada en Windows (`NebulaSetup.exe`):** añadida la misma allowlist estricta de dominios HTTPS en cada salto de redirección (`github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`).
+- **Página de descarga (`download.html`):** la pestaña Linux ahora ofrece directamente `NebulaSetup-linux-x86_64` con el comando `chmod +x && ./`, botón secundario `.deb`, enlace a `.AppImage`, `SHA256SUMS.txt` y *Descargas directas*.
+
 ## v0.1.6 — 2026-12-30
 
 - **Onboarding, guía rápida e importación inicial:** asistente de 3 pasos (`OnboardingModal`) con idioma, apariencia básica, RAM con chips seguros, estado/descarga de Java y carpeta de datos editable; recorrido interactivo por la barra lateral (`SidebarWalkthrough`) y flujo diferido de importación (`Importar ahora` / `Más tarde` + tooltip contextual en `Instancias`).

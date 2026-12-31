@@ -39,6 +39,8 @@
       "dl.chmod": "Después de verificar el archivo, dale permiso de ejecución y ábrelo.",
       "dl.btn.deb": "Paquete Debian (.deb)",
       "dl.btn.image": "Descargar AppImage",
+      "dl.btn.linux_setup": "Descargar asistente (Linux)",
+      "dl.btn.direct": "Descargas directas",
       "dl.box.desc.linux": "Al instalar aceptas los <a href=\"terms.html\">Términos y EULA</a> y la <a href=\"privacy.html\">Política de privacidad</a>.",
       "dl.box.title.linux": "Nebula Launcher para Linux x86_64",
       "dl.fallback.note": "Consulta en GitHub qué instaladores están disponibles.",
@@ -382,6 +384,8 @@
       "dl.chmod": "After verifying the file, make it executable and open it.",
       "dl.btn.deb": "Debian package (.deb)",
       "dl.btn.image": "Download AppImage",
+      "dl.btn.linux_setup": "Download setup wizard",
+      "dl.btn.direct": "Direct downloads",
       "dl.box.desc.linux": "Installing means agreeing to the <a href=\"terms.html\">Terms & EULA</a> and <a href=\"privacy.html\">Privacy Policy</a>.",
       "dl.box.title.linux": "Nebula Launcher for Linux x86_64",
       "dl.fallback.note": "Check GitHub for available installers.",
@@ -953,17 +957,18 @@
       });
     }
 
+    var linuxSetup = asset(/^NebulaSetup-linux-x86_64$/i);
     var image = asset(/\.AppImage$/i);
     var deb = asset(/\.deb$/i);
     var bootstrap = asset(/^NebulaSetup\.exe$/i);
     var nsis = asset(/-setup\.exe$/i);
     var sums = asset(/^SHA256SUMS\.txt$/i);
-    var hasLinux = !!(image || deb);
+    var hasLinux = !!(linuxSetup || image || deb);
     var hasWindows = !!(bootstrap || nsis);
     var linux = hasLinux && (requestedPlatform === "linux" || !hasWindows);
     var platform = linux ? "linux" : "windows";
-    var primary = linux ? image || deb : bootstrap || nsis;
-    var secondary = linux ? image && deb : bootstrap && nsis;
+    var primary = linux ? linuxSetup || image || deb : bootstrap || nsis;
+    var secondary = linux ? (linuxSetup ? deb || image : image && deb) : bootstrap && nsis;
 
     document.getElementById("dl-platforms").hidden = !hasLinux || !hasWindows;
     document.querySelectorAll("[data-platform]").forEach(function (button) {
@@ -983,19 +988,27 @@
     var btn = document.getElementById("dl-primary-btn");
     btn.href = primary ? primary.browser_download_url : GITHUB_RELEASES_URL;
     btn.textContent = t(!primary ? "dl.btn.primary_fallback" : linux
-      ? image ? "dl.btn.image" : "dl.btn.deb"
+      ? linuxSetup ? "dl.btn.linux_setup" : image ? "dl.btn.image" : "dl.btn.deb"
       : bootstrap ? "dl.btn.bootstrap" : "dl.btn.classic_nsis");
     var alt = document.getElementById("dl-secondary-btn");
     alt.hidden = !secondary;
     alt.href = secondary ? secondary.browser_download_url : GITHUB_RELEASES_URL;
-    alt.textContent = secondary ? t(linux ? "dl.btn.deb" : "dl.btn.classic_nsis") : "";
+    alt.textContent = secondary ? t(linux
+      ? secondary === image ? "dl.btn.image" : "dl.btn.deb"
+      : "dl.btn.classic_nsis") : "";
+    var altImg = document.getElementById("dl-alt-image-btn");
+    if (altImg) {
+      altImg.hidden = !(linux && linuxSetup && image && secondary !== image);
+      altImg.href = image ? image.browser_download_url : GITHUB_RELEASES_URL + "/latest";
+    }
     var checksum = document.getElementById("dl-checksum-btn");
     checksum.hidden = !primary || !sums;
     checksum.href = sums ? sums.browser_download_url : GITHUB_RELEASES_URL;
     document.getElementById("dl-filename").textContent = primary ? primary.name : t("dl.fallback.note");
     var chmod = document.getElementById("dl-chmod");
-    chmod.hidden = !linux || !image;
-    if (linux && image) chmod.querySelector("code").textContent = "chmod +x ./" + image.name;
+    chmod.hidden = !linux || !(linuxSetup || image);
+    if (linux && linuxSetup) chmod.querySelector("code").textContent = "chmod +x " + linuxSetup.name + " && ./" + linuxSetup.name;
+    else if (linux && image) chmod.querySelector("code").textContent = "chmod +x ./" + image.name;
     document.getElementById("dl-verify").textContent = linux
       ? "sha256sum ./" + primary.name
       : "Get-FileHash -Algorithm SHA256 .\\" + (primary ? primary.name : "NebulaSetup.exe");
