@@ -1,5 +1,10 @@
 # Changelog — Nebula Launcher (Rust)
 
+## v0.1.9 — 2026-12-31
+
+- **Política de licencia configurable (`REQUIRE_VERIFIED_LICENSE`).** La comprobación de licencia en `validate_offline_policy` y `ensure_nebula_launch_allowed_with_ownership` queda condicionada a la constante `REQUIRE_VERIFIED_LICENSE` (actualmente `false`).
+- **Lanzamiento desbloqueado en el frontend.** `canLaunchNow` en `App.tsx` ya no bloquea el botón de juego por `offlineUnlocked` y actualiza los mensajes de aviso cuando no hay cuenta seleccionada.
+
 ## v0.1.8 — 2026-12-30
 
 - **Perfiles Premium e invitado.** Entra con Microsoft o usa un apodo opcional para gestionar instancias y mods. El perfil de invitado no inicia Minecraft ni abre una demo.
