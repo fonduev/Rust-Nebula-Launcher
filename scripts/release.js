@@ -15,6 +15,8 @@ export function prepareRelease(source, destination, repo, tag, version) {
     return matches[0];
   }
   const setup = one(/^NebulaSetup\.exe$/);
+  const linuxSetups = paths.filter(path => /^NebulaSetup-linux-x86_64$/.test(basename(path)));
+  if (linuxSetups.length > 1) throw new Error("Expected at most one NebulaSetup-linux-x86_64");
   const nsis = one(/_x64-setup\.exe$/);
   const image = one(/\.AppImage$/);
   const deb = one(/\.deb$/);
@@ -26,7 +28,8 @@ export function prepareRelease(source, destination, repo, tag, version) {
     copyFileSync(path, join(destination, name));
     return name;
   }
-  for (const path of [setup, nsis, image, deb]) {
+  const assets = [setup, ...linuxSetups, nsis, image, deb];
+  for (const path of assets) {
     const name = stage(path);
     sums.push(createHash("sha256").update(readFileSync(path)).digest("hex") + "  " + name);
   }

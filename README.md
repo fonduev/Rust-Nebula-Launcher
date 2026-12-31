@@ -42,7 +42,15 @@ npm run tauri dev
 
 Install the [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/) plus libdbus-1-dev. The desktop needs xdg-utils and wl-clipboard on Wayland or xclip on X11 to copy screenshots. Secret Service (e.g. GNOME Keyring) is used first when unlocked; otherwise Nebula falls back to `$XDG_CONFIG_HOME/nebula-launcher/sessions/` (`0700` dir / `0600` file). The default game data folder is `$XDG_DATA_HOME/nebula-launcher/Nebula-Minecraft-Sandbox` (normally under `~/.local/share`). Use `NEBULA_SANDBOX_MC_DIR` for a custom location.
 
-The CI workflow runs checks on Windows and Ubuntu 22.04. Pushes to linux-port and manual CI runs also create **unsigned test packages** without publishing a release. The tagged release workflow requires both builds and signs the NSIS and AppImage updater artifacts. Debian users should install the newer .deb through their package manager. The custom installer is Windows-only.
+The CI workflow runs checks on Windows and Ubuntu 22.04. Pushes to linux-port and manual CI runs also create **unsigned test packages** without publishing a release. The tagged release workflow requires both builds and signs the NSIS and AppImage updater artifacts.
+
+Linux users can run the online-only setup wizard (`NebulaSetup-linux-x86_64`, built on Ubuntu 22.04 for broad `glibc` compatibility; requires no `sudo`, verifies `SHA256SUMS.txt` + Ed25519 signature, and supports `--uninstall`):
+
+```bash
+chmod +x NebulaSetup-linux-x86_64 && ./NebulaSetup-linux-x86_64
+```
+
+Prefer `.deb` or need restricted-network downloads? Use [Direct downloads](https://github.com/fonduev/Rust-Nebula-Launcher/releases/latest) on GitHub Releases.
 
 ## Releases & Verification
 

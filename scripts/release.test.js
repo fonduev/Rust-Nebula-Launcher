@@ -27,3 +27,22 @@ test("Both native updaters, all four checksums and required signatures", t => {
   assert.equal(sums.length, 4);
   for (const line of sums) assert.match(line, /^[0-9a-f]{64}  [\w.-]+$/);
 });
+
+test("Includes NebulaSetup-linux-x86_64 in release artifacts and SHA256SUMS when built", t => {
+  const dir = mkdtempSync(join(tmpdir(), "nebula-release-linux-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const src = join(dir, "bundles", "nested");
+  const out = join(dir, "out");
+  mkdirSync(src, { recursive: true });
+  const nsis = "Nebula Launcher_1.0.0_x64-setup.exe";
+  const image = "Nebula Launcher_1.0.0_amd64.AppImage";
+  for (const file of ["NebulaSetup.exe", "NebulaSetup-linux-x86_64", nsis, image, "Nebula.deb"]) {
+    writeFileSync(join(src, file), file);
+  }
+  writeFileSync(join(src, nsis + ".sig"), "win-sig\n");
+  writeFileSync(join(src, image + ".sig"), "linux-sig\n");
+  prepareRelease(join(dir, "bundles"), out, "owner/repo", "v1.0.0", "1.0.0");
+  const sums = readFileSync(join(out, "SHA256SUMS.txt"), "utf8").trim().split("\n");
+  assert.equal(sums.length, 5);
+  assert.ok(sums.some(l => l.endsWith("  NebulaSetup-linux-x86_64")));
+});

@@ -12,6 +12,15 @@ use std::time::Duration;
 
 pub const LATEST_JSON_URL: &str =
     "https://github.com/fonduev/Rust-Nebula-Launcher/releases/latest/download/latest.json";
+pub const SHA256SUMS_LATEST_URL: &str =
+    "https://github.com/fonduev/Rust-Nebula-Launcher/releases/latest/download/SHA256SUMS.txt";
+pub const DIRECT_RELEASES_URL: &str =
+    "https://github.com/fonduev/Rust-Nebula-Launcher/releases/latest";
+pub const ALLOWED_DOWNLOAD_HOSTS: &[&str] = &[
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+];
 pub const DOWNLOAD_PAGE_URL: &str = "https://nebuladevstudios.com/download.html";
 pub const TERMS_URL: &str = "https://nebuladevstudios.com/terms.html";
 pub const PRIVACY_URL: &str = "https://nebuladevstudios.com/privacy.html";
@@ -209,11 +218,40 @@ pub fn detect_is_spanish() -> bool {
     }
     #[cfg(not(windows))]
     {
+        for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+            if let Ok(val) = std::env::var(key) {
+                let lower = val.trim().to_ascii_lowercase();
+                if !lower.is_empty() && lower != "c" && lower != "posix" {
+                    return lower.starts_with("es");
+                }
+            }
+        }
         true
     }
 }
 
-pub fn parse_latest_json(raw: &str) -> Result<ParsedRelease, String> {
+pub fn validate_allowed_https_url(url: &str) -> Result<(), String> {
+    let parsed = reqwest::Url::parse(url.trim()).map_err(|e| format!("Invalid URL: {e}"))?;
+    if parsed.scheme() != "https" {
+        return Err("Download URL must use https://".to_string());
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("Download URL must not contain embedded credentials".to_string());
+    }
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "Download URL is missing host".to_string())?
+        .to_ascii_lowercase();
+    if !ALLOWED_DOWNLOAD_HOSTS.iter().any(|allowed| host == *allowed) {
+        return Err(format!("Untrusted download host: {host}"));
+    }
+    Ok(())
+}
+
+pub fn parse_latest_json_for_platform(
+    raw: &str,
+    platform_keys: &[&str],
+) -> Result<ParsedRelease, String> {
     let manifest: RawLatestManifest =
         serde_json::from_str(raw).map_err(|e| format!("Invalid latest.json: {e}"))?;
     let version = manifest.version.trim().trim_start_matches(['v', 'V']).to_string();
@@ -225,20 +263,19 @@ pub fn parse_latest_json(raw: &str) -> Result<ParsedRelease, String> {
         return Err(format!("Invalid version string in latest.json: '{version}'"));
     }
 
-    let asset = manifest
-        .platforms
-        .get("windows-x86_64-nsis")
-        .or_else(|| manifest.platforms.get("windows-x86_64"))
-        .ok_or_else(|| "Missing windows-x86_64 entry in latest.json".to_string())?;
+    let asset = platform_keys
+        .iter()
+        .find_map(|key| manifest.platforms.get(*key))
+        .ok_or_else(|| {
+            format!(
+                "Missing {} entry in latest.json",
+                platform_keys.first().copied().unwrap_or("platform")
+            )
+        })?;
 
     let url = asset.url.trim().to_string();
-    if !url.starts_with("https://") {
-        return Err("Installer URL in latest.json must use https://".to_string());
-    }
+    validate_allowed_https_url(&url)?;
     let signature = asset.signature.trim().to_string();
-    if signature.is_empty() {
-        return Err("Missing Ed25519 signature in latest.json".to_string());
-    }
 
     Ok(ParsedRelease {
         version,
@@ -247,6 +284,14 @@ pub fn parse_latest_json(raw: &str) -> Result<ParsedRelease, String> {
         notes: manifest.notes,
         pub_date: manifest.pub_date,
     })
+}
+
+pub fn parse_latest_json(raw: &str) -> Result<ParsedRelease, String> {
+    let parsed = parse_latest_json_for_platform(raw, &["windows-x86_64-nsis", "windows-x86_64"])?;
+    if parsed.signature.is_empty() {
+        return Err("Missing Ed25519 signature in latest.json".to_string());
+    }
+    Ok(parsed)
 }
 
 fn decode_base64_utf8(input: &str) -> Result<String, String> {
@@ -274,8 +319,18 @@ pub fn verify_minisign_signature(
 }
 
 pub fn build_http_client() -> Result<Client, String> {
+    let policy = reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 8 {
+            return attempt.error("Too many redirects");
+        }
+        if let Err(err) = validate_allowed_https_url(attempt.url().as_str()) {
+            return attempt.error(err);
+        }
+        attempt.follow()
+    });
     Client::builder()
         .user_agent(USER_AGENT)
+        .redirect(policy)
         .timeout(Duration::from_secs(120))
         .connect_timeout(Duration::from_secs(20))
         .build()

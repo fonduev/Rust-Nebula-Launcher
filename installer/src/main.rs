@@ -1,7 +1,12 @@
-#![windows_subsystem = "windows"]
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod core;
+mod linux;
+#[cfg(target_os = "linux")]
+mod linux_gui;
 
+#[cfg(windows)]
+mod win_gui {
 use crate::core::{
     build_http_client, can_start_install, copy_for_lang, default_install_dir, detect_is_spanish,
     download_installer, fetch_latest_release, find_installed_launcher_exe, launch_detached,
@@ -1257,7 +1262,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
     }
 }
 
-fn main() {
+pub fn main() {
     let preview_mode = std::env::args().any(|a| a == "--preview");
     let is_spanish = detect_is_spanish();
     let copy = copy_for_lang(is_spanish);
@@ -1382,5 +1387,52 @@ fn main() {
         }
 
         GdiplusShutdown(gdip_token);
+    }
+}
+}
+
+#[cfg(windows)]
+fn main() {
+    win_gui::main();
+}
+
+#[cfg(target_os = "linux")]
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let uninstall_cli = args.iter().any(|a| a == "--uninstall-cli");
+    let uninstall = args.iter().any(|a| a == "--uninstall");
+    let purge_data = args.iter().any(|a| a == "--purge-data");
+    let preview = args.iter().any(|a| a == "--preview");
+
+    if uninstall_cli {
+        let paths = linux::resolve_linux_paths();
+        let home = std::env::var("HOME")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| std::path::PathBuf::from("/tmp"));
+        match linux::uninstall_linux_at_paths(
+            &paths.default_install_dir,
+            &paths,
+            &home,
+            purge_data,
+            true,
+        ) {
+            Ok(report) => {
+                println!(
+                    "Removed {} items. User data preserved: {}",
+                    report.removed_paths.len(),
+                    report.user_data_preserved
+                );
+            }
+            Err(e) => {
+                eprintln!("Uninstall failed: {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+
+    if let Err(e) = linux_gui::run_linux_gui(uninstall, preview) {
+        eprintln!("Failed to open Nebula Launcher Setup: {e}");
+        std::process::exit(1);
     }
 }

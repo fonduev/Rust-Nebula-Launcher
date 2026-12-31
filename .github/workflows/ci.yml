@@ -42,7 +42,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential curl wget file pkg-config \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev \
-            libgtk-3-dev libdbus-1-dev dbus-x11 gnome-keyring libxdo-dev libfuse2 patchelf xdg-utils
+            libgtk-3-dev libdbus-1-dev dbus-x11 gnome-keyring libxdo-dev libfuse2 patchelf xdg-utils \
+            libxkbcommon-dev libwayland-dev libgl1-mesa-dev libx11-dev libxcursor-dev \
+            libxrandr-dev libxi-dev libxcb-shape0-dev libxcb-xfixes0-dev
       - name: Test Nebula Client live switches
         run: |
           javac --release 17 -encoding UTF-8 -d client-test client/LiveModule.java client/Switchboard.java client/Test.java
@@ -57,6 +59,11 @@ jobs:
       - name: Test Windows bootstrapper
         if: runner.os == 'Windows'
         run: cargo test --locked --manifest-path installer/Cargo.toml
+      - name: Check and test Linux setup wizard
+        if: runner.os == 'Linux'
+        run: |
+          cargo check --locked --manifest-path installer/Cargo.toml
+          cargo test --locked --manifest-path installer/Cargo.toml
       - name: Test Secret Service failure without a session bus
         if: runner.os == 'Linux'
         env:

@@ -14,7 +14,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
 minisign-verify = "0.3"
+sha2 = "0.10"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "rustls-tls-native-roots", "json"] }
+
+[target.'cfg(windows)'.dependencies]
 winreg = "0.56"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
@@ -30,8 +33,18 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[dev-dependencies]
+ed25519-dalek = "2"
+blake2 = "0.10"
+
 [build-dependencies]
 serde_json = "1"
+
+[target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
 
 [profile.release]

@@ -38,7 +38,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential curl wget file pkg-config \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev \
-            libgtk-3-dev libdbus-1-dev libxdo-dev libfuse2 patchelf xdg-utils
+            libgtk-3-dev libdbus-1-dev libxdo-dev libfuse2 patchelf xdg-utils \
+            libxkbcommon-dev libwayland-dev libgl1-mesa-dev libx11-dev libxcursor-dev \
+            libxrandr-dev libxi-dev libxcb-shape0-dev libxcb-xfixes0-dev
       - run: npm ci
       - name: Build signed Tauri bundles
         env:
@@ -49,6 +51,9 @@ jobs:
       - name: Build Windows bootstrapper
         if: runner.os == 'Windows'
         run: cargo build --locked --release --manifest-path installer/Cargo.toml
+      - name: Build Linux online setup wizard
+        if: runner.os == 'Linux'
+        run: bash scripts/build_linux_installer.sh
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
@@ -64,6 +69,7 @@ jobs:
           name: bundles-linux
           if-no-files-found: error
           path: |
+            dist-installer/NebulaSetup-linux-x86_64
             src-tauri/target/release/bundle/appimage/*.AppImage
             src-tauri/target/release/bundle/appimage/*.AppImage.sig
             src-tauri/target/release/bundle/deb/*.deb
