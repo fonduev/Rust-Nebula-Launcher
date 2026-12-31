@@ -576,7 +576,7 @@ export function App() {
     [refreshBootstrap]
   );
 
-  const canLaunchNow = bootstrap.accounts.offlineUnlocked &&
+  const canLaunchNow = bootstrap !== INITIAL_BOOTSTRAP &&
     (accountGateMode === "offline" || !!activeMicrosoftAccount || !!activeNebulaAccount);
   const [lastLaunchOffline, setLastLaunchOffline] = useState(false);
 
@@ -601,7 +601,7 @@ export function App() {
     if (!canLaunchNow) {
       notify({
         ok: false,
-        text: "Conecta una cuenta Microsoft con licencia de Minecraft en Ajustes para verificar este equipo.",
+        text: "Para jugar, selecciona una cuenta o crea un perfil sin conexión.",
       });
       return;
     }
@@ -666,7 +666,7 @@ export function App() {
       return;
     }
     if (!canLaunchNow) {
-      setLaunchError(`Para lanzar '${inst.name}' verifica tu licencia de Minecraft con Microsoft.`);
+      setLaunchError("Para jugar, selecciona una cuenta o crea un perfil sin conexión.");
       return;
     }
     pendingAutoLaunchRef.current = null;

@@ -34,6 +34,8 @@ use tokio::process::Command;
 use tokio::sync::{oneshot, Mutex};
 use uuid::Builder;
 
+pub const REQUIRE_VERIFIED_LICENSE: bool = false;
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "mode", rename_all = "camelCase")]
 pub enum LaunchAccount {
@@ -249,7 +251,7 @@ pub fn validate_offline_policy(
     is_release_build: bool,
     has_verified_minecraft_ownership: bool,
 ) -> Result<(), String> {
-    if !has_verified_minecraft_ownership && is_release_build {
+    if REQUIRE_VERIFIED_LICENSE && !has_verified_minecraft_ownership && is_release_build {
         return Err(
             "Para jugar sin conexión, verifica primero tu licencia de Minecraft con Microsoft."
                 .to_string(),
@@ -272,7 +274,7 @@ pub fn ensure_nebula_launch_allowed_with_ownership(
     has_verified_minecraft_ownership: bool,
 ) -> Result<String, String> {
     let is_release_build = !cfg!(debug_assertions);
-    if !has_verified_minecraft_ownership && is_release_build {
+    if REQUIRE_VERIFIED_LICENSE && !has_verified_minecraft_ownership && is_release_build {
         return Err(
             "Para jugar necesitas una cuenta Microsoft verificada con licencia de Minecraft. Nebula Account es un perfil complementario opcional."
                 .to_string(),
